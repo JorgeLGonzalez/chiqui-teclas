@@ -83,6 +83,7 @@ const es = {
   cheerStar: '¡Eres una estrella!',
   cheerFast: '¡Qué rápido!',
   cheerKeepGoing: '¡Sigue así!',
+  cheerEso: '¡Eso!',
 } as const;
 
 export type StringKey = keyof typeof es;
@@ -159,6 +160,7 @@ const en: Strings = {
   cheerStar: 'You’re a star!',
   cheerFast: 'So fast!',
   cheerKeepGoing: 'Keep going!',
+  cheerEso: 'That’s it!',
 };
 
 export const STRINGS: Readonly<Record<Language, Strings>> = { es, en };
@@ -170,6 +172,7 @@ export const CHEER_KEYS: Readonly<Record<CheerPhrase, StringKey>> = {
   star: 'cheerStar',
   fast: 'cheerFast',
   keepGoing: 'cheerKeepGoing',
+  eso: 'cheerEso',
 };
 
 /** A cheer phrase's words in a language, for the banner and the voice. */
