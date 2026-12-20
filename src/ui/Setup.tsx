@@ -28,6 +28,7 @@ import { LANGUAGE_NAMES, type StringKey } from './strings';
 import type { Strings } from './strings';
 import { useText } from './useText';
 import { useVoices, useVoiceStatus } from './useVoiceStatus';
+import { BuildStamp } from './BuildStamp';
 
 const FIXED_SETS: readonly { readonly value: FixedLetterSet; readonly label: StringKey }[] = [
   { value: 'all', label: 'letterSetAll' },
@@ -196,6 +197,8 @@ export function Setup({ onDone }: { onDone: () => void }) {
           </Toggle>
           <p className="setting-help">{text.usageStatsHelp}</p>
         </div>
+
+        <BuildStamp className="setup-build-stamp" />
       </div>
     </div>
   );
