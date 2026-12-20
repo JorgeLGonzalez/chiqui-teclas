@@ -94,7 +94,9 @@ export interface SpeechEvents {
    * One for each thing the voice is asked to say (a caught letter's name, the
    * Title's "Press Space to play"). `voice` and `voiceLang` are the voice
    * chosen for `language`; both null when the device has none, and then
-   * nothing is heard. Nothing listens but the debug event log.
+   * nothing is heard. `voice` null with a `voiceLang` means every voice for
+   * the language failed, so it is said with only that language tag. Nothing
+   * listens but the debug event log.
    */
   speak: {
     readonly text: string;

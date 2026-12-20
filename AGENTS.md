@@ -47,6 +47,8 @@ at most.
 - `e2e/`: the one Playwright smoke test.
 - `src/config.ts`: every tuning number (speeds, timings, caps, lives), and the
   look (palette, outline, effects).
+- `public/speech-lab.html`: the speech lab, a plain diagnostic page apart from the
+  game for finding out what a device's voice needs (SPEC: Speech lab).
 - `public/fonts/andika/`: the bundled Andika font and its license, credited in
   `CREDITS.md` with every other asset.
 - Tests sit next to the code they test, as `*.test.ts`.

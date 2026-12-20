@@ -17,6 +17,7 @@ import { createAudioUnlock } from './unlock';
 interface FakeUtterance {
   readonly text: string;
   readonly voice: VoiceInfo | null;
+  readonly lang: string | null;
   readonly volume: number;
   readonly events: UtteranceEvents;
 }
@@ -111,7 +112,7 @@ function setup({ voices = [PAULINA, SAMANTHA], activated = true, synth = new Fak
   const warn = vi.fn();
   const deps: SpeechDeps<VoiceInfo, FakeUtterance> = {
     synth,
-    utterance: (text, voice, volume, events) => ({ text, voice, volume, events }),
+    utterance: (text, voice, lang, volume, events) => ({ text, voice, lang, volume, events }),
     bus,
     unlock: createAudioUnlock(() => gestures),
     isActivated: () => state.activated,
@@ -277,6 +278,16 @@ describe('createSpeech', () => {
         { text: 'a', outcome: 'start', error: null },
         { text: 'a', outcome: 'end', error: null },
       ]);
+    });
+
+    it('reports an end if the browser never says it ended', () => {
+      const { speech, synth, clock } = setup();
+      const report = vi.fn();
+      speech.start();
+      speech.test('a', 'es', report);
+      synth?.last.events.onStart();
+      clock.tick(SPEECH.speakingTimeoutMs);
+      expect(report).toHaveBeenLastCalledWith({ outcome: 'end', error: null, voice: 'Paulina' });
     });
 
     it('goes on if the browser never says it ended', () => {
@@ -497,6 +508,45 @@ describe('createSpeech', () => {
       expect(synth?.spoken.length).toBe(handed);
     });
 
+    it('falls back from a failed voice to the next best, then to the language tag alone', () => {
+      const monica: VoiceInfo = { name: 'Mónica', lang: 'es-ES', localService: true, default: false };
+      const { speech, synth, clock, said } = setup({ voices: [PAULINA, monica, SAMANTHA] });
+      speech.start(() => 'Mónica');
+      const sayAndFail = (text: string) => {
+        speech.say(text, 'es');
+        clock.tick();
+        const utterance = synth?.last;
+        utterance?.events.onError('synthesis-failed');
+        clock.tick();
+        return utterance;
+      };
+      expect(sayAndFail('a')?.voice?.name).toBe('Mónica');
+      expect(sayAndFail('be')?.voice?.name).toBe('Paulina');
+      speech.say('ce', 'es');
+      clock.tick();
+      expect(synth?.last).toMatchObject({ text: 'ce', voice: null, lang: 'es-MX' });
+      expect(said.at(-1)).toEqual({ text: 'ce', language: 'es', voice: null, voiceLang: 'es-MX' });
+      synth?.sayLast();
+      // The other language's voice is untouched.
+      speech.say('bee', 'en');
+      clock.tick();
+      expect(synth?.last.voice?.name).toBe('Samantha');
+    });
+
+    it('does not count a voice cut short by its own cancel as failed', () => {
+      const { speech, synth, clock } = setup();
+      speech.start();
+      const stop = speech.say('a', 'es');
+      clock.tick();
+      stop();
+      clock.tick();
+      synth?.spoken[0]?.events.onError('canceled');
+      clock.tick(SPEECH.cancelGapMs);
+      speech.say('be', 'es');
+      clock.tick();
+      expect(synth?.last.voice?.name).toBe('Paulina');
+    });
+
     it('starts counting again after something starts', () => {
       const { speech, synth, clock, named } = setup();
       speech.start();
@@ -525,12 +575,12 @@ describe('createSpeech', () => {
       clock.tick();
       synth?.sayLast();
       expect(reports).toEqual([
-        { outcome: 'start', error: null },
-        { outcome: 'end', error: null },
+        { outcome: 'start', error: null, voice: 'Paulina' },
+        { outcome: 'end', error: null, voice: 'Paulina' },
       ]);
       speech.test('a, be', 'es', (report) => reports.push(report));
       clock.tick(SPEECH.startTimeoutMs);
-      expect(reports.at(-1)).toEqual({ outcome: 'error', error: 'noStart' });
+      expect(reports.at(-1)).toEqual({ outcome: 'error', error: 'noStart', voice: 'Paulina' });
     });
 
     it('reports a missing voice, or no speech at all', () => {
@@ -542,9 +592,42 @@ describe('createSpeech', () => {
       noSpeech.speech.start();
       noSpeech.speech.test('a', 'es', (report) => reports.push(report));
       expect(reports).toEqual([
-        { outcome: 'error', error: 'noVoice' },
-        { outcome: 'error', error: 'noSpeech' },
+        { outcome: 'error', error: 'noVoice', voice: null },
+        { outcome: 'error', error: 'noSpeech', voice: null },
       ]);
+    });
+
+    it('speaks at once, inside the call, when nothing else is speaking', () => {
+      const { speech, synth } = setup();
+      speech.start();
+      speech.test('a, be', 'es', () => undefined);
+      expect(synth?.texts).toEqual(['a, be']);
+    });
+
+    it('waits its turn when something is speaking, without cancelling it', () => {
+      const { speech, synth, clock } = setup();
+      speech.start();
+      speech.say('a', 'es');
+      clock.tick();
+      synth?.last.events.onStart();
+      speech.test('a, be', 'es', () => undefined);
+      expect(synth?.texts).toEqual(['a']);
+      synth?.last.events.onEnd();
+      clock.tick();
+      expect(synth?.texts).toEqual(['a', 'a, be']);
+      expect(synth?.cancels).toBe(0);
+    });
+
+    it('reports a test replaced before its turn as dropped', () => {
+      const { speech, synth, clock } = setup();
+      const report = vi.fn();
+      speech.start();
+      speech.say('a', 'es');
+      clock.tick();
+      speech.test('a, be', 'es', report);
+      speech.say('ce', 'es');
+      expect(report).toHaveBeenCalledWith({ outcome: 'error', error: 'dropped', voice: null });
+      expect(synth?.texts).toEqual(['a']);
     });
 
     it('tries again after the voice gave up', () => {
@@ -561,17 +644,17 @@ describe('createSpeech', () => {
       expect(speech.status('es')).toBe('ready');
       clock.tick();
       synth?.sayLast();
-      expect(report).toHaveBeenLastCalledWith({ outcome: 'end', error: null });
+      expect(report).toHaveBeenLastCalledWith({ outcome: 'end', error: null, voice: null });
     });
   });
 
   describe('unlock', () => {
-    it('says nothing, silently, inside the gesture', () => {
+    it('says a space, silently, inside the gesture', () => {
       const { speech, synth, gestures } = setup({ activated: false });
       speech.start();
       gestures.dispatchEvent(new Event('keydown'));
-      expect(synth?.spoken.map(({ text, voice, volume }) => ({ text, voice, volume }))).toEqual([
-        { text: '', voice: null, volume: 0 },
+      expect(synth?.spoken.map(({ text, voice, lang, volume }) => ({ text, voice, lang, volume }))).toEqual([
+        { text: ' ', voice: null, lang: null, volume: 0 },
       ]);
     });
 
@@ -673,7 +756,7 @@ describe('speakCaughtLetters', () => {
     bus.onAny((event) => log.push(event.name));
     const speech = createSpeech<VoiceInfo, FakeUtterance>({
       synth: null,
-      utterance: (text, voice, volume, events) => ({ text, voice, volume, events }),
+      utterance: (text, voice, lang, volume, events) => ({ text, voice, lang, volume, events }),
       bus,
       unlock: createAudioUnlock(() => new EventTarget()),
       isActivated: () => true,

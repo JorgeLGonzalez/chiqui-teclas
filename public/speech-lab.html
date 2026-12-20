@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chiqui Teclas: speech lab</title>
+    <!--
+      Speech lab (SPEC: Audio, Spoken letters; issue #52). A diagnostic page,
+      not part of the game: each button speaks a short Spanish word with
+      speechSynthesis, changing one thing at a time, and shows whether it
+      started, ended or failed, with timings. Open it on the device whose
+      voice is silent, tap through the steps, and copy the results.
+      Plain script with no build step, so it works even if the game doesn't.
+    -->
+    <style>
+      body { font: 17px/1.35 system-ui, sans-serif; margin: 12px; color: #1f3a5f; background: #fffdf5; }
+      h1 { font-size: 22px; margin: 0 0 4px; }
+      h2 { font-size: 18px; margin: 18px 0 6px; }
+      p { margin: 4px 0; }
+      button { font: inherit; font-size: 16px; min-height: 44px; margin: 3px; padding: 6px 12px; border: 2px solid #1f3a5f; border-radius: 10px; background: #ffd23f; color: inherit; }
+      button.secondary { background: #fff; }
+      #state { position: sticky; top: 0; background: #1f3a5f; color: #fff; padding: 6px 10px; border-radius: 8px; font: 15px ui-monospace, monospace; z-index: 1; }
+      #results { font: 14px ui-monospace, monospace; white-space: pre-wrap; background: #fff; border: 1px solid #ccc; border-radius: 8px; padding: 8px; min-height: 3em; }
+      .ok { color: #0a6b2b; }
+      .bad { color: #b3261e; font-weight: 700; }
+      table { border-collapse: collapse; font-size: 14px; }
+      td, th { border: 1px solid #ccc; padding: 3px 6px; text-align: left; }
+      .step { background: #eef4ff; border-radius: 8px; padding: 6px 10px; margin: 6px 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Speech lab</h1>
+    <p>Each button says a short Spanish word and shows below whether it <b>started</b>, <b>ended</b> or <b>failed</b>.</p>
+    <div id="state">loading…</div>
+
+    <h2>1. On a freshly loaded page</h2>
+    <div class="step">
+      Tap <b>one</b> of these first, then <b>Reload</b> before the next one: the first speech on a page can unlock
+      speech for the rest of it.
+      <div>
+        <button data-test="fresh-timer">A. Word from a timer (no tap first)</button>
+        <button data-test="fresh-empty-then-timer">B. Empty unlock in the tap, then word from a timer (the game before this fix)</button>
+        <button data-test="fresh-space-then-timer">C. Space unlock in the tap, then word from a timer (the game now)</button>
+        <button data-test="fresh-sync">D. Word in the tap</button>
+        <button class="secondary" id="reload">Reload</button>
+      </div>
+    </div>
+
+    <h2>2. One thing at a time</h2>
+    <p>Starting point: in the tap, no voice set, lang es-MX, volume 1, the word "hola". Each button changes one thing.</p>
+    <div id="matrix"></div>
+
+    <h2>3. Each Spanish voice</h2>
+    <p>In the tap, volume 1, "hola", with the voice set. Second row: the same, from a timer.</p>
+    <div id="voices-sync"></div>
+    <div id="voices-timer"></div>
+
+    <h2>4. Audio session</h2>
+    <p>The game sets <code>navigator.audioSession.type</code> to <code>playback</code> when it starts. This page doesn't, until you tap:</p>
+    <div>
+      <button class="secondary" data-session="playback">Set playback</button>
+      <button class="secondary" data-session="auto">Set auto</button>
+      <button class="secondary" data-session="ambient">Set ambient</button>
+    </div>
+
+    <h2>Results</h2>
+    <div>
+      <button class="secondary" id="copy">Copy results</button>
+      <button class="secondary" id="clear">Clear</button>
+    </div>
+    <div id="results"></div>
+
+    <h2>Voices</h2>
+    <p id="voice-summary"></p>
+    <table>
+      <thead><tr><th>#</th><th>name</th><th>lang</th><th>local</th><th>default</th><th>voiceURI</th></tr></thead>
+      <tbody id="voice-table"></tbody>
+    </table>
+
+    <script>
+      'use strict';
+      const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+      const results = document.getElementById('results');
+      const t0 = performance.now();
+      const lines = [];
+      /** Utterances kept until done, so the browser doesn't drop their events. */
+      const live = new Set();
+      let runs = 0;
+      let voices = [];
+
+      const secs = () => ((performance.now() - t0) / 1000).toFixed(2);
+      function write(text, cls) {
+        const line = `${secs()} ${text}`;
+        lines.push(line);
+        const div = document.createElement('div');
+        div.textContent = line;
+        if (cls) div.className = cls;
+        results.prepend(div);
+      }
+
+      write(`page ${location.href}`);
+      write(`ua ${navigator.userAgent}`);
+      write(`speechSynthesis ${synth ? 'yes' : 'NO'}; audioSession ${'audioSession' in navigator ? navigator.audioSession.type : 'none'}`);
+
+      function showState() {
+        const s = synth ? `speaking=${synth.speaking} pending=${synth.pending} paused=${synth.paused}` : 'no speechSynthesis';
+        const session = 'audioSession' in navigator ? navigator.audioSession.type : 'none';
+        const active = navigator.userActivation ? navigator.userActivation.hasBeenActive : '?';
+        document.getElementById('state').textContent = `${s} | session=${session} | tapped=${active} | voices=${voices.length}`;
+      }
+      setInterval(showState, 100);
+
+      const spanish = () => voices.filter((v) => /^es([-_]|$)/i.test(v.lang));
+
+      function loadVoices(why) {
+        if (!synth) return;
+        voices = synth.getVoices();
+        const es = spanish();
+        write(`voices (${why}): ${voices.length} in all, ${es.length} Spanish: ${es.map((v) => `${v.name}|${v.lang}|${v.localService ? 'local' : 'remote'}${v.default ? '|default' : ''}`).join(', ')}`);
+        const names = voices.map((v) => `${v.name}|${v.lang}`);
+        const repeats = names.filter((n, i) => names.indexOf(n) !== i);
+        document.getElementById('voice-summary').textContent =
+          `${voices.length} voices, ${es.length} Spanish` + (repeats.length ? `; repeated name|lang: ${repeats.join(', ')}` : '; no repeats');
+        const body = document.getElementById('voice-table');
+        body.textContent = '';
+        voices.forEach((v, i) => {
+          const tr = document.createElement('tr');
+          for (const cell of [i, v.name, v.lang, v.localService, v.default, v.voiceURI]) {
+            const td = document.createElement('td');
+            td.textContent = String(cell);
+            tr.append(td);
+          }
+          if (/^es/i.test(v.lang)) tr.style.background = '#fff6cc';
+          body.append(tr);
+        });
+        buildVoiceButtons();
+      }
+
+      /**
+       * Speaks one utterance as `config` says and logs what becomes of it:
+       * text, voice (a SpeechSynthesisVoice or null), lang, volume,
+       * when ('sync' or a timer delay in ms), and prep ('cancel', 'resume' or none).
+       */
+      function run(label, config) {
+        if (!synth) {
+          write(`${label}: no speechSynthesis`, 'bad');
+          return;
+        }
+        const n = ++runs;
+        const { text = 'hola', voice = null, lang = 'es-MX', volume = 1, when = 'sync', prep = null } = config;
+        const describe = `#${n} ${label} [text=${JSON.stringify(text)} voice=${voice ? `${voice.name}|${voice.lang}` : 'none'} lang=${voice ? voice.lang : lang} volume=${volume} ${when === 'sync' ? 'in the tap' : `timer ${when}ms`}${prep ? ` ${prep}() first` : ''}]`;
+        const go = () => {
+          const u = new SpeechSynthesisUtterance(text);
+          if (voice) {
+            u.voice = voice;
+            u.lang = voice.lang;
+          } else if (lang) {
+            u.lang = lang;
+          }
+          u.volume = volume;
+          u.rate = 0.9;
+          let started = false;
+          let done = false;
+          const t = performance.now();
+          const ms = () => `+${Math.round(performance.now() - t)}ms`;
+          u.onstart = () => {
+            started = true;
+            write(`#${n} start ${ms()}`, 'ok');
+          };
+          u.onend = () => {
+            done = true;
+            live.delete(u);
+            write(`#${n} end ${ms()}${started ? '' : ' WITHOUT START'}`, started ? 'ok' : 'bad');
+          };
+          u.onerror = (e) => {
+            done = true;
+            live.delete(u);
+            write(`#${n} ERROR ${e.error} ${ms()}`, 'bad');
+          };
+          live.add(u);
+          if (prep === 'cancel') synth.cancel();
+          if (prep === 'resume') synth.resume();
+          const before = performance.now();
+          synth.speak(u);
+          write(`${describe} speak() took ${(performance.now() - before).toFixed(1)}ms; speaking=${synth.speaking} pending=${synth.pending}`);
+          setTimeout(() => {
+            if (!started && !done) write(`#${n} NO START after 4s; speaking=${synth.speaking} pending=${synth.pending} paused=${synth.paused}`, 'bad');
+          }, 4000);
+        };
+        if (when === 'sync') go();
+        else setTimeout(go, when);
+      }
+
+      const FRESH = {
+        'fresh-timer': () => run('A word from a timer, no tap first', { when: 300 }),
+        'fresh-empty-then-timer': () => {
+          run('B empty unlock in the tap', { text: '', voice: null, lang: null, volume: 0 });
+          run('B then word from a timer', { when: 300 });
+        },
+        'fresh-space-then-timer': () => {
+          run('C space unlock in the tap', { text: ' ', volume: 0 });
+          run('C then word from a timer', { when: 300 });
+        },
+        'fresh-sync': () => run('D word in the tap', {}),
+      };
+
+      const MATRIX = [
+        ['Starting point', {}],
+        ['From a timer (0ms)', { when: 0 }],
+        ['From a timer (500ms)', { when: 500 }],
+        ['lang es-ES', { lang: 'es-ES' }],
+        ['lang es-US', { lang: 'es-US' }],
+        ['No lang at all', { lang: null }],
+        ['Volume 0', { volume: 0 }],
+        ['Empty text', { text: '' }],
+        ['A single space', { text: ' ' }],
+        ['cancel() first', { prep: 'cancel' }],
+        ['resume() first', { prep: 'resume' }],
+        ['cancel() first, from a timer', { prep: 'cancel', when: 300 }],
+        ['Best Spanish voice set', { pick: 'best' }],
+      ];
+
+      function bestSpanish() {
+        const es = spanish();
+        return es.find((v) => /[-_](US)$/i.test(v.lang)) || es.find((v) => /[-_](MX|419|PR)$/i.test(v.lang)) || es[0] || null;
+      }
+
+      const matrix = document.getElementById('matrix');
+      for (const [label, config] of MATRIX) {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.addEventListener('click', () => {
+          if (config.pick === 'best') {
+            const v = bestSpanish();
+            run(label, { voice: v });
+          } else {
+            run(label, config);
+          }
+        });
+        matrix.append(b);
+      }
+
+      function buildVoiceButtons() {
+        for (const [id, when] of [['voices-sync', 'sync'], ['voices-timer', 300]]) {
+          const box = document.getElementById(id);
+          box.textContent = '';
+          for (const v of spanish()) {
+            const b = document.createElement('button');
+            b.className = when === 'sync' ? '' : 'secondary';
+            b.textContent = `${v.name} (${v.lang})${when === 'sync' ? '' : ' timer'}`;
+            b.addEventListener('click', () => run(`voice ${v.name}`, { voice: v, when }));
+            box.append(b);
+          }
+        }
+      }
+
+      for (const b of document.querySelectorAll('[data-test]')) {
+        b.addEventListener('click', () => FRESH[b.dataset.test]());
+      }
+      for (const b of document.querySelectorAll('[data-session]')) {
+        b.addEventListener('click', () => {
+          if (!('audioSession' in navigator)) {
+            write('no navigator.audioSession here', 'bad');
+            return;
+          }
+          navigator.audioSession.type = b.dataset.session;
+          write(`audioSession now ${navigator.audioSession.type}`);
+        });
+      }
+      document.getElementById('reload').addEventListener('click', () => location.reload());
+      document.getElementById('clear').addEventListener('click', () => {
+        lines.length = 0;
+        results.textContent = '';
+      });
+      document.getElementById('copy').addEventListener('click', async () => {
+        const text = lines.join('\n');
+        try {
+          await navigator.clipboard.writeText(text);
+          write('copied the results', 'ok');
+        } catch {
+          // Clipboard refused: select the text so it can be copied by hand.
+          const range = document.createRange();
+          range.selectNodeContents(results);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          write('could not copy; the results are selected, copy them by hand', 'bad');
+        }
+      });
+
+      if (synth) {
+        synth.addEventListener('voiceschanged', () => loadVoices('voiceschanged'));
+        loadVoices('at load');
+      }
+      showState();
+    </script>
+  </body>
+</html>
