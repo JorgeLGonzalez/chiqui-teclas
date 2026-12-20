@@ -350,7 +350,7 @@ export const tallyClouds = (tally: GameTally, clouds: number): GameTally => ({
 /** A cheer (every 10th hit), from the `cheer` bus event. */
 export const tallyCheer = (tally: GameTally): GameTally => ({ ...tally, cheers: tally.cheers + 1 });
 
-/** A calm down from key mashing. For the `calmDown` bus event, once mashing is built (task 18). */
+/** A calm down from key mashing, from the `calmDown` bus event. */
 export const tallyCalmDown = (tally: GameTally): GameTally => ({ ...tally, calmDowns: tally.calmDowns + 1 });
 
 /** Play stops (paused): the time since it started counts. Already paused changes nothing. */

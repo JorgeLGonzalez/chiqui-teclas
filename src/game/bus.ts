@@ -56,6 +56,14 @@ export interface SceneEvents {
    */
   fancyHit: { readonly effect: FancyEffect };
   gameOver: { readonly mode: Mode; readonly score: number };
+  /**
+   * Key mashing started a calm down (SPEC: Mechanics, Key mashing): keys and
+   * taps do nothing until `calmOver`. The adapter counts it in the `session`
+   * slice, the keyboard hint dims, and the voice says "¡Despacio!".
+   */
+  calmDown: undefined;
+  /** The calm down is over and keys work again; also just before a game over that comes during one. */
+  calmOver: undefined;
   /** The lowest letter on screen and its color, for the keyboard hint; nulls when there is none. */
   targetChanged: Target;
   /**
@@ -65,8 +73,8 @@ export interface SceneEvents {
   weather: WeatherView;
   /**
    * A sound effect was played, with sound on: one for each hit, miss, wrong
-   * key, level-up, cheer (none when it shares its hit's level-up chime)
-   * and game over. Nothing listens but the debug event log, so agents can
+   * key, level-up, cheer (none when it shares its hit's level-up chime),
+   * calm down and game over. Nothing listens but the debug event log, so agents can
    * check sounds without hearing them.
    */
   sound: { readonly cue: SoundCue };

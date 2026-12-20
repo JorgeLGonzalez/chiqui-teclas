@@ -44,8 +44,12 @@ import { reducedMotion, Sky } from '../sky';
  * rain are drawn behind the letters by a `Sky`, and each change goes out on
  * the bus as `weather`.
  *
- * Sound (SPEC: Audio, Sound effects): a pop, bonk, boop, chime or game-over
- * sound for each hit, miss, wrong key, level-up (or cheer) and game over,
+ * Key mashing (SPEC: Mechanics, Key mashing): the round notices it and
+ * starts a calm down, when keys and taps do nothing; the whoop plays, and
+ * `calmDown` and then `calmOver` go out on the bus for React and the voice.
+ *
+ * Sound (SPEC: Audio, Sound effects): a pop, bonk, boop, chime, whoop or game-over
+ * sound for each hit, miss, wrong key, level-up (or cheer), calm down and game over,
  * unless the setup turns sound off. Each cue is also sent on the bus as
  * `sound`, for the debug event log. `createGame` unlocks the audio on the first gesture.
  *
@@ -228,7 +232,10 @@ export class PlayScene extends Scene {
     if (this.#type(command.letter)) event.preventDefault();
   }
 
-  /** A letter's key, pressed or tapped: a hit or a wrong key. False when no game is taking keys. */
+  /**
+   * A letter's key, pressed or tapped: a hit, a wrong key, or key mashing; nothing
+   * during a calm down. False when no game is taking keys.
+   */
   #type(letter: Letter): boolean {
     const round = this.#round;
     // Before `create()` (a tap can't come then, but the bus is heard) there's nothing to draw with.
@@ -279,6 +286,13 @@ export class PlayScene extends Scene {
           if (!chimed) this.#play('chime');
           chimed = true;
           this.#bus.emit('cheer', { phrase: event.phrase, hits: event.hits });
+          break;
+        case 'calmDown':
+          this.#play('whoop');
+          this.#bus.emit('calmDown');
+          break;
+        case 'calmOver':
+          this.#bus.emit('calmOver');
           break;
         case 'gameOver':
           this.#clearTexts({ keepEffects: true });

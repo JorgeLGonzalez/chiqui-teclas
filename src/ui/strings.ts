@@ -84,6 +84,9 @@ const es = {
   cheerFast: '¡Qué rápido!',
   cheerKeepGoing: '¡Sigue así!',
   cheerEso: '¡Eso!',
+
+  // Key mashing: said by the voice when a calm down starts
+  slowDown: '¡Despacio!',
 } as const;
 
 export type StringKey = keyof typeof es;
@@ -161,6 +164,8 @@ const en: Strings = {
   cheerFast: 'So fast!',
   cheerKeepGoing: 'Keep going!',
   cheerEso: 'That’s it!',
+
+  slowDown: 'Slow down!',
 };
 
 export const STRINGS: Readonly<Record<Language, Strings>> = { es, en };

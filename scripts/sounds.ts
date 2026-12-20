@@ -142,6 +142,22 @@ export const SOUNDS = {
     bell(0.18, G5, 0.7, 0.25),
     bell(0.27, C6, 0.75, 0.3, 0.9),
   ]),
+  /**
+   * Key mashing (the calm down): a soft, slow "whoop" that falls, like a
+   * slide whistle going down. It fades in gently, so it never startles.
+   */
+  whoop: render([
+    {
+      at: 0,
+      duration: 0.55,
+      from: 720,
+      to: 240,
+      glide: 0.45,
+      attack: 0.05,
+      decay: 0.22,
+      overtones: [[2, 0.12, 1.5]],
+    },
+  ]),
   /** Game over: three mellow notes down a C major chord, the last one held. */
   gameOver: render([note(0, G4, 0.4, 0.25), note(0.2, E4, 0.4, 0.25), note(0.4, C4, 0.7, 0.35)]),
 } as const satisfies Record<string, Float64Array>;

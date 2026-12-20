@@ -31,6 +31,11 @@ describe('string table', () => {
     expect(CHEER_PHRASES.map((phrase) => cheerText(phrase, 'en').replace('’', "'"))).toEqual(quoted(english));
   });
 
+  it('has the spec’s words for a calm down, in both languages', () => {
+    const bullet = spec.split('\n').find((line) => line.includes('Mashing starts a **calm down**')) ?? '';
+    expect(bullet).toContain(`"${STRINGS.es.slowDown}" / "${STRINGS.en.slowDown}"`);
+  });
+
   it('keys each cheer phrase to its own string', () => {
     const keys = CHEER_PHRASES.map((phrase) => CHEER_KEYS[phrase]);
     expect(new Set(keys).size).toBe(CHEER_PHRASES.length);

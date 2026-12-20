@@ -28,6 +28,8 @@ export interface SessionState {
   readonly misses: number;
   /** Letter keys this game that matched nothing on screen. They cost nothing. */
   readonly wrongKeys: number;
+  /** Calm downs this game, each brought by key mashing (SPEC: Mechanics, Key mashing). */
+  readonly calmDowns: number;
   /**
    * Whether this game is played in tap mode, decided when it starts and kept
    * until it ends (SPEC: Input, Tap mode): the keyboard and the HUD's pause
@@ -66,7 +68,7 @@ export interface StartPayload {
 
 function fresh(mode: Mode): SessionState {
   const { score, lives, level } = startProgress(mode);
-  return { status: 'idle', mode, score, lives, level, misses: 0, wrongKeys: 0, tapMode: false };
+  return { status: 'idle', mode, score, lives, level, misses: 0, wrongKeys: 0, calmDowns: 0, tapMode: false };
 }
 
 const initialState: SessionState = fresh('relaxed');
@@ -104,6 +106,12 @@ export const sessionSlice = createSlice({
         state.wrongKeys += 1;
       }
     },
+    /** Key mashing started a calm down. */
+    calmedDown(state) {
+      if (state.status === 'playing') {
+        state.calmDowns += 1;
+      }
+    },
     leveledUp(state, action: PayloadAction<LevelUpPayload>) {
       if (state.status === 'playing') {
         state.level = action.payload.level;
@@ -132,4 +140,4 @@ export const sessionSlice = createSlice({
   },
 });
 
-export const { started, hit, missed, wrongKey, leveledUp, paused, resumed, gameOver, backToTitle } = sessionSlice.actions;
+export const { started, hit, missed, wrongKey, calmedDown, leveledUp, paused, resumed, gameOver, backToTitle } = sessionSlice.actions;

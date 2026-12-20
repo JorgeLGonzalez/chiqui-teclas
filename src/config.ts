@@ -385,6 +385,22 @@ export const REWARDS = {
 } as const;
 
 /**
+ * Key mashing (SPEC: Mechanics, Key mashing): what counts as mashing, on the
+ * round's own clock, and how long the calm down it brings lasts. In the spec,
+ * and `config.test.ts` checks them against it.
+ */
+export const MASHING = {
+  /** This many wrong keys within `wrongKeysSeconds` is mashing. */
+  wrongKeys: 4,
+  wrongKeysSeconds: 1,
+  /** This many keys of any kind (hits too) within `fastKeysSeconds` is mashing: a palm or a fist. */
+  fastKeys: 3,
+  fastKeysSeconds: 0.1,
+  /** A calm down lasts this long, in game seconds. */
+  calmDownSeconds: 2,
+} as const;
+
+/**
  * The sound effects (SPEC: Audio, Sound effects), one for each cue. The files
  * in `public/sounds/` are made by `scripts/sounds.ts` (`npm run sounds`).
  * `volume` is how loud each plays, out of 1. Not in the spec; tunable.
@@ -400,6 +416,8 @@ export const SOUND_EFFECTS = {
   chime: { file: 'sounds/chime.wav', volume: 0.5 },
   /** Game over (Reto only). */
   gameOver: { file: 'sounds/gameOver.wav', volume: 0.55 },
+  /** Key mashing starts a calm down: a soft falling "whoop". */
+  whoop: { file: 'sounds/whoop.wav', volume: 0.45 },
 } as const;
 
 export type SoundCue = keyof typeof SOUND_EFFECTS;
