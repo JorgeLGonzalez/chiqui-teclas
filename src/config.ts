@@ -76,3 +76,14 @@ export const LEVEL_UP = {
     most: 6,
   },
 } as const;
+
+/** How each letter's fall varies around its level's speed (SPEC: Mechanics, Falling). */
+export const FALLING = {
+  /**
+   * Each letter falls at the level's speed times a random factor in
+   * [1 - this, 1 + this), so letters don't move in lockstep. Still never faster
+   * than `LEVEL_UP.fallSpeed.shortestFallSeconds` allows.
+   * Not in the spec; tunable.
+   */
+  speedVariation: 0.15,
+} as const;

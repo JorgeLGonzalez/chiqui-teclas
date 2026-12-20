@@ -1,0 +1,102 @@
+/**
+ * Score, lives and level as the game goes (SPEC: Mechanics, Hit, Miss and
+ * Leveling up; Modes). Pure: each function returns a new state.
+ *
+ * A wrong key has no penalty, so it has no function here.
+ */
+import { LEVEL_UP, MODES, type Mode } from '../config';
+
+export interface Progress {
+  readonly mode: Mode;
+  readonly score: number;
+  readonly level: number;
+  /** Lives left, or null in a mode without lives. */
+  readonly lives: number | null;
+  /** Hits since the level last changed; a level-up comes at `LEVEL_UP.hitsPerLevel`. */
+  readonly hitsTowardLevel: number;
+  /** Misses since the last hit, or since the level last stepped down. */
+  readonly missStreak: number;
+  /** True once the game has ended; hits and misses then change nothing. */
+  readonly over: boolean;
+}
+
+export interface HitResult {
+  readonly progress: Progress;
+  readonly leveledUp: boolean;
+}
+
+export interface MissResult {
+  readonly progress: Progress;
+  readonly leveledDown: boolean;
+  /** True if this miss ended the game. */
+  readonly gameOver: boolean;
+}
+
+/** The state at the start of a game. */
+export function startProgress(mode: Mode): Progress {
+  return {
+    mode,
+    score: 0,
+    level: 1,
+    lives: MODES[mode].lives,
+    hitsTowardLevel: 0,
+    missStreak: 0,
+    over: false,
+  };
+}
+
+/**
+ * A correct key: +1 point, and the miss streak starts over. Every
+ * `LEVEL_UP.hitsPerLevel` hits since the level last changed, the level goes up,
+ * unless the mode is at its highest level.
+ */
+export function scoreHit(progress: Progress): HitResult {
+  if (progress.over) {
+    return { progress, leveledUp: false };
+  }
+  const { maxLevel } = MODES[progress.mode];
+  const atTop = maxLevel !== null && progress.level >= maxLevel;
+  const hitsTowardLevel = atTop ? 0 : progress.hitsTowardLevel + 1;
+  const leveledUp = hitsTowardLevel >= LEVEL_UP.hitsPerLevel;
+  return {
+    progress: {
+      ...progress,
+      score: progress.score + 1,
+      level: leveledUp ? progress.level + 1 : progress.level,
+      hitsTowardLevel: leveledUp ? 0 : hitsTowardLevel,
+      missStreak: 0,
+    },
+    leveledUp,
+  };
+}
+
+/**
+ * A letter reached the bottom. In a mode with lives, it costs one, and the
+ * game ends at 0. In a mode that steps down, enough misses in a row drop the
+ * level by one (never below 1) and the streak starts over.
+ */
+export function scoreMiss(progress: Progress): MissResult {
+  if (progress.over) {
+    return { progress, leveledDown: false, gameOver: false };
+  }
+  const { stepDownAfterMisses } = MODES[progress.mode];
+  const lives = progress.lives === null ? null : Math.max(progress.lives - 1, 0);
+  const gameOver = lives === 0;
+
+  let missStreak = progress.missStreak + 1;
+  let level = progress.level;
+  let hitsTowardLevel = progress.hitsTowardLevel;
+  if (stepDownAfterMisses !== null && missStreak >= stepDownAfterMisses) {
+    missStreak = 0;
+    if (level > 1) {
+      level -= 1;
+      hitsTowardLevel = 0;
+    }
+  }
+
+  return {
+    progress: { ...progress, lives, level, hitsTowardLevel, missStreak, over: gameOver },
+    leveledDown: level < progress.level,
+    gameOver,
+  };
+}
