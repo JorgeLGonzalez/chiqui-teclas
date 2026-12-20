@@ -14,6 +14,8 @@ const es = {
   spaceBar: 'Espacio',
   play: '¡A jugar!',
   openSetup: 'Ajustes',
+  fullScreen: 'Pantalla completa',
+  exitFullScreen: 'Salir de pantalla completa',
 
   // Setup
   setupTitle: 'Ajustes',
@@ -71,6 +73,8 @@ const en: Strings = {
   spaceBar: 'Space',
   play: 'Play!',
   openSetup: 'Setup',
+  fullScreen: 'Full screen',
+  exitFullScreen: 'Exit full screen',
 
   setupTitle: 'Setup',
   done: 'Done',

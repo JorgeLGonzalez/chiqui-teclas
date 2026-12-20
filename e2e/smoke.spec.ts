@@ -235,3 +235,120 @@ test('the keyboard hint follows Setup: no Ñ by default, and none at all when it
   expect(await page.evaluate(() => window.__chiqui?.letters().length)).toBeGreaterThan(0);
   await expect(page.locator('.keyboard-hint')).toHaveCount(0);
 });
+
+test('Relajado levels up to 3 and no further, and drops a level after 3 misses in a row', async ({ page }) => {
+  await startWithSettings(page, { mode: 'relaxed' });
+
+  // Types every letter until 15 hits past level 3, then lets 3 fall in a row.
+  const played = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    const session = () => c.state().session;
+    const levelsSeen: number[] = [];
+    let hitsAtLevel3 = 0;
+    for (let t = 0; t < 600_000 && hitsAtLevel3 < 15; t += 100) {
+      c.step(100);
+      for (const letter of c.letters()) {
+        const before = session();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: letter.letter }));
+        const after = session();
+        if (after.score > before.score && before.level === 3) hitsAtLevel3 += 1;
+        if (!levelsSeen.includes(after.level)) levelsSeen.push(after.level);
+      }
+    }
+    const top = session();
+
+    const levelAfterMiss: number[] = [];
+    for (let t = 0; t < 120_000 && levelAfterMiss.length < 3; t += 100) {
+      for (const event of c.step(100)) {
+        if (event.name === 'miss') levelAfterMiss.push(session().level);
+      }
+    }
+    return { levelsSeen, hitsAtLevel3, top, levelAfterMiss, end: session() };
+  });
+
+  expect(played.levelsSeen).toEqual([1, 2, 3]);
+  expect(played.hitsAtLevel3).toBe(15);
+  expect(played.top).toMatchObject({ status: 'playing', level: 3, misses: 0, lives: null });
+  // Two misses keep the level; the third in a row drops it to 2.
+  expect(played.levelAfterMiss).toEqual([3, 3, 2]);
+  expect(played.end).toMatchObject({ status: 'playing', level: 2, misses: 3, lives: null });
+});
+
+test('the HUD draws over the letters, on a see-through backing', async ({ page }) => {
+  await startWithSettings(page, {});
+  // A letter right in the HUD's corner, where the score is.
+  await page.evaluate(() => {
+    window.__chiqui?.spawn('C', 0);
+    window.__chiqui?.step(100);
+  });
+  const hud = page.locator('.hud');
+  await expect(hud).toBeVisible();
+  const box = await hud.boundingBox();
+  expect(box).not.toBeNull();
+  // Hit testing skips pointer-events: none (the screens layer), so turn it on
+  // for the HUD here; then the topmost element painted there is the HUD's.
+  const onTop = await page.evaluate(
+    ({ x, y }) => {
+      const hudElement = document.querySelector<HTMLElement>('.hud');
+      if (!hudElement) return false;
+      hudElement.style.pointerEvents = 'auto';
+      const top = document.elementFromPoint(x, y);
+      hudElement.style.pointerEvents = '';
+      return top?.closest('.hud') === hudElement;
+    },
+    { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 },
+  );
+  expect(onTop).toBe(true);
+  const alpha = await hud.evaluate((element) => {
+    const match = /rgba?\([^)]*[,/]\s*([\d.]+%?)\s*\)/.exec(getComputedStyle(element).backgroundColor);
+    const value = match?.[1] ?? '1';
+    return value.endsWith('%') ? Number.parseFloat(value) / 100 : Number(value);
+  });
+  expect(alpha).toBeGreaterThan(0.3);
+  expect(alpha).toBeLessThan(0.8);
+});
+
+test('kid mode: the full-screen button goes full screen and locks the keyboard, so Esc still pauses', async ({
+  page,
+}) => {
+  // Count the keyboard lock calls (Chromium has the API).
+  await page.addInitScript(() => {
+    const keyboard = (navigator as Navigator & { keyboard?: { lock(): Promise<void>; unlock(): void } }).keyboard;
+    if (!keyboard) return;
+    const record = window as Window & { lockCalls?: string[] };
+    record.lockCalls = [];
+    const lock = keyboard.lock.bind(keyboard);
+    const unlock = keyboard.unlock.bind(keyboard);
+    keyboard.lock = () => {
+      record.lockCalls?.push('lock');
+      return lock();
+    };
+    keyboard.unlock = () => {
+      record.lockCalls?.push('unlock');
+      unlock();
+    };
+  });
+  await startWithSettings(page, {});
+  const lockCalls = () => page.evaluate(() => (window as Window & { lockCalls?: string[] }).lockCalls ?? []);
+
+  // From Pause, where a parent lands after holding Esc.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: STRINGS.es.paused })).toBeVisible();
+  await page.getByRole('button', { name: STRINGS.es.fullScreen, exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  expect(await lockCalls()).toContain('lock');
+  await expect(page.getByRole('button', { name: STRINGS.es.exitFullScreen })).toBeVisible();
+
+  // Space resumes and Esc pauses again, in full screen.
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('heading', { name: STRINGS.es.paused })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: STRINGS.es.paused })).toBeVisible();
+
+  // The button leaves full screen and drops the lock.
+  await page.getByRole('button', { name: STRINGS.es.exitFullScreen }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  expect(await lockCalls()).toContain('unlock');
+  await expect(page.getByRole('button', { name: STRINGS.es.fullScreen, exact: true })).toBeVisible();
+});

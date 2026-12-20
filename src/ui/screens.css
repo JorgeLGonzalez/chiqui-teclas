@@ -143,10 +143,9 @@
   background: #ffffff;
 }
 
-.gear-button {
+.corner-button {
   position: absolute;
   top: 16px;
-  right: 16px;
   width: 72px;
   height: 72px;
   display: flex;
@@ -157,6 +156,14 @@
   background: #ffffff;
   color: #1f3a5f;
   box-shadow: 0 4px 0 #1f3a5f;
+}
+
+.gear-button {
+  right: 16px;
+}
+
+.full-screen-button {
+  left: 16px;
 }
 
 /* Pause and game over */
@@ -219,7 +226,11 @@
   line-height: 1.1;
 }
 
-/* HUD */
+/*
+ * HUD. Letters can fall through its corner, behind it. The see-through navy
+ * backing keeps the score and hearts readable over them, and still lets the
+ * letter show, so the child never loses sight of it.
+ */
 
 .hud {
   position: absolute;
@@ -228,6 +239,9 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  padding: 0.15em 0.5em 0.25em;
+  border-radius: 0.5em;
+  background: rgb(31 58 95 / 55%);
   font-size: clamp(24px, 5vmin, 44px);
   font-weight: 700;
   color: #ffffff;

@@ -2,15 +2,18 @@ import { useEffect } from 'react';
 import { speech } from '../audio/speech';
 import { LOOK } from '../config';
 import { useAppSelector } from '../state/hooks';
+import { FullScreenButton } from './FullScreenButton';
 import { SpaceBarPicture } from './SpaceBarPicture';
 import { useText } from './useText';
 
 /**
  * The title screen (SPEC: Screens, Title). Space starts the game (the key is
- * handled by `Screens`); the Play button does the same with a tap, and the
- * gear opens Setup. The voice says "Press Space to play" when it appears,
- * unless Setup turned the voice off; on a page that hasn't had a key press or
- * click yet, it says it just after the first one that doesn't start the game.
+ * handled by `Screens`); the Play button does the same with a tap, the
+ * gear opens Setup, and the corner button goes full screen (kid mode).
+ *
+ * The voice says "Press Space to play" when it appears, unless Setup turned
+ * the voice off; on a page that hasn't had a key press or click yet, it says
+ * it just after the first one that doesn't start the game.
  */
 export function Title({ onPlay, onSetup }: { onPlay: () => void; onSetup: () => void }) {
   const text = useText();
@@ -21,7 +24,8 @@ export function Title({ onPlay, onSetup }: { onPlay: () => void; onSetup: () => 
   useEffect(() => (voiceOn ? speech.sayWhenAllowed(prompt, language) : undefined), [voiceOn, prompt, language]);
   return (
     <div className="screen title-screen">
-      <button type="button" className="gear-button" aria-label={text.openSetup} title={text.openSetup} onClick={onSetup}>
+      <FullScreenButton />
+      <button type="button" className="corner-button gear-button" aria-label={text.openSetup} title={text.openSetup} onClick={onSetup}>
         <GearIcon />
       </button>
       <h1 className="game-title" aria-label={text.title}>
