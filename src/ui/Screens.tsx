@@ -6,6 +6,7 @@ import { useAppSelector, useAppStore } from '../state/hooks';
 import { createGameControl } from './gameControl';
 import { GameOver } from './GameOver';
 import { Hud } from './Hud';
+import { KeyboardHint } from './KeyboardHint';
 import { Pause } from './Pause';
 import { Setup } from './Setup';
 import { Title } from './Title';
@@ -77,6 +78,7 @@ export function Screens({ bus, run }: { bus: EventBus; run: RunParams }) {
 
   return (
     <div className="screens">
+      <KeyboardHint bus={bus} />
       {(status === 'playing' || status === 'paused') && <Hud />}
       {status === 'idle' &&
         (inSetup ? (

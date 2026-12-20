@@ -400,3 +400,76 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/*
+ * Keyboard hint: the letter keys along the bottom, in the space playLayout()
+ * keeps for them. Sizes come from KeyboardHint.tsx; borders are in em, so
+ * they follow the key size. Unlit keys are quiet, a little lighter than the
+ * sky; the lit key takes the falling letter's color, the letters' navy
+ * outline and a gentle glow.
+ */
+
+.keyboard-hint-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.keyboard-hint {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.keyboard-keys {
+  display: flex;
+  flex-direction: column;
+}
+
+.keyboard-row {
+  display: flex;
+}
+
+.key {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0.06em solid rgb(31 58 95 / 30%);
+  border-radius: 0.35em;
+  background: rgb(255 255 255 / 35%);
+  color: rgb(31 58 95 / 60%);
+  font-weight: 700;
+  line-height: 1;
+  transition:
+    background-color 150ms ease-out,
+    transform 150ms ease-out;
+}
+
+.key.lit {
+  position: relative;
+  z-index: 1;
+  border: 0.1em solid #1f3a5f;
+  color: #1f3a5f;
+  animation: key-glow 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes key-glow {
+  from {
+    transform: translateY(-4%) scale(1.08);
+  }
+  to {
+    transform: translateY(-8%) scale(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key.lit {
+    animation: none;
+    transform: translateY(-6%) scale(1.14);
+  }
+}
