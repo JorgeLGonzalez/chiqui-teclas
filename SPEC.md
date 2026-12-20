@@ -133,6 +133,8 @@ Pop on a hit, bonk on a miss, boop on a wrong key, a chime on level-up, and a sh
 
 The first key press, click or tap unlocks audio, as browsers require. On iPad Safari it isn't certain that a hardware-keyboard key press counts, for sound or for speech, so the unlock tries again on every key press, click and tap until the audio is running; then the Play button's tap unlocks it if a key press didn't. One shared unlock (`src/audio/unlock.ts`) serves the sound effects and the spoken letters. A sound cue that comes while the audio is still locked is skipped rather than held, so held sounds never all play at once on the first tap.
 
+**Silent Mode.** On an iPad, every browser gives a page's sound the `ambient` audio session by default, which goes quiet in Silent Mode, and a page can't detect Silent Mode. So when the page starts it sets `navigator.audioSession.type` to `playback` where the browser has it (`src/audio/session.ts`), and the game plays through Silent Mode the way a video does.
+
 ### Spoken letters
 
 - Use the browser's built-in speech (Web Speech API `speechSynthesis`). No audio files are needed.

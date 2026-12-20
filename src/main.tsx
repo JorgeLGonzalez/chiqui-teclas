@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { App } from './App.tsx';
+import { playThroughSilentMode } from './audio/session.ts';
 import { speakCaughtLetters, speech } from './audio/speech.ts';
 import { LOOK } from './config.ts';
 import { installDebugHook } from './debug/install.ts';
@@ -27,6 +28,8 @@ connectBusToStore(gameBus, store.dispatch);
 if (run.debug) {
   installDebugHook(gameBus, store);
 }
+// Before any sound: play through the iPad's Silent Mode, as a video does.
+playThroughSilentMode(navigator);
 // The voice: its list loads now, and it says each caught letter's name.
 speech.start();
 speakCaughtLetters(gameBus, () => store.getState().settings, speech);
