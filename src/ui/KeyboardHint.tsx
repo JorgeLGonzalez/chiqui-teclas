@@ -1,0 +1,128 @@
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { KEYBOARD_HINT_KEYS } from '../config';
+import type { EventBus } from '../game/bus';
+import { keyboardRows, keyboardWidth } from '../logic/keyboard';
+import { playLayout } from '../logic/layout';
+import type { Letter } from '../logic/letters';
+import type { Target } from '../logic/round';
+import { useAppSelector } from '../state/hooks';
+
+const NO_TARGET: Target = { letter: null, color: null };
+
+/**
+ * The lowest letter on screen, from the scene's `targetChanged` events.
+ * Cleared when a game starts or is quit, so a new game never starts with the
+ * last game's key lit.
+ */
+function useTarget(bus: EventBus): Target {
+  const [target, setTarget] = useState<Target>(NO_TARGET);
+  useEffect(() => {
+    const stops = [
+      bus.on('targetChanged', setTarget),
+      bus.on('start', () => setTarget(NO_TARGET)),
+      bus.on('quit', () => setTarget(NO_TARGET)),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [bus]);
+  return target;
+}
+
+/** The size of an element, in CSS pixels, kept up to date; null until measured. */
+function useSize(ref: RefObject<HTMLElement | null>): { width: number; height: number } | null {
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (element === null) return;
+    const measure = () => {
+      const { width, height } = element.getBoundingClientRect();
+      setSize((old) => (old?.width === width && old.height === height ? old : { width, height }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}
+
+/**
+ * A picture of the keyboard along the bottom of the screen, with the key for
+ * the lowest letter lit in that letter's color (SPEC: Mechanics, Keyboard
+ * hint). It sits in the space `playLayout()` keeps for it, below the play
+ * area. Shown while a game is playing or paused, when the hint is on.
+ *
+ * Always mounted, so it hears every `targetChanged`, even one sent before a
+ * game's first render.
+ */
+export function KeyboardHint({ bus }: { bus: EventBus }) {
+  const target = useTarget(bus);
+  const layer = useRef<HTMLDivElement>(null);
+  const size = useSize(layer);
+  const status = useAppSelector((state) => state.session.status);
+  const shown = useAppSelector((state) => state.settings.keyboardHint);
+  const hasEnye = useAppSelector((state) => state.settings.hasEnye);
+  const letterCase = useAppSelector((state) => state.settings.letterCase);
+  const inGame = status === 'playing' || status === 'paused';
+
+  const board = (() => {
+    if (!(inGame && shown && size !== null && size.width > 0 && size.height > 0)) return null;
+    const { hintWidth, hintHeight } = playLayout(size.width, size.height, true);
+    const rows = keyboardRows(hasEnye);
+    const { margin, gapShare, labelShare } = KEYBOARD_HINT_KEYS;
+    // One key plus its gap, as big as the space allows.
+    const pitch = Math.min(hintWidth / (keyboardWidth(rows) + margin), hintHeight / (rows.length + margin));
+    const key = pitch * (1 - gapShare);
+    const label = (letter: Letter) => (letterCase === 'lower' ? letter.toLocaleLowerCase('es') : letter);
+    return (
+      <div
+        className="keyboard-hint"
+        data-layout={hasEnye ? 'es' : 'us'}
+        style={{ width: hintWidth, height: hintHeight }}
+      >
+        <div className="keyboard-keys" style={{ gap: pitch - key }}>
+          {rows.map((row) => (
+            <div
+              key={row.keys[0]}
+              className="keyboard-row"
+              style={{ gap: pitch - key, paddingLeft: row.offset * pitch }}
+            >
+              {row.keys.map((letter) => {
+                const lit = letter === target.letter;
+                return (
+                  <div
+                    key={letter}
+                    className={lit ? 'key lit' : 'key'}
+                    data-key={letter}
+                    data-lit={lit ? '' : undefined}
+                    style={{
+                      width: key,
+                      height: key,
+                      fontSize: key * labelShare,
+                      ...(lit && target.color !== null
+                        ? {
+                            backgroundColor: target.color,
+                            boxShadow: `0 0 ${key * 0.35}px ${key * 0.12}px ${target.color}, 0 ${key * 0.06}px 0 rgb(31 58 95 / 35%)`,
+                          }
+                        : {}),
+                    }}
+                  >
+                    {label(letter)}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  })();
+
+  // The layer fills the screen so it can measure it; only the keyboard shows.
+  return (
+    <div ref={layer} className="keyboard-hint-layer" aria-hidden="true">
+      {board}
+    </div>
+  );
+}

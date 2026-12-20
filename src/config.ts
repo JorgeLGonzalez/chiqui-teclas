@@ -111,7 +111,7 @@ export const LETTER_SIZE = {
 /**
  * The space kept at the bottom of the screen for the keyboard hint (SPEC:
  * Mechanics, Screen size and Keyboard hint). The play area ends at its top,
- * so letters are missed where the hint begins. Task 9 draws the hint in this
+ * so letters are missed where the hint begins. The hint is drawn in this
  * space. Not in the spec; tunable.
  */
 export const KEYBOARD_HINT_SPACE = {
@@ -121,6 +121,16 @@ export const KEYBOARD_HINT_SPACE = {
   aspect: 3.2,
   /** The hint is at most this share of the screen's height, so tall letters still have room to fall. */
   mostHeightShare: 0.3,
+} as const;
+
+/** How the keyboard hint's keys sit in its space (SPEC: Mechanics, Keyboard hint). Not in the spec; tunable. */
+export const KEYBOARD_HINT_KEYS = {
+  /** Room left around the keys, in key widths across and key heights down, for the lit key's glow. */
+  margin: 0.5,
+  /** The gap between keys, as a share of one key's width plus its gap. */
+  gapShare: 0.12,
+  /** A key's label, as a share of the key's size. */
+  labelShare: 0.6,
 } as const;
 
 /** The game's look (SPEC: Mechanics, Look). Not in the spec; tunable. */

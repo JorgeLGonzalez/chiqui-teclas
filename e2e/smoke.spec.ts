@@ -152,3 +152,86 @@ test('Title → Play → Pause → Title, in Spanish and then in English', async
   const saved = await page.evaluate(() => localStorage.getItem('chiqui-teclas:settings'));
   expect(JSON.parse(saved ?? '{}')).toMatchObject({ language: 'en' });
 });
+
+/** Loads the page with these saved settings, holds the clock and starts a game with Space. */
+async function startWithSettings(page: Page, settings: Record<string, unknown>) {
+  await page.addInitScript((saved) => {
+    localStorage.setItem('chiqui-teclas:settings', JSON.stringify(saved));
+  }, settings);
+  await page.goto(`?debug=1&seed=${SEED}`);
+  await expect(page.getByText(STRINGS.es.pressSpaceToPlay)).toBeVisible();
+  await page.evaluate(() => window.__chiqui?.pause());
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await session(page))?.status).toBe('playing');
+  await waitForScene(page);
+}
+
+test('the keyboard hint lights the lowest letter’s key, through hits and misses', async ({ page }) => {
+  // The Spanish layout, in lowercase, in Reto, where two letters fall at once.
+  await startWithSettings(page, { mode: 'challenge', hasEnye: true, letterCase: 'lower' });
+
+  // Steps the game, types the lowest letter except every third new one (which
+  // falls), and after every step and key checks the lit key against the
+  // lowest letter in letters(), once React has drawn.
+  const played = await page.evaluate(async () => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    const litKey = () => document.querySelector<HTMLElement>('.keyboard-hint [data-lit]');
+    const lowest = () =>
+      c
+        .letters()
+        .reduce<ReturnType<typeof c.letters>[number] | null>((low, l) => (low === null || l.y > low.y ? l : low), null);
+    const mismatches: string[] = [];
+    let checks = 0;
+    const check = async () => {
+      const want = lowest();
+      for (let i = 0; i < 50 && (litKey()?.dataset.key ?? null) !== (want?.letter ?? null); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      const lit = litKey();
+      checks += 1;
+      if ((lit?.dataset.key ?? null) !== (want?.letter ?? null)) {
+        mismatches.push(`lit ${lit?.dataset.key ?? 'none'}, lowest ${want?.letter ?? 'none'}`);
+      } else if (lit && want && lit.textContent !== want.letter.toLocaleLowerCase('es')) {
+        mismatches.push(`key ${want.letter} reads ${lit.textContent ?? ''}`);
+      }
+    };
+    const seen = new Set<number>();
+    for (let t = 0; t < 40_000; t += 100) {
+      const { score, misses } = c.state().session;
+      if (score >= 6 && misses >= 3) break;
+      c.step(100);
+      await check();
+      const low = lowest();
+      if (low && !seen.has(low.id)) {
+        seen.add(low.id);
+        if (seen.size % 3 !== 0) {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: low.letter.toLowerCase() }));
+          await check();
+        }
+      }
+    }
+    const enye = document.querySelector('.keyboard-hint [data-key="Ñ"]');
+    return { checks, mismatches, session: c.state().session, enye: enye?.textContent };
+  });
+
+  expect(played.mismatches).toEqual([]);
+  expect(played.checks).toBeGreaterThan(20);
+  expect(played.session.score).toBeGreaterThanOrEqual(6);
+  expect(played.session.misses).toBeGreaterThanOrEqual(3);
+  expect(played.enye).toBe('ñ');
+});
+
+test('the keyboard hint follows Setup: no Ñ by default, and none at all when it’s off', async ({ page }) => {
+  await startWithSettings(page, {});
+  await page.evaluate(() => window.__chiqui?.step(500));
+  await expect(page.locator('.keyboard-hint .key')).toHaveCount(26);
+  await expect(page.locator('.keyboard-hint [data-key="Ñ"]')).toHaveCount(0);
+  await expect(page.locator('.keyboard-hint [data-lit]')).toHaveText(/^[A-Z]$/);
+
+  // Saved settings are set again on each load; the later one wins.
+  await startWithSettings(page, { keyboardHint: false });
+  await page.evaluate(() => window.__chiqui?.step(500));
+  expect(await page.evaluate(() => window.__chiqui?.letters().length)).toBeGreaterThan(0);
+  await expect(page.locator('.keyboard-hint')).toHaveCount(0);
+});

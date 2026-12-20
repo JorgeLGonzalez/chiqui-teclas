@@ -44,7 +44,7 @@ describe('Round', () => {
     const [letter] = r.letters;
     expect(VOWELS).toContain(letter?.letter);
     expect(letter?.y).toBe(0);
-    expect(events[1]).toEqual({ type: 'targetChanged', letter: letter?.letter });
+    expect(events[1]).toEqual({ type: 'targetChanged', letter: letter?.letter, color: letter?.color });
   });
 
   it('keeps positions as fractions of the play area', () => {
@@ -79,6 +79,15 @@ describe('Round', () => {
     expect(run(a, 20)).toEqual(run(b, 20));
   });
 
+  it('names a new target for each letter that comes, with its color, even the same letter again', () => {
+    const r = round('relaxed', ['A']);
+    const events = run(r, 60);
+    const spawned = events.filter((e) => e.type === 'spawned');
+    const targets = events.filter((e) => e.type === 'targetChanged' && e.letter !== null);
+    expect(spawned.length).toBeGreaterThan(2);
+    expect(targets).toEqual(spawned.map((e) => ({ type: 'targetChanged', letter: 'A', color: e.letter.color })));
+  });
+
   describe('typing', () => {
     it('a letter on screen is a hit: +1, gone, and a new target', () => {
       const r = round();
@@ -88,7 +97,7 @@ describe('Round', () => {
       const events = r.type(letter.letter);
       expect(events).toEqual([
         { type: 'hit', letter, score: 1 },
-        { type: 'targetChanged', letter: null },
+        { type: 'targetChanged', letter: null, color: null },
       ]);
       expect(r.letters).toEqual([]);
       expect(r.progress.score).toBe(1);
@@ -129,7 +138,7 @@ describe('Round', () => {
       expect(over).toEqual([{ type: 'gameOver', mode: 'challenge', score: 0 }]);
       expect(r.over).toBe(true);
       expect(r.letters).toEqual([]);
-      expect(events.at(-1)).toEqual({ type: 'targetChanged', letter: null });
+      expect(events.at(-1)).toEqual({ type: 'targetChanged', letter: null, color: null });
       expect(r.step(1, WIDTH)).toEqual([]);
       expect(r.type('A')).toEqual([]);
     });
