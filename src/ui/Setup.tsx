@@ -271,19 +271,26 @@ function voiceNote(status: VoiceStatus, text: Strings): string | undefined {
   return undefined;
 }
 
-/** What "Probar" shows of what became of its sample: speaking, spoke, or didn't, and why. */
+/**
+ * What "Probar" shows of what became of its sample: speaking, spoke, or
+ * didn't, and why; and which voice it asked to speak ("the system voice"
+ * when no voice was set, after the voices failed).
+ */
 function testMessage(report: SpeechReport, text: Strings): string {
-  if (report.outcome === 'start') return text.voiceTestStarted;
-  if (report.outcome === 'end') return text.voiceTestEnded;
-  return `${text.voiceTestFailed} (${report.error ?? '?'}).`;
+  if (report.error === 'noVoice' || report.error === 'noSpeech') return `${text.voiceTestFailed} (${report.error}).`;
+  const voice = report.voice ?? text.voiceSystem;
+  if (report.outcome === 'start') return `${voice}: ${text.voiceTestStarted}`;
+  if (report.outcome === 'end') return `${voice}: ${text.voiceTestEnded}`;
+  return `${voice}: ${text.voiceTestFailed} (${report.error ?? '?'}).`;
 }
 
 /**
  * The voice for the current language (SPEC: Screens, Setup; Choosing the
  * voice): Automático, the ranking's pick, first, then the device's voices best
  * first. A saved voice this device doesn't have shows as Automático. "Probar"
- * says a few letter names in the selected voice, and shows under it whether
- * the voice spoke, so a silent device can be told apart from a failing voice.
+ * says a few letter names in the selected voice, inside its click, and shows
+ * under it whether the voice spoke, so a silent device can be told apart from
+ * a failing voice. It is disabled until its test has ended or failed.
  */
 function VoicePicker({ language, chosen }: { language: Language; chosen: string | null }) {
   const text = useText();
@@ -291,15 +298,18 @@ function VoicePicker({ language, chosen }: { language: Language; chosen: string 
   const voices = useVoices(language);
   const selectId = useId();
   const [result, setResult] = useState<{ readonly message: string; readonly failed: boolean } | null>(null);
+  const [testing, setTesting] = useState(false);
   if (voices.length === 0) return null;
   const automatic = voices[0];
   const found = findChosenVoice(voices, language, chosen);
   const selected = found === null ? '' : voiceId(found);
   const tryVoice = () => {
+    setTesting(true);
     setResult({ message: text.voiceTesting, failed: false });
-    speech.test(voiceSample(language), language, (report) =>
-      setResult({ message: testMessage(report, text), failed: report.outcome === 'error' }),
-    );
+    speech.test(voiceSample(language), language, (report) => {
+      setResult({ message: testMessage(report, text), failed: report.outcome === 'error' });
+      if (report.outcome !== 'start') setTesting(false);
+    });
   };
   return (
     <>
@@ -323,7 +333,7 @@ function VoicePicker({ language, chosen }: { language: Language; chosen: string 
             </option>
           ))}
         </select>
-        <button type="button" className="try-voice-button" onClick={tryVoice}>
+        <button type="button" className="try-voice-button" onClick={tryVoice} disabled={testing}>
           {text.voiceTry}
         </button>
       </div>
