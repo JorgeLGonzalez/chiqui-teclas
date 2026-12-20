@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import spec from '../SPEC.md?raw';
-import { LEVEL_UP, MODES } from './config';
+import { LEVEL_UP, MODES, WEATHER } from './config';
 
 /** The text of a `###` section of SPEC.md, up to the next heading. */
 function section(heading: string): string {
@@ -119,6 +119,26 @@ describe('config matches the level-up steps in SPEC.md', () => {
 
   it('steps relaxed back down after the spec number of misses', () => {
     expect(MODES.relaxed.stepDownAfterMisses).toBe(capture(/down a level after (\d+) misses in a row/, bullet));
+  });
+});
+
+describe('config matches the weather in SPEC.md', () => {
+  // Empty if the bullet is gone, which makes every test below fail.
+  const relaxed = spec.split('\n').find((line) => line.startsWith('- **Relajado:** clouds')) ?? '';
+
+  it('stops Relajado’s clouds at the spec count', () => {
+    expect(WEATHER.relaxedMostClouds).toBe(capture(/clouds stop at (\d+)/, relaxed));
+  });
+
+  it('clears a cloud after the spec run of hits', () => {
+    expect(WEATHER.hitsToClearCloud).toBe(capture(/A run of (\d+) hits in a row/, relaxed));
+  });
+
+  it('has a spot and a color for every cloud Reto can have', () => {
+    const lives = MODES.challenge.lives ?? 0;
+    expect(WEATHER.cloudSpots.length).toBeGreaterThanOrEqual(lives);
+    expect(WEATHER.cloudColors.length).toBeGreaterThanOrEqual(lives);
+    expect(WEATHER.darkestAtClouds).toBe(lives);
   });
 });
 

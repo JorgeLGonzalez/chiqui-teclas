@@ -16,6 +16,8 @@
  *   ignores `?speed=`, which only scales real time.
  * - `spawn(char, x?)`: puts a letter on screen now, centered at `x` (a
  *   fraction of the width) or at a random free spot.
+ * - `weather()`: the cloud count and whether it's raining; sunny before a
+ *   game starts.
  * - `tap(char)`: in tap mode, taps that letter's key on the keyboard hint as
  *   a finger would (a touch `pointerdown`, then `pointerup`), and returns the
  *   bus events it caused. It throws when no tap keyboard is on screen.
@@ -28,6 +30,7 @@ import { DEBUG } from '../config';
 import type { EventBus } from '../game/bus';
 import { toLetter, type Letter } from '../logic/letters';
 import type { FallingLetter } from '../logic/round';
+import { SUNNY, type WeatherView } from '../logic/weather';
 import type { RootState } from '../state/store';
 import { createEventLog, type DebugEvent } from './eventLog';
 import type { SceneLink } from './sceneLink';
@@ -45,6 +48,7 @@ export interface ChiquiDebug {
   resume(): void;
   step(ms: number): DebugEvent[];
   spawn(char: string, x?: number): DebugLetter;
+  weather(): WeatherView;
   tap(char: string): DebugEvent[];
 }
 
@@ -99,6 +103,10 @@ export function createDebugHook({ bus, store, link, write, tapKey }: DebugHookOp
         throw new RangeError(`spawn() needs one letter, A to Z or Ñ; got ${JSON.stringify(char)}`);
       }
       return { ...scene().spawn(letter, x) };
+    },
+    weather() {
+      const { clouds, raining } = link.current()?.weather() ?? SUNNY;
+      return { clouds, raining };
     },
     tap(char) {
       const letter = toLetter(char);

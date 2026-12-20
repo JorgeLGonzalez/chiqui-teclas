@@ -12,6 +12,7 @@ function fakeScene(onAdvance: (seconds: number) => void = () => {}) {
   const held: boolean[] = [];
   const scene: DebuggableScene = {
     letters: () => onScreen,
+    weather: () => ({ clouds: 2, raining: false }),
     holdClock: (value) => held.push(value),
     advance: onAdvance,
     spawn: (letter: Letter, x = 0.3) => {
@@ -78,6 +79,13 @@ describe('debug hook', () => {
     link.attach(scene);
     expect(hook.letters()).toEqual(onScreen);
     expect(hook.letters()[0]).not.toBe(onScreen[0]);
+  });
+
+  it('gives sunny weather before the scene starts, then the scene’s', () => {
+    const { hook, link } = setUp();
+    expect(hook.weather()).toEqual({ clouds: 0, raining: false });
+    link.attach(fakeScene().scene);
+    expect(hook.weather()).toEqual({ clouds: 2, raining: false });
   });
 
   it('holds the clock, even for a scene that starts later', () => {
