@@ -193,7 +193,7 @@ Small, frequent rewards for catching letters, and a gentle sign for missing them
 - On every 10th hit of a game (10, 20, 30…), the scene emits `cheer`. A cheer is pure logic: the game's hit count, not the hits toward the next level, so a level that drops doesn't delay it.
 - The scene bursts stars out from where the letter was caught, in the letters' colors and outline; the burst moves in just enough to keep every star on screen and clear of the sun and the pause button's corner. React shows the phrase big in the middle of the play area below the sun, in the letters' colors and outline, for about 1.5 seconds; it pops in, fades out, and never blocks a tap or a key.
 - The voice says the phrase, after the caught letter's name rather than in place of it. The next letter's name cancels a cheer that hasn't started yet, as with letters now.
-- Phrases rotate through a short list in the string table, without repeating the last one: in Spanish "¡Muy bien!", "¡Fantástico!", "¡Eres una estrella!", "¡Qué rápido!", "¡Sigue así!"; in English "Great job!", "Fantastic!", "You're a star!", "So fast!", "Keep going!".
+- Phrases rotate through a short list in the string table, without repeating the last one: in Spanish "¡Muy bien!", "¡Fantástico!", "¡Eres una estrella!", "¡Qué rápido!", "¡Sigue así!", "¡Eso!"; in English "Great job!", "Fantastic!", "You're a star!", "So fast!", "Keep going!", "That's it!".
 - A cheer's sound is the chime. When the 10th hit also levels up, the chime plays once and the cheer comes with it: one celebration, not two.
 - The cheer follows the voice timing for speech and the sound setting for its sound, like everything else; the stars and the banner always show.
 
