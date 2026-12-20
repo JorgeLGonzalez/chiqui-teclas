@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRandom } from './random';
-import { nextLetter, pickSpot, type SpawnChoice } from './spawning';
+import { nextLetter, pickColor, pickSpot, type SpawnChoice } from './spawning';
 
 function value<T>(choice: SpawnChoice<T>): T {
   if (choice.kind !== 'ready') {
@@ -150,5 +150,38 @@ describe('pickSpot', () => {
     for (const bad of [0, -0.1, 1.5, Number.NaN]) {
       expect(() => pickSpot(createRandom(16), [], bad)).toThrow(RangeError);
     }
+  });
+});
+
+describe('pickColor', () => {
+  const palette = ['red', 'orange', 'yellow', 'green'] as const;
+
+  it('never picks a color already on screen while another is free', () => {
+    const random = createRandom(21);
+    for (let i = 0; i < 200; i++) {
+      expect(pickColor(random, palette, ['red', 'yellow', 'green'])).toBe('orange');
+    }
+  });
+
+  it('picks every free color', () => {
+    const random = createRandom(22);
+    const seen = new Set(Array.from({ length: 200 }, () => pickColor(random, palette, ['red'])));
+    expect([...seen].sort()).toEqual(['green', 'orange', 'yellow']);
+  });
+
+  it('picks any color when every one is on screen', () => {
+    expect(palette).toContain(pickColor(createRandom(23), palette, [...palette]));
+  });
+
+  it('is the same for the same seed', () => {
+    const run = (seed: number) => {
+      const random = createRandom(seed);
+      return Array.from({ length: 20 }, () => pickColor(random, palette, []));
+    };
+    expect(run(24)).toEqual(run(24));
+  });
+
+  it('needs a palette', () => {
+    expect(() => pickColor(createRandom(25), [], [])).toThrow(RangeError);
   });
 });

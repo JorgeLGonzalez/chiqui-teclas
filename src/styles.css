@@ -1,3 +1,21 @@
+/*
+ * Andika (SIL Open Font License; see public/fonts/andika/OFL.txt and
+ * CREDITS.md), bundled with the site. `main.tsx` waits for it before drawing.
+ */
+@font-face {
+  font-family: Andika;
+  font-weight: 400;
+  font-display: block;
+  src: url('/fonts/andika/Andika-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: Andika;
+  font-weight: 700;
+  font-display: block;
+  src: url('/fonts/andika/Andika-Bold.woff2') format('woff2');
+}
+
 html,
 body,
 #root {
@@ -7,6 +25,7 @@ body,
   height: 100dvh;
   overflow: hidden;
   background: #87ceeb;
+  font-family: Andika, ui-rounded, 'Trebuchet MS', system-ui, sans-serif;
 }
 
 /* An inline canvas leaves a baseline gap that overflows #root, which focus can then scroll. */

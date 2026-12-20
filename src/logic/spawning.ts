@@ -98,3 +98,20 @@ export function pickSpot(random: Random, onScreenX: readonly number[], letterWid
   const last = free.at(-1);
   return last === undefined ? WAIT : ready(last[1]);
 }
+
+/**
+ * Picks a color for a new letter from the palette, never one a letter on
+ * screen already has, so letters side by side never look alike. If every
+ * color is on screen, any color will do.
+ *
+ * @param palette the colors to choose from; must not be empty
+ * @param onScreen the colors of the letters falling now
+ */
+export function pickColor<T extends string>(random: Random, palette: readonly T[], onScreen: readonly T[]): T {
+  if (palette.length === 0) {
+    throw new RangeError('pickColor() needs a non-empty palette');
+  }
+  const taken = new Set(onScreen);
+  const free = palette.filter((color) => !taken.has(color));
+  return random.pick(free.length > 0 ? free : palette);
+}

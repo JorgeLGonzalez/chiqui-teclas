@@ -1,7 +1,8 @@
 import { Scene, type GameObjects } from 'phaser';
-import { CLOCK, LETTER_SIZE } from '../../config';
+import { CLOCK, EFFECTS, LOOK } from '../../config';
 import type { DebuggableScene, SceneLink } from '../../debug/sceneLink';
 import { normalizeKey } from '../../logic/input';
+import { playLayout, type PlayLayout } from '../../logic/layout';
 import type { Letter } from '../../logic/letters';
 import { createRandom } from '../../logic/random';
 import { Round, type FallingLetter, type RoundEvent } from '../../logic/round';
@@ -15,6 +16,11 @@ import type { EventBus, GameSetup } from '../bus';
  *
  * Space and Esc belong to React, which sends `start`, `pause`, `resume` and
  * `quit`. The scene handles only letter keys.
+ *
+ * The look (SPEC: Mechanics, Look, Hit and Miss): each letter in Andika, in
+ * its own bright color with a dark outline; a hit pops the letter and floats
+ * a "+1", and a miss flashes it. The effects run on real frames and change
+ * nothing in the game, so they never affect a replay.
  *
  * Game time runs at `setup.speed` times real time (`?speed=`). It also
  * attaches a handle to the scene link for the `?debug=1` hook, which can hold
@@ -35,6 +41,8 @@ export class PlayScene extends Scene {
   /** Undoes what `create()` set up; null before `create()` or after it ran. */
   #cleanUp: (() => void) | null = null;
   readonly #texts = new Map<number, GameObjects.Text>();
+  /** Popping, floating and flashing texts that are no longer letters in the game. */
+  readonly #effects = new Set<GameObjects.Text>();
 
   /** Stops listening to the bus. */
   readonly #stopBus: () => void;
@@ -112,7 +120,7 @@ export class PlayScene extends Scene {
 
   /** Steps the round on the fixed clock for all the time accumulated, then redraws. */
   #runSteps(round: Round) {
-    const letterWidth = this.#letterWidth();
+    const { letterWidth } = this.#playLayout();
     while (this.#accumulator >= CLOCK.stepSeconds && !round.over) {
       this.#accumulator -= CLOCK.stepSeconds;
       this.#handle(round.step(CLOCK.stepSeconds, letterWidth));
@@ -144,7 +152,7 @@ export class PlayScene extends Scene {
       },
       spawn: (letter, x) => {
         const round = this.#roundForDebug();
-        const events = round.spawn(letter, this.#letterWidth(), x);
+        const events = round.spawn(letter, this.#playLayout().letterWidth, x);
         this.#handle(events);
         const spawned = events.find((event) => event.type === 'spawned');
         if (spawned?.type !== 'spawned') {
@@ -181,11 +189,11 @@ export class PlayScene extends Scene {
           this.#addText(event.letter);
           break;
         case 'hit':
-          this.#removeText(event.letter.id);
+          this.#pop(event.letter);
           this.#bus.emit('hit', { letter: event.letter.letter, score: event.score });
           break;
         case 'miss':
-          this.#removeText(event.letter.id);
+          this.#flash(event.letter);
           this.#bus.emit('miss', { letter: event.letter.letter, lives: event.lives, level: event.level });
           break;
         case 'wrongKey':
@@ -195,7 +203,7 @@ export class PlayScene extends Scene {
           this.#bus.emit('levelUp', { level: event.level });
           break;
         case 'gameOver':
-          this.#clearTexts();
+          this.#clearTexts({ keepEffects: true });
           this.#bus.emit('gameOver', { mode: event.mode, score: event.score });
           break;
         case 'targetChanged':
@@ -205,17 +213,83 @@ export class PlayScene extends Scene {
     }
   }
 
-  /** Placeholder look: plain white text with a dark outline (task 8 brings Andika and colors). */
   #addText(letter: FallingLetter) {
     const text = this.add
-      .text(0, 0, this.#display(letter.letter), {
-        fontFamily: 'sans-serif',
-        color: '#ffffff',
-        stroke: '#1f3a5f',
-      })
+      .text(0, 0, this.#display(letter.letter), { fontFamily: LOOK.fontFamily, fontStyle: 'bold', color: letter.color })
       .setOrigin(0.5);
     this.#texts.set(letter.id, text);
     this.#layout();
+  }
+
+  /** Hit: the letter grows and fades, and a "+1" in its color floats up from where it was. */
+  #pop(letter: FallingLetter) {
+    const text = this.#takeText(letter.id);
+    if (text === undefined) return;
+    const { playHeight, fontSize } = this.#playLayout();
+    text.setPosition(letter.x * this.scale.width, letter.y * playHeight);
+    this.tweens.add({
+      targets: text,
+      scale: EFFECTS.popScale,
+      alpha: 0,
+      duration: EFFECTS.popMs,
+      ease: 'Quad.easeOut',
+      onComplete: () => this.#endEffect(text),
+    });
+
+    const plusOne = this.add
+      .text(text.x, text.y, '+1', { fontFamily: LOOK.fontFamily, fontStyle: 'bold', color: letter.color })
+      .setOrigin(0.5);
+    styleText(plusOne, fontSize * EFFECTS.plusOneSize);
+    this.#effects.add(plusOne);
+    this.tweens.add({
+      targets: plusOne,
+      y: text.y - fontSize * EFFECTS.plusOneRise,
+      duration: EFFECTS.plusOneMs,
+      ease: 'Cubic.easeOut',
+    });
+    this.tweens.add({
+      targets: plusOne,
+      alpha: 0,
+      delay: EFFECTS.plusOneHoldMs,
+      duration: EFFECTS.plusOneMs - EFFECTS.plusOneHoldMs,
+      onComplete: () => this.#endEffect(plusOne),
+    });
+  }
+
+  /** Miss: the letter blinks where it landed, at the top of the keyboard hint, then fades. */
+  #flash(letter: FallingLetter) {
+    const text = this.#takeText(letter.id);
+    if (text === undefined) return;
+    const { playHeight, fontSize } = this.#playLayout();
+    // At the bottom of the play area, lifted just enough to show the whole letter above the hint.
+    text.setPosition(letter.x * this.scale.width, playHeight - fontSize / 2);
+    this.tweens.chain({
+      targets: text,
+      tweens: [
+        {
+          alpha: EFFECTS.missBlinkAlpha,
+          duration: EFFECTS.missBlinkMs / 2,
+          yoyo: true,
+          repeat: EFFECTS.missBlinks - 1,
+        },
+        { alpha: 0, duration: EFFECTS.missFadeMs },
+      ],
+      onComplete: () => this.#endEffect(text),
+    });
+  }
+
+  /** Takes a letter's text out of the game's letters, to become an effect. */
+  #takeText(id: number): GameObjects.Text | undefined {
+    const text = this.#texts.get(id);
+    this.#texts.delete(id);
+    if (text !== undefined) this.#effects.add(text);
+    return text;
+  }
+
+  #endEffect(text: GameObjects.Text) {
+    this.#effects.delete(text);
+    this.tweens.killTweensOf(text);
+    text.destroy();
   }
 
   /** Ends the round with no game over, as when a parent goes back to Title. */
@@ -226,43 +300,50 @@ export class PlayScene extends Scene {
     this.#accumulator = 0;
   }
 
-  #clearTexts() {
+  /** Removes the letters, and the effects too unless `keepEffects` (game over lets the last miss finish flashing). */
+  #clearTexts({ keepEffects = false } = {}) {
     for (const text of this.#texts.values()) text.destroy();
     this.#texts.clear();
-  }
-
-  #removeText(id: number) {
-    this.#texts.get(id)?.destroy();
-    this.#texts.delete(id);
+    if (keepEffects) return;
+    for (const text of [...this.#effects]) this.#endEffect(text);
   }
 
   #display(letter: Letter): string {
     return this.#setup?.letterCase === 'lower' ? letter.toLocaleLowerCase('es') : letter;
   }
 
-  #fontSize(): number {
-    return Math.round(Math.min(this.scale.width, this.scale.height) * LETTER_SIZE.ofShorterSide);
-  }
-
-  /** One letter's width, spacing included, as a fraction of the play area's width. */
-  #letterWidth(): number {
-    return Math.min((this.#fontSize() * LETTER_SIZE.widthPerFontSize) / this.scale.width, 1);
+  /**
+   * The screen's layout now, in device pixels (the canvas is sized at the
+   * device's pixel ratio; see `createGame`).
+   */
+  #playLayout(): PlayLayout {
+    return playLayout(this.scale.width, this.scale.height, this.#setup?.keyboardHint ?? true);
   }
 
   /** Puts every letter where its fractional position says, at the current size. */
   #layout() {
     const round = this.#round;
     if (round === null) return;
-    const { width, height } = this.scale;
-    const fontSize = this.#fontSize();
+    const { width } = this.scale;
+    const { playHeight, fontSize } = this.#playLayout();
     for (const letter of round.letters) {
       const text = this.#texts.get(letter.id);
       if (text === undefined) continue;
-      if (text.style.fontSize !== `${fontSize}px`) {
-        text.setFontSize(fontSize);
-        text.setStroke('#1f3a5f', Math.max(2, Math.round(fontSize / 12)));
-      }
-      text.setPosition(letter.x * width, letter.y * height);
+      styleText(text, fontSize);
+      text.setPosition(letter.x * width, letter.y * playHeight);
     }
   }
+}
+
+/** Sizes a text and its outline and shadow, which grow with it. Does nothing if the size is the same. */
+function styleText(text: GameObjects.Text, fontSize: number) {
+  const size = Math.round(fontSize);
+  if (text.style.fontSize === `${size}px`) return;
+  const outline = Math.max(2, Math.round(size * LOOK.outlineOfFontSize));
+  const shadow = Math.max(1, Math.round(size * LOOK.shadowOfFontSize));
+  text.setFontSize(size);
+  text.setStroke(LOOK.outline, outline);
+  text.setShadow(0, shadow, LOOK.shadowColor, 0, true, true);
+  // Room for the outline and the shadow, which Phaser doesn't measure.
+  text.setPadding(outline, outline, outline, outline + shadow);
 }

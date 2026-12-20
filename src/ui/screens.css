@@ -1,14 +1,13 @@
 /*
- * The React screens over the play scene. Plain and friendly for now: big
- * buttons and big type on the sky-blue background. Task 8 brings the real
- * look (the Andika font and the palette).
+ * The React screens over the play scene: big buttons and big type in Andika
+ * on the sky-blue background, with the letters' navy outline and colors.
  */
 
 .screens {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  font-family: ui-rounded, 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif;
+  font-family: Andika, ui-rounded, 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif;
   color: #1f3a5f;
 }
 
@@ -26,7 +25,8 @@
   text-align: center;
 }
 
-.screens button {
+/* No more specific than a class, so the button classes below set their own weight and size. */
+.screens :where(button) {
   font: inherit;
   cursor: pointer;
 }
@@ -46,12 +46,18 @@
 .game-title {
   margin: 0;
   font-size: clamp(48px, 13vmin, 140px);
-  line-height: 1;
+  font-weight: 700;
+  line-height: 1.1;
   color: #ffffff;
-  text-shadow:
-    0 0.06em 0 #1f3a5f,
-    0 0 0.12em #1f3a5f;
   letter-spacing: 0.02em;
+}
+
+/* Like the falling letters: a bright color, a dark outline and a soft shadow. */
+.title-letter {
+  display: inline-block;
+  -webkit-text-stroke: 0.1em #1f3a5f;
+  paint-order: stroke fill;
+  text-shadow: 0 0.06em 0 rgb(31 58 95 / 35%);
 }
 
 .press-space {
@@ -112,7 +118,7 @@
   border: 3px solid #1f3a5f;
   border-radius: 999px;
   font-size: clamp(24px, 5vmin, 44px);
-  font-weight: 800;
+  font-weight: 700;
   color: #1f3a5f;
   box-shadow: 0 6px 0 #1f3a5f;
   transition: transform 80ms;
@@ -209,7 +215,7 @@
 .scores dd {
   margin: 0;
   font-size: clamp(48px, 10vmin, 96px);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.1;
 }
 
@@ -223,7 +229,7 @@
   flex-direction: column;
   gap: 4px;
   font-size: clamp(24px, 5vmin, 44px);
-  font-weight: 800;
+  font-weight: 700;
   color: #ffffff;
   text-shadow:
     0 0 4px #1f3a5f,
@@ -295,7 +301,7 @@
 
 .setting legend {
   padding: 0 6px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .options {
@@ -318,7 +324,7 @@
 
 .option.selected {
   background: #ffd23f;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .option input {

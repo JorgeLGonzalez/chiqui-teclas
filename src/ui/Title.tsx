@@ -1,3 +1,4 @@
+import { LOOK } from '../config';
 import { SpaceBarPicture } from './SpaceBarPicture';
 import { useText } from './useText';
 
@@ -13,7 +14,9 @@ export function Title({ onPlay, onSetup }: { onPlay: () => void; onSetup: () => 
       <button type="button" className="gear-button" aria-label={text.openSetup} title={text.openSetup} onClick={onSetup}>
         <GearIcon />
       </button>
-      <h1 className="game-title">{text.title}</h1>
+      <h1 className="game-title" aria-label={text.title}>
+        <ColorfulLetters text={text.title} />
+      </h1>
       <div className="press-space">
         <SpaceBarPicture label={text.spaceBar} />
         <p>{text.pressSpaceToPlay}</p>
@@ -23,6 +26,22 @@ export function Title({ onPlay, onSetup }: { onPlay: () => void; onSetup: () => 
       </button>
     </div>
   );
+}
+
+/** Each letter in the next of the falling letters' colors, tilted a little this way and that. */
+function ColorfulLetters({ text }: { text: string }) {
+  let colored = 0;
+  return [...text].map((char, i) => {
+    if (char === ' ') return ' ';
+    const color = LOOK.letterColors[colored % LOOK.letterColors.length];
+    const tilt = colored % 2 === 0 ? -4 : 3;
+    colored += 1;
+    return (
+      <span key={i} className="title-letter" aria-hidden="true" style={{ color, rotate: `${tilt}deg` }}>
+        {char}
+      </span>
+    );
+  });
 }
 
 function GearIcon() {

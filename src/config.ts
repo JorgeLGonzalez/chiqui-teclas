@@ -102,10 +102,68 @@ export const CLOCK = {
 
 /** How big a letter is on screen (SPEC: Mechanics, Screen size). Not in the spec; tunable. */
 export const LETTER_SIZE = {
-  /** Font size as a fraction of the play area's shorter side. */
+  /** Font size as a fraction of the screen's shorter side. */
   ofShorterSide: 0.12,
   /** A letter's width, spacing included, as a multiple of its font size. Wide enough for W and M. */
   widthPerFontSize: 1.1,
+} as const;
+
+/**
+ * The space kept at the bottom of the screen for the keyboard hint (SPEC:
+ * Mechanics, Screen size and Keyboard hint). The play area ends at its top,
+ * so letters are missed where the hint begins. Task 9 draws the hint in this
+ * space. Not in the spec; tunable.
+ */
+export const KEYBOARD_HINT_SPACE = {
+  /** The hint is at most this share of the screen's width. */
+  mostWidthShare: 0.94,
+  /** The hint's width over its height: ten keys across, three rows, and a margin. */
+  aspect: 3.2,
+  /** The hint is at most this share of the screen's height, so tall letters still have room to fall. */
+  mostHeightShare: 0.3,
+} as const;
+
+/** The game's look (SPEC: Mechanics, Look). Not in the spec; tunable. */
+export const LOOK = {
+  /** The font, bundled in `public/fonts/andika/`; the rest of the stack is a fallback. */
+  fontFamily: "Andika, ui-rounded, 'Trebuchet MS', sans-serif",
+  /** How long to wait for Andika before drawing anything; after that the fallback is used. */
+  fontLoadTimeoutMs: 3000,
+  /** The play area's background: sky blue. */
+  sky: '#87ceeb',
+  /**
+   * Letter colors, picked at random for each letter, never one already on
+   * screen. Bright and warm so they stand out on sky blue; no blues or cyans.
+   * There are more colors than the most letters on screen (`LEVEL_UP.lettersOnScreen.most`).
+   */
+  letterColors: ['#ff4a4a', '#ff9f1c', '#ffe03a', '#8be33c', '#ff6fcf', '#b77bff', '#ffffff', '#2bd97c'],
+  /** Every letter's outline, so light colors like yellow and white still read clearly. */
+  outline: '#1f3a5f',
+  /** Outline thickness as a fraction of the font size. */
+  outlineOfFontSize: 0.1,
+  /** A soft shadow under each letter, as a fraction of the font size, so letters look like stickers. */
+  shadowOfFontSize: 0.05,
+  shadowColor: 'rgba(31, 58, 95, 0.35)',
+} as const;
+
+/** The hit and miss effects (SPEC: Mechanics, Hit and Miss). Not in the spec; tunable. */
+export const EFFECTS = {
+  /** Hit: the letter grows to this scale while it fades out. */
+  popScale: 1.7,
+  popMs: 260,
+  /** The "+1": its font size as a fraction of the letter's. */
+  plusOneSize: 0.6,
+  /** How far the "+1" floats up, as a multiple of the letter's font size. */
+  plusOneRise: 0.9,
+  /** The "+1" floats up and fades out over this long in all, starting to fade after `plusOneHoldMs`. */
+  plusOneMs: 550,
+  plusOneHoldMs: 200,
+  /** Miss: the letter blinks this many times, each blink this long, then fades out. */
+  missBlinks: 3,
+  missBlinkMs: 90,
+  missFadeMs: 200,
+  /** The lowest the letter's opacity goes in a blink. */
+  missBlinkAlpha: 0.15,
 } as const;
 
 /**

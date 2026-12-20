@@ -8,13 +8,13 @@
  * passed in, so the same seed and the same key presses at the same steps
  * replay the same game.
  */
-import type { Mode } from '../config';
+import { LOOK, type Mode } from '../config';
 import { difficulty, letterFallSpeed } from './difficulty';
 import { matchLetter } from './input';
 import type { Letter } from './letters';
 import type { Random } from './random';
 import { scoreHit, scoreMiss, startProgress, type Progress } from './scoring';
-import { nextLetter, pickSpot } from './spawning';
+import { nextLetter, pickColor, pickSpot } from './spawning';
 
 /**
  * A letter on screen. Positions are fractions of the play area, so a resize
@@ -30,7 +30,12 @@ export interface FallingLetter {
   readonly y: number;
   /** Play-area heights per second. */
   readonly speed: number;
+  /** Its fill color, from `LOOK.letterColors`; no other letter on screen has it. */
+  readonly color: LetterColor;
 }
+
+/** One of the letter colors in `LOOK.letterColors`. */
+export type LetterColor = (typeof LOOK.letterColors)[number];
 
 /** What a step or a key press did, in order. */
 export type RoundEvent =
@@ -186,11 +191,20 @@ export class Round {
       x: center,
       y: 0,
       speed: letterFallSpeed(this.#random, level.fallSpeed),
+      color: this.#pickColor(),
     };
     this.#letters.push(spawned);
     const events: RoundEvent[] = [{ type: 'spawned', letter: spawned }];
     this.#checkTarget(events);
     return events;
+  }
+
+  #pickColor(): LetterColor {
+    return pickColor(
+      this.#random,
+      LOOK.letterColors,
+      this.#letters.map((l) => l.color),
+    );
   }
 
   #remove(id: number): void {
@@ -224,6 +238,7 @@ export class Round {
       x: spot.value,
       y: 0,
       speed: letterFallSpeed(this.#random, level.fallSpeed),
+      color: this.#pickColor(),
     };
     this.#letters.push(spawned);
     this.#sinceSpawn = 0;
