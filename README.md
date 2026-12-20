@@ -23,5 +23,116 @@ npm run check      # everything CI runs
 Add `?seed=123` to replay the same game, `?speed=10` to speed it up, and
 `?debug=1` for the debug hook (`window.__chiqui`) and the `[chiqui]` event log.
 
-A guide for parents (kid mode, Guided Access on iPad) and the manual device
-checklist arrive with v1.
+## For parents
+
+### Setting up
+
+1. Open https://jorgelgonzalez.github.io/chiqui-teclas/ in Chrome, Safari or
+   Edge. Nothing to install and no account; settings stay in this browser.
+2. Tap the gear in the top-right corner to open **Ajustes** (Setup). Changes are
+   saved as you make them:
+   - **Modo:** **Relajado** has no lives and never ends; the letters speed up a
+     little, but only to level 3, and slow back down after 3 misses in a row.
+     **Reto** has 5 lives and keeps a best score.
+   - **Letras:** all letters, the vowels, one keyboard row, or **Mi nombre**: type
+     your child's name and only its letters fall.
+   - **El teclado tiene Ñ:** turn it on if the keyboard has an Ñ key.
+   - **Idioma** (Español or English) sets both the on-screen words and the voice.
+   - Uppercase or lowercase, when the voice speaks, the keyboard hint at the
+     bottom, and sound.
+3. Press **Listo** (Done). Your child presses Space, or taps the big Play button.
+
+To stop, press **Esc**: the game pauses, and the pause screen has a button back
+to the start. The game also pauses by itself when you switch tabs or windows.
+
+### Kid mode (Mac, Chromebook, Windows)
+
+Press the full-screen button in the top-left corner of the start screen (or the
+pause screen) before you hand over the keyboard.
+
+- In **Chrome, Edge and on a Chromebook**, the game also takes over the keyboard,
+  so Esc and most system keys stay in the game. Esc just pauses. **To get out,
+  press and hold Esc** for about two seconds.
+- In **Safari and Firefox**, the page can't take the keyboard: a single Esc
+  leaves full screen.
+- Nothing can block Cmd+Q, Cmd+W or Cmd+Tab on a Mac. Stay nearby.
+
+### Kid mode on an iPad: Guided Access
+
+Safari on the iPad can't hold the game in full screen, so use the iPad's
+**Guided Access**, which keeps the child in one app until you enter a passcode.
+
+1. Turn it on once: **Settings → Accessibility → Guided Access**, switch it on,
+   and set a passcode under **Passcode Settings**.
+2. Open the game in Safari. Tip: **Share → Add to Home Screen** gives it its own
+   icon and hides Safari's address bar.
+3. Triple-click the top button (or the Home button on older iPads), then tap
+   **Start**.
+4. To end it, triple-click again and enter the passcode.
+
+The game needs a keyboard connected to the iPad: the on-screen keyboard
+isn't supported yet. If there's no sound, tap the big Play button: on an iPad,
+a key press may not count as permission to play sound, but a tap does.
+
+## Manual checklist
+
+The smoke test covers Chrome on a computer; the rest is checked by hand. Run
+it on each device below before calling a release done, and again after a change
+that touches sound, the voice, iPad input, full screen or the screen's size.
+
+### Every device
+
+- [ ] The title and letters are in the rounded Andika font (a one-story `a` and
+      `g`), sharp at the edges, not blurry.
+- [ ] Play a Relajado game for a minute: hits pop with a +1, misses flash at the
+      bottom, a wrong key makes a soft boop, and the game never ends.
+- [ ] The score and hearts in the top-left corner stay readable when a letter
+      falls behind them.
+- [ ] The keyboard hint lights the key of the lowest letter.
+- [ ] Sound: the pop, bonk, boop, level-up chime and game-over sound all play,
+      softly, with no harsh buzzer. Turning **Sonido** off silences them.
+- [ ] Voice in Español: caught letters are spoken by their names (*be*, *hache*,
+      *doble u*), in a Latin American voice if the device has one.
+- [ ] Voice in English: the same, with English names (*bee*, *aitch*).
+- [ ] A Reto game ends after 5 misses and shows the best score.
+- [ ] **Mi nombre** with an accented name (José) drops the accent; with
+      **El teclado tiene Ñ** on, Ñ falls and the hint shows it after L.
+- [ ] Key mashing, holding a key down, Caps Lock, and the accent key followed by
+      a vowel (á) don't break anything.
+- [ ] Switching to another tab or app pauses the game, and the letters haven't
+      moved when you come back. Space resumes.
+- [ ] Esc pauses, and the pause screen goes back to the start.
+- [ ] Resizing the window (or rotating the iPad) mid-game keeps the letters in
+      place and nothing is cut off.
+
+### Mac Chrome
+
+- [ ] Kid mode: the full-screen button fills the screen; a quick Esc pauses the
+      game without leaving full screen; holding Esc leaves it.
+- [ ] On a Retina screen, the letters and the keyboard hint are crisp.
+
+### Mac Safari
+
+- [ ] Andika loads (not a fallback font) and the letters are sharp on Retina.
+- [ ] The first key press (Space) starts the sound; if not, a click on Play does.
+- [ ] Kid mode: the full-screen button works; a single Esc leaves full screen
+      (expected in Safari).
+- [ ] Both voices speak; the Spanish one isn't a Spain voice if a Latin American
+      one is installed.
+
+### Chromebook
+
+- [ ] Kid mode: Esc pauses without leaving full screen, holding Esc leaves it,
+      and the launcher (Search) key doesn't take the child out.
+- [ ] Sound and both voices.
+
+### iPad with a keyboard
+
+- [ ] Audio unlock: does the first key press (Space) start sound and the voice?
+      If not, does a tap on the big Play button? Note which one worked.
+- [ ] Sound effects and both voices, Español and English.
+- [ ] Rotate the iPad mid-game: the letters stay in place, the hint and HUD
+      resize, and nothing hides under Safari's toolbars.
+- [ ] The letters are sharp, not blurry.
+- [ ] Switching apps pauses the game.
+- [ ] Guided Access keeps the child in the game, and the passcode ends it.
