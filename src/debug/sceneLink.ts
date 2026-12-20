@@ -9,11 +9,14 @@
  */
 import type { Letter } from '../logic/letters';
 import type { FallingLetter } from '../logic/round';
+import type { WeatherView } from '../logic/weather';
 
 /** What the play scene offers the debug hook. */
 export interface DebuggableScene {
   /** The letters on screen now, positions as fractions of the play area. */
   letters(): readonly FallingLetter[];
+  /** The game's weather; sunny when no game is running. */
+  weather(): WeatherView;
   /** While held, real frames don't move the game; only `advance()` does. */
   holdClock(held: boolean): void;
   /**

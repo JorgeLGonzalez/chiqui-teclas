@@ -1,20 +1,18 @@
-import { MODES } from '../config';
 import { useAppSelector } from '../state/hooks';
 import { useText } from './useText';
 
 /**
- * The in-game corner: the score, and hearts for the lives left in Reto (SPEC:
- * Screens, Play). In tap mode it also has a pause button, since there's no
- * Esc to press.
+ * The in-game corner: the score (SPEC: Screens, Play). Reto's lives show as
+ * the scene's clouds rather than hearts (SPEC: Rewards, Weather), so here
+ * they are only read out to screen readers. In tap mode it also has a pause
+ * button, since there's no Esc to press.
  */
 export function Hud({ onPause }: { onPause: () => void }) {
   const text = useText();
   const score = useAppSelector((state) => state.session.score);
   const lives = useAppSelector((state) => state.session.lives);
-  const mode = useAppSelector((state) => state.session.mode);
   // Only while playing: paused, the Pause screen has its own buttons.
   const pauseButton = useAppSelector((state) => state.session.tapMode && state.session.status === 'playing');
-  const startingLives = MODES[mode].lives ?? 0;
   return (
     <>
       <div className="hud">
@@ -22,12 +20,8 @@ export function Hud({ onPause }: { onPause: () => void }) {
           <span className="hud-label">{text.score}</span> {score}
         </div>
         {lives !== null && (
-          <div className="hud-hearts" role="img" aria-label={`${text.lives}: ${lives}`}>
-            {Array.from({ length: Math.max(startingLives, lives) }, (_, i) => (
-              <span key={i} className={i < lives ? 'heart' : 'heart lost'} aria-hidden="true">
-                ♥
-              </span>
-            ))}
+          <div className="hud-lives visually-hidden">
+            {text.lives}: {lives}
           </div>
         )}
       </div>

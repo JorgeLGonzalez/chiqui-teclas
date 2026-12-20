@@ -11,6 +11,7 @@ import type { KeyboardKind } from '../logic/layout';
 import type { Language } from '../logic/letterNames';
 import type { Letter } from '../logic/letters';
 import type { Target } from '../logic/round';
+import type { WeatherView } from '../logic/weather';
 import type { LetterCase } from '../state/settingsSlice';
 
 /** What the scene needs to start a game. It reads this once and never reads the store. */
@@ -44,6 +45,11 @@ export interface SceneEvents {
   gameOver: { readonly mode: Mode; readonly score: number };
   /** The lowest letter on screen and its color, for the keyboard hint; nulls when there is none. */
   targetChanged: Target;
+  /**
+   * The weather changed: the cloud count, and whether it's raining (SPEC:
+   * Rewards, Weather). Nothing listens yet but the debug event log.
+   */
+  weather: WeatherView;
   /**
    * A sound effect was played, with sound on: one for each hit, miss, wrong
    * key, level-up and game over. Nothing listens but the debug event log, so

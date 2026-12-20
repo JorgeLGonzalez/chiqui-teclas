@@ -202,6 +202,93 @@ export const EFFECTS = {
 } as const;
 
 /**
+ * The weather (SPEC: Rewards, Weather). `relaxedMostClouds` and
+ * `hitsToClearCloud` are in the spec, and `config.test.ts` checks them
+ * against it. In Reto the clouds are the lives lost, so it rains once they
+ * reach `MODES.challenge.lives`. The look is not in the spec; tunable.
+ */
+export const WEATHER = {
+  /** Relajado: the clouds stop at this many, a light overcast. */
+  relaxedMostClouds: 3,
+  /** Relajado: this many hits in a row blow the newest cloud away. */
+  hitsToClearCloud: 5,
+  /**
+   * The sky at its darkest. Each cloud moves it a share of the way there from
+   * `LOOK.sky`, all the way at `darkestAtClouds`. The palette test checks
+   * that every letter still reads on it.
+   */
+  darkestSky: '#8d9aa6',
+  darkestAtClouds: 5,
+  /** How long the sky takes to dim or brighten to its new color. */
+  skyChangeMs: 1200,
+  sun: {
+    color: 0xffd93b,
+    /** The soft glow around the sun, and its opacity. */
+    glowColor: 0xffffff,
+    glowAlpha: 0.35,
+    /** The glow's radius, in sun radii. */
+    glowScale: 1.35,
+    /** The sun's radius, as a share of the screen's shorter side. */
+    radiusOfShorterSide: 0.085,
+    /**
+     * Its center, in shorter sides from the top-right corner (the HUD has
+     * the top-left one).
+     */
+    fromRight: 0.17,
+    fromTop: 0.16,
+    /**
+     * Tap mode's pause button takes the top-right corner (16px in, 72px
+     * across), so the sun's glow always stays at least this many CSS pixels
+     * from the right edge, with or without the button, and keeps one place.
+     */
+    clearOfRightCss: 96,
+  },
+  /**
+   * Each cloud's spot, in sun radii from the sun's center, and its size, in
+   * sun radii. Cloud n goes to spot n, so each new one covers a little more
+   * of the sun; the fifth covers its middle.
+   */
+  cloudSpots: [
+    { dx: -1.5, dy: 0.95, size: 1.15 },
+    { dx: 1.35, dy: 0.75, size: 1.05 },
+    { dx: -0.75, dy: -0.55, size: 1.1 },
+    { dx: 0.75, dy: -0.2, size: 1.15 },
+    { dx: 0, dy: 0.45, size: 1.35 },
+  ],
+  /** Each cloud's color, by spot: a little grayer each time. */
+  cloudColors: [0xffffff, 0xf3f5f7, 0xe4e8ec, 0xd4dae0, 0xc2cad2],
+  cloudAlpha: 0.96,
+  /** A cloud's puffs: centers and radii in cloud sizes. */
+  cloudPuffs: [
+    { x: -0.62, y: 0.12, r: 0.42 },
+    { x: -0.2, y: -0.2, r: 0.55 },
+    { x: 0.3, y: -0.08, r: 0.5 },
+    { x: 0.7, y: 0.16, r: 0.36 },
+    { x: 0.02, y: 0.2, r: 0.45 },
+  ],
+  /** A cloud drifts in from past the right edge to its spot over this long, and out again when it clears. */
+  cloudDriftMs: 1400,
+  cloudLeaveMs: 900,
+  /** With reduced motion, a cloud fades in (or out) in place over this long instead. */
+  cloudFadeMs: 700,
+  rain: {
+    /** Raindrops on screen at once. */
+    drops: 70,
+    color: 0x3f6e9a,
+    alpha: 0.6,
+    /** A drop's length and line width, as shares of the screen's shorter side. */
+    lengthOfShorterSide: 0.045,
+    widthOfShorterSide: 0.004,
+    /** Play-area heights per second; gentle. */
+    speed: 0.7,
+    /** How far a drop leans across as it falls, as a share of its length. */
+    slant: 0.25,
+    /** The rain fades in over this long. */
+    fadeInMs: 900,
+  },
+} as const;
+
+/**
  * The sound effects (SPEC: Audio, Sound effects), one for each cue. The files
  * in `public/sounds/` are made by `scripts/sounds.ts` (`npm run sounds`).
  * `volume` is how loud each plays, out of 1. Not in the spec; tunable.

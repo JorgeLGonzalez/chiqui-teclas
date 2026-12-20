@@ -15,6 +15,7 @@ import type { Letter } from './letters';
 import type { Random } from './random';
 import { scoreHit, scoreMiss, startProgress, type Progress } from './scoring';
 import { nextLetter, pickColor, pickSpot } from './spawning';
+import { sameView, startWeather, weatherAfterHit, weatherAfterMiss, type Weather, type WeatherView } from './weather';
 
 /**
  * A letter on screen. Positions are fractions of the play area, so a resize
@@ -52,6 +53,8 @@ export type RoundEvent =
   | { readonly type: 'wrongKey'; readonly key: Letter }
   | { readonly type: 'levelUp'; readonly level: number }
   | { readonly type: 'gameOver'; readonly mode: Mode; readonly score: number }
+  /** The weather changed: a cloud came or went, or the rain started (SPEC: Rewards, Weather). */
+  | ({ readonly type: 'weather' } & WeatherView)
   /** The lowest letter on screen changed (with its color, for the keyboard hint), or there is none. */
   | ({ readonly type: 'targetChanged' } & Target);
 
@@ -65,6 +68,7 @@ export class Round {
   readonly activeSet: readonly Letter[];
   readonly #random: Random;
   #progress: Progress;
+  #weather: Weather = startWeather();
   #letters: FallingLetter[] = [];
   #nextId = 1;
   /** Seconds since the last spawn. Starts high, so the first letter comes at once. */
@@ -92,6 +96,11 @@ export class Round {
     return this.#progress;
   }
 
+  /** The clouds and whether it's raining; sunny at the start. */
+  get weather(): WeatherView {
+    return { clouds: this.#weather.clouds, raining: this.#weather.raining };
+  }
+
   get over(): boolean {
     return this.#progress.over;
   }
@@ -116,6 +125,7 @@ export class Round {
       const result = scoreMiss(this.#progress);
       this.#progress = result.progress;
       events.push({ type: 'miss', letter, lives: result.progress.lives, level: result.progress.level });
+      this.#changeWeather(weatherAfterMiss(this.mode, this.#weather), events);
       if (result.gameOver) {
         this.#letters = [];
         events.push({ type: 'gameOver', mode: this.mode, score: this.#progress.score });
@@ -147,6 +157,7 @@ export class Round {
     if (result.leveledUp) {
       events.push({ type: 'levelUp', level: this.#progress.level });
     }
+    this.#changeWeather(weatherAfterHit(this.mode, this.#weather), events);
     this.#checkTarget(events);
     return events;
   }
@@ -211,6 +222,15 @@ export class Round {
       LOOK.letterColors,
       this.#letters.map((l) => l.color),
     );
+  }
+
+  /** Keeps the new weather, and reports it if it looks different. */
+  #changeWeather(next: Weather, events: RoundEvent[]): void {
+    const changed = !sameView(next, this.#weather);
+    this.#weather = next;
+    if (changed) {
+      events.push({ type: 'weather', clouds: next.clouds, raining: next.raining });
+    }
   }
 
   #remove(id: number): void {

@@ -152,6 +152,53 @@ describe('Round', () => {
     });
   });
 
+  describe('weather', () => {
+    const weatherEvents = (events: readonly RoundEvent[]) => events.filter((e) => e.type === 'weather');
+
+    it('starts sunny', () => {
+      expect(round('challenge').weather).toEqual({ clouds: 0, raining: false });
+      expect(round('relaxed').weather).toEqual({ clouds: 0, raining: false });
+    });
+
+    it('Reto: a cloud per miss, rain on the fifth, before the game over', () => {
+      const r = round('challenge');
+      const events = run(r, 60);
+      expect(weatherEvents(events)).toEqual([
+        { type: 'weather', clouds: 1, raining: false },
+        { type: 'weather', clouds: 2, raining: false },
+        { type: 'weather', clouds: 3, raining: false },
+        { type: 'weather', clouds: 4, raining: false },
+        { type: 'weather', clouds: 5, raining: true },
+      ]);
+      // Each comes right after its miss, and the last before the game over.
+      const order = types(events).filter((t) => t === 'miss' || t === 'weather' || t === 'gameOver');
+      expect(order).toEqual([...Array.from({ length: 5 }, () => ['miss', 'weather']).flat(), 'gameOver']);
+      expect(r.weather).toEqual({ clouds: 5, raining: true });
+    });
+
+    it('Relajado: stops at 3, and 5 hits in a row blow the newest cloud away', () => {
+      const r = round('relaxed');
+      const missed = run(r, 60);
+      expect(weatherEvents(missed).map((e) => e.type === 'weather' && e.clouds)).toEqual([1, 2, 3]);
+      expect(r.weather).toEqual({ clouds: 3, raining: false });
+
+      const caught: RoundEvent[] = [];
+      while (r.progress.score < 5) {
+        run(r, CLOCK.stepSeconds);
+        caught.push(...typeLowest(r));
+      }
+      expect(types(caught).filter((t) => t === 'miss')).toEqual([]);
+      expect(weatherEvents(caught)).toEqual([{ type: 'weather', clouds: 2, raining: false }]);
+      expect(r.weather).toEqual({ clouds: 2, raining: false });
+    });
+
+    it('a hit in a sunny Relajado changes no weather', () => {
+      const r = round('relaxed');
+      run(r, CLOCK.stepSeconds);
+      expect(types(typeLowest(r))).not.toContain('weather');
+    });
+  });
+
   describe('spawning a given letter (debug hook)', () => {
     it('puts the letter at the top, where asked, and it can be typed', () => {
       const r = round('challenge');
