@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import { CLOCK, LEVEL_UP, MODES, type Mode } from '../config';
+import { difficulty } from './difficulty';
+import type { Letter } from './letters';
+import { createRandom } from './random';
+import { Round, type RoundEvent } from './round';
+
+const WIDTH = 0.1;
+const VOWELS: readonly Letter[] = ['A', 'E', 'I', 'O', 'U'];
+
+function round(mode: Mode = 'challenge', letters: readonly Letter[] = VOWELS, seed = 1): Round {
+  return new Round(createRandom(seed), mode, letters);
+}
+
+/** Steps on the fixed clock for `seconds`, collecting every event. */
+function run(r: Round, seconds: number): RoundEvent[] {
+  const events: RoundEvent[] = [];
+  for (let t = 0; t < seconds; t += CLOCK.stepSeconds) {
+    events.push(...r.step(CLOCK.stepSeconds, WIDTH));
+  }
+  return events;
+}
+
+function types(events: readonly RoundEvent[]): string[] {
+  return events.map((e) => e.type);
+}
+
+/** Types the lowest letter, if any. */
+function typeLowest(r: Round): RoundEvent[] {
+  const lowest = [...r.letters].sort((a, b) => b.y - a.y)[0];
+  return lowest === undefined ? [] : r.type(lowest.letter);
+}
+
+describe('Round', () => {
+  it('needs a letter set', () => {
+    expect(() => round('relaxed', [])).toThrow(RangeError);
+  });
+
+  it('spawns the first letter on the first step, at the top', () => {
+    const r = round();
+    const events = r.step(CLOCK.stepSeconds, WIDTH);
+    expect(types(events)).toEqual(['spawned', 'targetChanged']);
+    expect(r.letters).toHaveLength(1);
+    const [letter] = r.letters;
+    expect(VOWELS).toContain(letter?.letter);
+    expect(letter?.y).toBe(0);
+    expect(events[1]).toEqual({ type: 'targetChanged', letter: letter?.letter });
+  });
+
+  it('keeps positions as fractions of the play area', () => {
+    const r = round();
+    run(r, 2);
+    for (const letter of r.letters) {
+      expect(letter.x).toBeGreaterThanOrEqual(WIDTH / 2);
+      expect(letter.x).toBeLessThanOrEqual(1 - WIDTH / 2);
+      expect(letter.y).toBeGreaterThanOrEqual(0);
+      expect(letter.y).toBeLessThan(1);
+    }
+  });
+
+  it('waits the level’s gap between letters, up to the most on screen', () => {
+    const r = round('challenge');
+    const level = difficulty('challenge', 1);
+    const spawns = run(r, level.spawnGapSeconds * 3).filter((e) => e.type === 'spawned');
+    expect(spawns).toHaveLength(level.maxLetters);
+    expect(r.letters).toHaveLength(level.maxLetters);
+  });
+
+  it('never has the same letter on screen twice', () => {
+    const r = round('challenge', ['A', 'B']);
+    run(r, 5);
+    const letters = r.letters.map((l) => l.letter);
+    expect(new Set(letters).size).toBe(letters.length);
+  });
+
+  it('replays exactly from the same seed', () => {
+    const a = round('challenge', VOWELS, 42);
+    const b = round('challenge', VOWELS, 42);
+    expect(run(a, 20)).toEqual(run(b, 20));
+  });
+
+  describe('typing', () => {
+    it('a letter on screen is a hit: +1, gone, and a new target', () => {
+      const r = round();
+      run(r, CLOCK.stepSeconds);
+      const [letter] = r.letters;
+      if (letter === undefined) throw new Error('no letter');
+      const events = r.type(letter.letter);
+      expect(events).toEqual([
+        { type: 'hit', letter, score: 1 },
+        { type: 'targetChanged', letter: null },
+      ]);
+      expect(r.letters).toEqual([]);
+      expect(r.progress.score).toBe(1);
+    });
+
+    it('a letter not on screen is a wrong key with no penalty', () => {
+      const r = round('challenge', ['A']);
+      run(r, CLOCK.stepSeconds);
+      expect(r.type('B')).toEqual([{ type: 'wrongKey', key: 'B' }]);
+      expect(r.letters).toHaveLength(1);
+      expect(r.progress).toMatchObject({ score: 0, lives: MODES.challenge.lives });
+    });
+
+    it('levels up every 10 hits', () => {
+      const r = round('challenge');
+      const events: RoundEvent[] = [];
+      while (r.progress.score < LEVEL_UP.hitsPerLevel) {
+        run(r, CLOCK.stepSeconds);
+        events.push(...typeLowest(r));
+      }
+      expect(events.filter((e) => e.type === 'levelUp')).toEqual([{ type: 'levelUp', level: 2 }]);
+    });
+  });
+
+  describe('misses', () => {
+    it('a letter that reaches the bottom is a miss and costs a life in Reto', () => {
+      const r = round('challenge');
+      const misses = run(r, MODES.challenge.fallSeconds * 1.25).filter((e) => e.type === 'miss');
+      expect(misses.length).toBeGreaterThan(0);
+      expect(misses[0]).toMatchObject({ lives: (MODES.challenge.lives ?? 0) - 1, level: 1 });
+    });
+
+    it('Reto ends after 5 misses, and nothing happens after', () => {
+      const r = round('challenge');
+      const events = run(r, 60);
+      expect(events.filter((e) => e.type === 'miss')).toHaveLength(5);
+      const over = events.filter((e) => e.type === 'gameOver');
+      expect(over).toEqual([{ type: 'gameOver', mode: 'challenge', score: 0 }]);
+      expect(r.over).toBe(true);
+      expect(r.letters).toEqual([]);
+      expect(events.at(-1)).toEqual({ type: 'targetChanged', letter: null });
+      expect(r.step(1, WIDTH)).toEqual([]);
+      expect(r.type('A')).toEqual([]);
+    });
+
+    it('Relajado never ends', () => {
+      const r = round('relaxed');
+      const events = run(r, 120);
+      expect(events.filter((e) => e.type === 'miss').length).toBeGreaterThan(5);
+      expect(types(events)).not.toContain('gameOver');
+      expect(r.progress.lives).toBeNull();
+    });
+  });
+});

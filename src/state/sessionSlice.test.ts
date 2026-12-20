@@ -10,6 +10,7 @@ import {
   resumed,
   sessionSlice,
   started,
+  wrongKey,
   type SessionState,
 } from './sessionSlice';
 
@@ -22,7 +23,15 @@ function playing(mode: SessionState['mode'] = 'challenge'): SessionState {
 
 describe('session slice', () => {
   it('starts idle, at level 1 with no score', () => {
-    expect(idle).toEqual({ status: 'idle', mode: 'relaxed', score: 0, lives: null, level: 1 });
+    expect(idle).toEqual({
+      status: 'idle',
+      mode: 'relaxed',
+      score: 0,
+      lives: null,
+      level: 1,
+      misses: 0,
+      wrongKeys: 0,
+    });
   });
 
   describe('started', () => {
@@ -33,6 +42,8 @@ describe('session slice', () => {
         score: 0,
         lives: MODES.challenge.lives,
         level: 1,
+        misses: 0,
+        wrongKeys: 0,
       });
       expect(playing('relaxed').lives).toBeNull();
     });
@@ -69,6 +80,12 @@ describe('session slice', () => {
       expect(next.level).toBe(1);
     });
 
+    it('counts the misses', () => {
+      const once = reduce(playing('relaxed'), missed({ lives: null, level: 1 }));
+      expect(once.misses).toBe(1);
+      expect(reduce(once, missed({ lives: null, level: 1 })).misses).toBe(2);
+    });
+
     it('can step the level down in Relajado', () => {
       const up = reduce(playing('relaxed'), leveledUp({ level: 2 }));
       expect(reduce(up, missed({ lives: null, level: 1 })).level).toBe(1);
@@ -77,6 +94,25 @@ describe('session slice', () => {
     it('does nothing unless playing', () => {
       const onHold = reduce(playing(), paused());
       expect(reduce(onHold, missed({ lives: 4, level: 1 }))).toBe(onHold);
+    });
+  });
+
+  describe('wrongKey', () => {
+    it('counts wrong keys and changes nothing else', () => {
+      const start = playing();
+      const next = reduce(reduce(start, wrongKey()), wrongKey());
+      expect(next).toEqual({ ...start, wrongKeys: 2 });
+    });
+
+    it('does nothing unless playing', () => {
+      const onHold = reduce(playing(), paused());
+      expect(reduce(onHold, wrongKey())).toBe(onHold);
+      expect(reduce(idle, wrongKey())).toBe(idle);
+    });
+
+    it('starts over with a new game', () => {
+      const over = reduce(reduce(playing(), wrongKey()), gameOver({ mode: 'challenge', score: 0 }));
+      expect(reduce(over, started('challenge')).wrongKeys).toBe(0);
     });
   });
 
@@ -129,6 +165,8 @@ describe('session slice', () => {
         score: 0,
         lives: MODES.challenge.lives,
         level: 1,
+        misses: 0,
+        wrongKeys: 0,
       });
     });
 

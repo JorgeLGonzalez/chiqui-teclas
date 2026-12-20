@@ -24,6 +24,10 @@ export interface SessionState {
   /** Lives left, or null in a mode without lives. */
   readonly lives: number | null;
   readonly level: number;
+  /** Letters that reached the bottom this game. */
+  readonly misses: number;
+  /** Letter keys this game that matched nothing on screen. They cost nothing. */
+  readonly wrongKeys: number;
 }
 
 export interface HitPayload {
@@ -51,7 +55,7 @@ export interface GameOverPayload {
 
 function fresh(mode: Mode): SessionState {
   const { score, lives, level } = startProgress(mode);
-  return { status: 'idle', mode, score, lives, level };
+  return { status: 'idle', mode, score, lives, level, misses: 0, wrongKeys: 0 };
 }
 
 const initialState: SessionState = fresh('relaxed');
@@ -76,6 +80,12 @@ export const sessionSlice = createSlice({
       if (state.status === 'playing') {
         state.lives = action.payload.lives;
         state.level = action.payload.level;
+        state.misses += 1;
+      }
+    },
+    wrongKey(state) {
+      if (state.status === 'playing') {
+        state.wrongKeys += 1;
       }
     },
     leveledUp(state, action: PayloadAction<LevelUpPayload>) {
@@ -106,4 +116,4 @@ export const sessionSlice = createSlice({
   },
 });
 
-export const { started, hit, missed, leveledUp, paused, resumed, gameOver, backToTitle } = sessionSlice.actions;
+export const { started, hit, missed, wrongKey, leveledUp, paused, resumed, gameOver, backToTitle } = sessionSlice.actions;

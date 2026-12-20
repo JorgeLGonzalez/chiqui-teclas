@@ -5,7 +5,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { Mode } from '../config';
 import type { Language } from '../logic/letterNames';
-import { nameLetters, type FixedLetterSet } from '../logic/letters';
+import { letterSet, nameLetters, type FixedLetterSet, type Letter } from '../logic/letters';
 
 export type LetterCase = 'upper' | 'lower';
 
@@ -47,6 +47,18 @@ export const DEFAULT_SETTINGS: SettingsState = {
 /** True if `name` can be the "My name" set (SPEC: Letter sets). */
 export function isUsableName(name: string, hasEnye: boolean): boolean {
   return nameLetters(name, hasEnye).kind === 'ok';
+}
+
+/**
+ * The letters a game with these settings uses. "My name" with a name that
+ * can't make a set (which the slice never allows) falls back to all letters.
+ */
+export function activeLetters(settings: SettingsState): readonly Letter[] {
+  if (settings.letterSet !== 'name') {
+    return letterSet(settings.letterSet, settings.hasEnye);
+  }
+  const name = nameLetters(settings.name, settings.hasEnye);
+  return name.kind === 'ok' ? name.letters : letterSet('all', settings.hasEnye);
 }
 
 export const settingsSlice = createSlice({

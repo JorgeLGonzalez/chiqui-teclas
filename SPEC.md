@@ -35,7 +35,7 @@ Start from Phaser's official React + TypeScript + Vite template if it's still ma
 ### Redux slices
 
 - `settings`: language, letter case, letter set (with the name for "My name"), "Keyboard has Ñ", mode, voice timing, sound on/off, keyboard hint on/off. Persisted to `localStorage` by listener middleware. The defaults are Spanish, uppercase, all letters, Ñ off, Relajado, the voice speaking when a letter is caught, sound on and the keyboard hint on. "My name" can only be chosen with a name that makes a set, and the name is kept when another set is chosen.
-- `session`: status (`idle | playing | paused | over`), score, lives, level. The scene owns the game's progress, since it needs the level and never reads the store: it runs the scoring logic, and its events carry the results (the score after a hit; lives and level after a miss; the new level; the final score). The slice mirrors them rather than running the rules a second time. Actions that don't fit the status, such as a hit while paused, change nothing.
+- `session`: status (`idle | playing | paused | over`), score, lives, level, and counts of misses and wrong keys this game. The scene owns the game's progress, since it needs the level and never reads the store: it runs the scoring logic, and its events carry the results (the score after a hit; lives and level after a miss; the new level; the final score). A wrong key carries nothing and only adds to its count. The slice mirrors them rather than running the rules a second time. Actions that don't fit the status, such as a hit while paused, change nothing.
 - `records`: best score per mode, updated at game over. Persisted.
 
 Saved settings and records are checked field by field when the page loads: a field that is missing or not valid falls back to its default, and the rest keep their saved values. If `localStorage` can't be read or written, the game runs on the defaults and saves nothing.
@@ -46,8 +46,9 @@ Use the current RTK conventions: `createSlice`, a typed store, typed hooks via `
 
 - A typed event bus. The scene emits `hit`, `miss`, `wrongKey`, `levelUp` and `gameOver`; a small adapter turns each into a Redux action.
 - The scene also emits `targetChanged` when the lowest letter on screen changes, so the keyboard hint can light up its key. That's still only a few events per second.
-- The scene gets its settings once, when it starts. It does not subscribe to the store.
-- Pause and resume go from React to the scene through the same bus.
+- The scene gets its settings once, when a game starts: React sends `start` with the mode, the active letters, the letter case and the seed. The scene does not subscribe to the store.
+- Pause and resume go from React to the scene through the same bus. React owns Space and Esc; the scene handles only letter keys.
+- The adapter leaves `targetChanged` on the bus; the keyboard hint listens there.
 
 ### Pure logic (no Phaser or React imports, fully unit-tested)
 
@@ -165,7 +166,7 @@ AI agents will write most of this code, so the repo is set up for them to work i
 - **Agent instructions:** an `AGENTS.md` at the root, with `CLAUDE.md` whose first line imports it (`@AGENTS.md`), because Claude Code reads `AGENTS.md` on its own only when there's no `CLAUDE.md`. It covers the commands, the one rule, where each kind of code lives, and the RTK conventions. It stays short, and a PR that changes any of those updates it too.
 - **Source of truth:** `SPEC.md` in the repo is the spec agents read. It was reviewed as a Claude Doc and copied here before the first task; from then on it's the only copy, and a PR that changes behavior updates `SPEC.md` in the same PR.
 - **One check command:** `npm run check` runs the typecheck, lint, unit tests, build and smoke test. CI runs the same command, and an agent's work is done when it passes. `npm run check:fast` (typecheck, lint, unit tests) is the quick version for hooks and tight loops.
-- **Repeatable games:** all randomness (letter, spot, color, speed) goes through one seeded random generator. `?seed=123` fixes it and `?speed=10` speeds up time, so any run can be replayed exactly. For that to hold on any machine, the scene advances game logic in fixed time steps from an accumulator, not by each frame's own delta.
+- **Repeatable games:** all randomness (letter, spot, color, speed) goes through one seeded random generator. `?seed=123` fixes it and `?speed=10` speeds up time, so any run can be replayed exactly. For that to hold on any machine, the scene advances game logic in fixed time steps from an accumulator, not by each frame's own delta. The game itself is a pure `Round` in `src/logic/round.ts` that the scene steps and draws, so it can be unit-tested with a seed.
 - **Debug hook:** `?debug=1`, in any build, turns on `window.__chiqui`. It exposes the letters on screen with their positions, the Redux state and the last bus events, and it can pause, step or spawn a given letter. Agents read the game there instead of from canvas pixels. Its API lives in `src/debug/`: `state()`, `letters()` (positions as fractions of the play area), `events(n)`, `pause()`, `resume()`, `step(ms)` and `spawn(char, x?)`.
 - **Event log:** with `?debug=1`, every bus event is logged to the console on one line (a `[chiqui]` prefix, then JSON), so an agent can follow a game from the console.
 - **Browser smoke test:** one Playwright test loads the built site from `vite preview` with a fixed seed, types the letters it reads from the debug hook, and checks a hit, a miss in Reto, and pausing when the tab is hidden, all in under 30 seconds. It covers Chrome; Safari and the iPad stay on the manual checklist.

@@ -21,11 +21,11 @@ function ready<T>(value: T): SpawnChoice<T> {
  * @param activeSet the letters this game uses; must not be empty
  * @param onScreen the letters falling now
  */
-export function nextLetter(
+export function nextLetter<T extends string>(
   random: Random,
-  activeSet: readonly string[],
-  onScreen: readonly string[],
-): SpawnChoice<string> {
+  activeSet: readonly T[],
+  onScreen: readonly T[],
+): SpawnChoice<T> {
   if (activeSet.length === 0) {
     throw new RangeError('nextLetter() needs a non-empty letter set');
   }
