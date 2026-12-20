@@ -1,10 +1,10 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { Mode } from '../config';
-import { speech } from '../audio/speech';
+import { speech, type SpeechReport, type VoiceStatus } from '../audio/speech';
 import { voiceSample, type Language } from '../logic/letterNames';
 import { nameLetters, type FixedLetterSet } from '../logic/letters';
 import type { TapModeSetting } from '../logic/tapMode';
-import { findChosenVoice, type VoiceInfo } from '../logic/voices';
+import { findChosenVoice, voiceId, type VoiceInfo } from '../logic/voices';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import {
   activeLetters,
@@ -25,6 +25,7 @@ import {
   type VoiceTiming,
 } from '../state/settingsSlice';
 import { LANGUAGE_NAMES, type StringKey } from './strings';
+import type { Strings } from './strings';
 import { useText } from './useText';
 import { useVoices, useVoiceStatus } from './useVoiceStatus';
 
@@ -163,9 +164,13 @@ export function Setup({ onDone }: { onDone: () => void }) {
             { value: 'off', label: text.voiceOff },
             { value: 'onCatch', label: text.voiceOnCatch },
           ]}
-          note={voiceStatus === 'none' ? text.voiceMissing : undefined}
+          note={voiceNote(voiceStatus, text)}
         >
-          <VoicePicker language={settings.language} chosen={settings.voice[settings.language]} />
+          <VoicePicker
+            key={settings.language}
+            language={settings.language}
+            chosen={settings.voice[settings.language]}
+          />
         </Choice>
 
         <Choice<TapModeSetting>
@@ -256,45 +261,75 @@ function voiceLabel(voice: VoiceInfo): string {
   return voice.name.includes('(') ? voice.name : `${voice.name} (${voice.lang})`;
 }
 
+/** The warning under the voice setting: no voice for the language, or one that kept failing. */
+function voiceNote(status: VoiceStatus, text: Strings): string | undefined {
+  if (status === 'none') return text.voiceMissing;
+  if (status === 'failed') return text.voiceFailed;
+  return undefined;
+}
+
+/** What "Probar" shows of what became of its sample: speaking, spoke, or didn't, and why. */
+function testMessage(report: SpeechReport, text: Strings): string {
+  if (report.outcome === 'start') return text.voiceTestStarted;
+  if (report.outcome === 'end') return text.voiceTestEnded;
+  return `${text.voiceTestFailed} (${report.error ?? '?'}).`;
+}
+
 /**
  * The voice for the current language (SPEC: Screens, Setup; Choosing the
  * voice): Automático, the ranking's pick, first, then the device's voices best
  * first. A saved voice this device doesn't have shows as Automático. "Probar"
- * says a few letter names in the selected voice.
+ * says a few letter names in the selected voice, and shows under it whether
+ * the voice spoke, so a silent device can be told apart from a failing voice.
  */
 function VoicePicker({ language, chosen }: { language: Language; chosen: string | null }) {
   const text = useText();
   const dispatch = useAppDispatch();
   const voices = useVoices(language);
   const selectId = useId();
+  const [result, setResult] = useState<{ readonly message: string; readonly failed: boolean } | null>(null);
   if (voices.length === 0) return null;
   const automatic = voices[0];
-  const selected = findChosenVoice(voices, language, chosen)?.name ?? '';
+  const found = findChosenVoice(voices, language, chosen);
+  const selected = found === null ? '' : voiceId(found);
+  const tryVoice = () => {
+    setResult({ message: text.voiceTesting, failed: false });
+    speech.test(voiceSample(language), language, (report) =>
+      setResult({ message: testMessage(report, text), failed: report.outcome === 'error' }),
+    );
+  };
   return (
-    <div className="voice-row">
-      <label htmlFor={selectId}>{text.voiceChoice}</label>
-      <select
-        id={selectId}
-        className="voice-select"
-        value={selected}
-        onChange={(event) => {
-          const voice = event.target.value === '' ? null : event.target.value;
-          dispatch(voiceChosen({ language, voice }));
-        }}
-      >
-        <option value="">
-          {automatic === undefined ? text.voiceAuto : `${text.voiceAuto}: ${voiceLabel(automatic)}`}
-        </option>
-        {voices.map((voice) => (
-          <option key={voice.name} value={voice.name}>
-            {voiceLabel(voice)}
+    <>
+      <div className="voice-row">
+        <label htmlFor={selectId}>{text.voiceChoice}</label>
+        <select
+          id={selectId}
+          className="voice-select"
+          value={selected}
+          onChange={(event) => {
+            const voice = event.target.value === '' ? null : event.target.value;
+            dispatch(voiceChosen({ language, voice }));
+          }}
+        >
+          <option value="">
+            {automatic === undefined ? text.voiceAuto : `${text.voiceAuto}: ${voiceLabel(automatic)}`}
           </option>
-        ))}
-      </select>
-      <button type="button" className="try-voice-button" onClick={() => speech.say(voiceSample(language), language)}>
-        {text.voiceTry}
-      </button>
-    </div>
+          {voices.map((voice) => (
+            <option key={voiceId(voice)} value={voiceId(voice)}>
+              {voiceLabel(voice)}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="try-voice-button" onClick={tryVoice}>
+          {text.voiceTry}
+        </button>
+      </div>
+      {result !== null && (
+        <p className={result.failed ? 'voice-test voice-test-failed' : 'voice-test'} role="status">
+          {result.message}
+        </p>
+      )}
+    </>
   );
 }
 

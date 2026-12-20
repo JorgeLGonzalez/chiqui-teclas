@@ -406,7 +406,8 @@ test('key mashing brings a calm down: keys do nothing during it, and work again 
   });
   // Two wrong keys, then the third is noticed as mashing: no boop for it,
   // the whoop, and the voice says "¡Despacio!".
-  const heard = mashed.filter((e) => e.name !== 'speak');
+  const voiceLog = ['speak', 'utterance', 'voices', 'speechGaveUp'];
+  const heard = mashed.filter((e) => !voiceLog.includes(e.name));
   expect(heard.map((e) => (e.name === 'sound' ? `sound:${e.payload.cue}` : e.name))).toEqual([
     'sound:boop',
     'wrongKey',

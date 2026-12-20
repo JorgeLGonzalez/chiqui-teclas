@@ -25,8 +25,15 @@ export interface VoiceInfo {
   readonly lang: string;
   /** On the device rather than a server. */
   readonly localService: boolean;
-  /** The system's default voice. */
+  /** The system's default voice. iPad Safari says every voice is. */
   readonly default: boolean;
+  /**
+   * The browser's id for the voice, unique where `name` may not be: iPad
+   * Safari lists "Eddy" once for each Spanish locale, and a voice's compact
+   * and enhanced downloads under the same name, told apart only here
+   * (`com.apple.voice.enhanced.es-MX.Paulina`).
+   */
+  readonly voiceURI?: string;
 }
 
 /** Regions whose Spanish counts as Latin American, with `419` (Latin America itself). */
@@ -121,11 +128,37 @@ function isNamed(name: string, names: readonly string[]): boolean {
   return names.some((n) => trimmed === n || trimmed.startsWith(`${n} (`));
 }
 
-/** How good a voice sounds by its name: lower is better. */
-export function qualityRank(name: string): number {
+/** Words in an Apple voice id that mark a better download of a voice. */
+const BETTER_VOICE_URI = /\.(premium|enhanced)\./i;
+
+/** How good a voice sounds by its name, and by its id where it has one: lower is better. */
+export function qualityRank(name: string, voiceURI = ''): number {
   if (isNamed(name, NOVELTY_VOICES)) return 3;
   if (isNamed(name, ROBOTIC_VOICES)) return 2;
-  return BETTER_VOICE.test(name) ? 0 : 1;
+  return BETTER_VOICE.test(name) || BETTER_VOICE_URI.test(voiceURI) ? 0 : 1;
+}
+
+/** How Setup and the saved choice name a voice: its id where it has one, otherwise its name. */
+export function voiceId(voice: VoiceInfo): string {
+  return voice.voiceURI !== undefined && voice.voiceURI !== '' ? voice.voiceURI : voice.name;
+}
+
+/**
+ * The list without repeats: one voice for each name and language tag, the
+ * better download where there are two (an enhanced voice over its compact
+ * one), otherwise the first listed. Order is kept.
+ */
+export function uniqueVoices<V extends VoiceInfo>(voices: readonly V[]): V[] {
+  const best = new Map<string, V>();
+  for (const voice of voices) {
+    const key = `${voice.name}|${voice.lang}`;
+    const kept = best.get(key);
+    if (kept === undefined || qualityRank(voice.name, voice.voiceURI) < qualityRank(kept.name, kept.voiceURI)) {
+      best.set(key, voice);
+    }
+  }
+  const kept = new Set(best.values());
+  return voices.filter((voice) => kept.has(voice));
 }
 
 /** The language's voices, best first, by the ranking above. Voices in other languages are left out. */
@@ -134,7 +167,7 @@ export function rankVoices<V extends VoiceInfo>(voices: readonly V[], language: 
   for (const [index, voice] of voices.entries()) {
     const region = regionRank(voice.lang, language);
     if (region === null) continue;
-    const quality = qualityRank(voice.name);
+    const quality = qualityRank(voice.name, voice.voiceURI);
     // Joke voices lose to every other voice; robotic ones only within a region.
     const key = [
       quality === 3 ? 1 : 0,
@@ -155,8 +188,9 @@ export function pickVoice<V extends VoiceInfo>(voices: readonly V[], language: L
 }
 
 /**
- * The language's voice named `chosen`, if this device has it; null for
- * Automático, or for a chosen voice that isn't here (SPEC: Choosing the voice).
+ * The language's voice `chosen`, by its `voiceId` (or by its name, as choices
+ * were saved before), if this device has it; null for Automático, or for a
+ * chosen voice that isn't here (SPEC: Choosing the voice).
  */
 export function findChosenVoice<V extends VoiceInfo>(
   voices: readonly V[],
@@ -164,7 +198,10 @@ export function findChosenVoice<V extends VoiceInfo>(
   chosen: string | null,
 ): V | null {
   if (chosen === null) return null;
-  return voices.find((voice) => voice.name === chosen && regionRank(voice.lang, language) !== null) ?? null;
+  const inLanguage = voices.filter((voice) => regionRank(voice.lang, language) !== null);
+  return (
+    inLanguage.find((voice) => voiceId(voice) === chosen) ?? inLanguage.find((voice) => voice.name === chosen) ?? null
+  );
 }
 
 /** The voice that speaks: the parent's choice when this device has it, otherwise the ranking's pick. */
