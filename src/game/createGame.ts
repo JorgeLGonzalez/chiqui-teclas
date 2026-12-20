@@ -1,4 +1,5 @@
-import { AUTO, Core, Game, Scale } from 'phaser';
+import { AUTO, Core, Game, Scale, Sound } from 'phaser';
+import { audioUnlock, webAudioUnlocker } from '../audio/unlock.ts';
 import { LOOK } from '../config.ts';
 import { sceneLink } from '../debug/sceneLink.ts';
 import type { EventBus } from './bus.ts';
@@ -43,6 +44,11 @@ export function createGame(parent: HTMLElement, bus: EventBus): MountedGame {
     scene: [scene],
   });
 
+  // The first key press, click or tap lets the sound effects play (SPEC: Audio).
+  const stopUnlock = audioUnlock.add(
+    webAudioUnlocker(() => (game.sound instanceof Sound.WebAudioSoundManager ? game.sound.context : null)),
+  );
+
   let disposed = false;
   const fit = () => {
     if (disposed) return;
@@ -78,6 +84,7 @@ export function createGame(parent: HTMLElement, bus: EventBus): MountedGame {
     game,
     dispose() {
       disposed = true;
+      stopUnlock();
       resizes.disconnect();
       ratioQuery?.removeEventListener('change', onRatioChange);
       // Phaser destroys a game on its next frame, and a hidden page may draw

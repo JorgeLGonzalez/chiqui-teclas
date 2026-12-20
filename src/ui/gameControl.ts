@@ -40,6 +40,7 @@ export function createGameControl(
         letters: activeLetters(settings),
         letterCase: settings.letterCase,
         keyboardHint: settings.keyboardHint,
+        sound: settings.sound,
         seed: run.seed,
         speed: run.speed,
       });

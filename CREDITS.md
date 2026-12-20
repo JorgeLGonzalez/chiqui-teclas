@@ -10,3 +10,18 @@ is bundled next to the font files in `public/fonts/andika/OFL.txt`.
 
 The site ships SIL's own unmodified web fonts (`Andika-Regular.woff2` and
 `Andika-Bold.woff2`) from the official release.
+
+## Sound effects
+
+The five sound effects in `public/sounds/` were synthesized for this game
+from sine tones by `scripts/sounds.ts` (`npm run sounds` writes them). No
+recordings or sound packs went into them. They are dedicated to the public
+domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+
+| File | Plays on | What it is |
+| --- | --- | --- |
+| `pop.wav` | a hit | a quick sine that slides up, like a bubble popping |
+| `bonk.wav` | a miss | a soft, low sine that slides down |
+| `boop.wav` | a wrong key | a short, gentle sine, softer than the others |
+| `chime.wav` | a level-up | four bell tones up a C major chord |
+| `gameOver.wav` | game over | three mellow notes down a C major chord |

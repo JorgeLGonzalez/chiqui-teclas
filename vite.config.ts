@@ -14,7 +14,7 @@ export default defineConfig(({ command, isPreview }) => ({
   // Phaser alone is about 1.7 MB minified, so the default 500 kB warning always fires.
   build: { chunkSizeWarningLimit: 2000 },
   test: {
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts'],
     passWithNoTests: true,
   },
 }));
