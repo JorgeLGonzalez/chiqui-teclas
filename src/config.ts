@@ -336,6 +336,52 @@ export const REWARDS = {
      */
     cornerButtonCss: { inset: 16, size: 72 },
   },
+  /**
+   * Fancy hits (SPEC: Rewards, Fancy hits): about 1 hit in 8 does something
+   * fun in place of the normal pop. The rate is in the spec; the look is not.
+   */
+  fancy: {
+    /**
+     * The chance that a hit which may be fancy is. A cheer's hit and the hit
+     * right after a fancy one may not, so this is a little over 1 in 8 to
+     * make about 1 hit in 8 fancy over a game (`rewards.test.ts` checks it).
+     */
+    chance: 0.16,
+    /** Each effect lasts this long. */
+    ms: 1500,
+    /** How see-through a fancy letter and its sparks are, out of 1: they draw behind the falling letters. */
+    alpha: 0.55,
+    /** Spin and bounce, balloon and fireworks' sparks fade out from this far through (0 to 1). */
+    fadeFrom: 0.7,
+    /** It flies this many play-area widths across and heights up (bouncing off the edges), turning `turns` times. */
+    spinBounce: { acrossWidths: 1.6, upHeights: 1.2, turns: 2 },
+    /**
+     * It floats up to the top of the play area, swaying `swings` times by
+     * `swayOfFontSize` font sizes each way and tilting with the sway, and
+     * grows a little.
+     */
+    balloon: { swayOfFontSize: 0.5, swings: 1.5, tiltDegrees: 12, growTo: 1.15 },
+    /**
+     * The letter swells to `letterScale` and is gone by `letterUntil` (0 to
+     * 1) of the way through, as `sparks` sparks in its color fly
+     * `reachOfFontSize` font sizes out and drop `dropOfFontSize` as they fall.
+     * Each spark's radius is `sparkOfFontSize` of the font size.
+     */
+    fireworks: {
+      sparks: 12,
+      sparkOfFontSize: 0.13,
+      reachOfFontSize: 2.2,
+      dropOfFontSize: 0.9,
+      letterScale: 1.5,
+      letterUntil: 0.25,
+    },
+    /**
+     * It swells to `swellTo` over the first `swellUntil` (0 to 1), wobbles
+     * `wobbles` times, squashing by up to `wobble`, and shrinks away from
+     * `shrinkFrom` on.
+     */
+    jelly: { swellTo: 1.35, swellUntil: 0.2, wobble: 0.18, wobbles: 4, shrinkFrom: 0.75 },
+  },
 } as const;
 
 /**

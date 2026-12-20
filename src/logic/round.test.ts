@@ -3,7 +3,7 @@ import { CLOCK, LEVEL_UP, LOOK, MODES, type Mode } from '../config';
 import { difficulty } from './difficulty';
 import type { Letter } from './letters';
 import { createRandom, type Random } from './random';
-import { CHEER_PHRASES, rewardsRandom } from './rewards';
+import { CHEER_PHRASES, FANCY_EFFECTS, rewardAfterHit, rewardsRandom, startRewards } from './rewards';
 import { Round, type RoundEvent } from './round';
 
 const WIDTH = 0.1;
@@ -101,8 +101,10 @@ describe('Round', () => {
       const [letter] = r.letters;
       if (letter === undefined) throw new Error('no letter');
       const events = r.type(letter.letter);
+      // Whether it's fancy is the rewards' own first draw for this seed.
+      const { fancy } = rewardAfterHit(startRewards(), rewardsRandom(1));
       expect(events).toEqual([
-        { type: 'hit', letter, score: 1 },
+        { type: 'hit', letter, score: 1, fancy },
         { type: 'targetChanged', letter: null, color: null },
       ]);
       expect(r.letters).toEqual([]);
@@ -190,6 +192,39 @@ describe('Round', () => {
       const phrases = () =>
         catchUntil(round('relaxed', VOWELS, 4), 50).flatMap((e) => (e.type === 'cheer' ? [e.phrase] : []));
       expect(phrases()).toEqual(phrases());
+    });
+  });
+
+  describe('fancy hits', () => {
+    /** Each hit's fancy effect (or null), in order, while catching the first `hits`. */
+    function fancies(r: Round, hits: number): ({ fancy: string | null; cheer: boolean })[] {
+      const out: { fancy: string | null; cheer: boolean }[] = [];
+      while (r.progress.score < hits) {
+        run(r, CLOCK.stepSeconds);
+        for (const event of typeLowest(r)) {
+          if (event.type === 'hit') out.push({ fancy: event.fancy, cheer: false });
+          const last = out.at(-1);
+          if (event.type === 'cheer' && last !== undefined) out[out.length - 1] = { ...last, cheer: true };
+        }
+      }
+      return out;
+    }
+
+    it('come now and then, never two in a row and never on a cheer’s hit', () => {
+      const hits = fancies(round('relaxed', VOWELS, 5), 120);
+      expect(hits).toHaveLength(120);
+      const fancy = hits.filter((h) => h.fancy !== null);
+      expect(fancy.length).toBeGreaterThan(5);
+      for (const h of fancy) expect(FANCY_EFFECTS).toContain(h.fancy);
+      hits.forEach((h, i) => {
+        if (h.cheer) expect(h.fancy).toBeNull();
+        if (i > 0 && hits[i - 1]?.fancy !== null) expect(h.fancy).toBeNull();
+      });
+    });
+
+    it('replay from the same seed', () => {
+      const effects = () => fancies(round('relaxed', VOWELS, 8), 40).map((h) => h.fancy);
+      expect(effects()).toEqual(effects());
     });
   });
 

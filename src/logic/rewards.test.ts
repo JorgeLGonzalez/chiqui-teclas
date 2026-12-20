@@ -1,34 +1,67 @@
 import { describe, expect, it } from 'vitest';
 import { REWARDS } from '../config';
-import { createRandom } from './random';
+import { createRandom, type Random } from './random';
 import {
   CHEER_PHRASES,
+  FANCY_EFFECTS,
   isCheerHit,
+  nextEffect,
   nextPhrase,
   rewardAfterHit,
   rewardsRandom,
   rewardsSeed,
   startRewards,
   type CheerPhrase,
+  type FancyEffect,
   type Rewards,
 } from './rewards';
 
-/** Plays `count` hits from the start; returns each hit's cheer (or null) and the rewards after. */
-function play(count: number, seed = 7): { cheers: (CheerPhrase | null)[]; rewards: Rewards } {
-  const random = rewardsRandom(seed);
+interface Played {
+  /** Each hit's cheer, or null. */
+  readonly cheers: (CheerPhrase | null)[];
+  /** Each hit's fancy effect, or null. */
+  readonly fancies: (FancyEffect | null)[];
+  /** The rewards after the last hit. */
+  readonly rewards: Rewards;
+}
+
+/** Plays `count` hits from the start. */
+function play(count: number, seed = 7, random: Random = rewardsRandom(seed)): Played {
   let rewards = startRewards();
   const cheers: (CheerPhrase | null)[] = [];
+  const fancies: (FancyEffect | null)[] = [];
   for (let i = 0; i < count; i += 1) {
     const result = rewardAfterHit(rewards, random);
     rewards = result.rewards;
     cheers.push(result.cheer);
+    fancies.push(result.fancy);
   }
-  return { cheers, rewards };
+  return { cheers, fancies, rewards };
+}
+
+/** A stream that counts its draws. */
+function counting(seed: number): { random: Random; draws: () => number } {
+  const inner = rewardsRandom(seed);
+  let draws = 0;
+  const random: Random = {
+    next: () => {
+      draws += 1;
+      return inner.next();
+    },
+    int: (min, max) => min + Math.floor(random.next() * (max - min + 1)),
+    float: (min, max) => min + random.next() * (max - min),
+    pick: (items) => {
+      const item = items[random.int(0, items.length - 1)];
+      if (item === undefined) throw new RangeError('empty');
+      return item;
+    },
+  };
+  return { random, draws: () => draws };
 }
 
 describe('rewards', () => {
   it('starts with no hits and no phrase', () => {
-    expect(startRewards()).toEqual({ hits: 0, lastPhrase: null });
+    expect(startRewards()).toEqual({ hits: 0, lastPhrase: null, lastEffect: null, lastWasFancy: false });
   });
 
   it('cheers on hits 10, 20, 30… and on no other', () => {
@@ -69,13 +102,77 @@ describe('rewards', () => {
     }
   });
 
-  it('draws only on a cheer', () => {
-    const random = rewardsRandom(11);
-    const twin = rewardsRandom(11);
+  it('draws on a cheer and on a hit that may be fancy, never on the hit after a fancy one', () => {
+    const { random, draws } = counting(11);
     let rewards = startRewards();
-    for (let i = 0; i < 9; i += 1) rewards = rewardAfterHit(rewards, random).rewards;
-    // Nine hits drew nothing, so the stream is still where its twin is.
-    expect(random.next()).toBe(twin.next());
+    for (let i = 0; i < 300; i += 1) {
+      const before = draws();
+      const result = rewardAfterHit(rewards, random);
+      const drew = draws() - before;
+      if (rewards.lastWasFancy && result.cheer === null) {
+        expect(drew).toBe(0);
+      } else if (result.cheer !== null) {
+        expect(drew).toBe(1);
+      } else {
+        // Whether it's fancy, and then which effect.
+        expect(drew).toBe(result.fancy === null ? 1 : 2);
+      }
+      rewards = result.rewards;
+    }
+  });
+
+  describe('fancy hits', () => {
+    it('come about 1 hit in 8 over a long game', () => {
+      expect(REWARDS.fancy.chance).toBeGreaterThan(1 / 8);
+      for (const seed of [1, 2, 3]) {
+        const { fancies } = play(20_000, seed);
+        const share = fancies.filter((fancy) => fancy !== null).length / fancies.length;
+        expect(share).toBeGreaterThan(1 / 8 - 0.01);
+        expect(share).toBeLessThan(1 / 8 + 0.01);
+      }
+    });
+
+    it('never come twice in a row, nor on a cheer’s hit', () => {
+      const { cheers, fancies } = play(5000);
+      fancies.forEach((fancy, i) => {
+        if (cheers[i] !== null) expect(fancy).toBeNull();
+        if (i > 0 && fancies[i - 1] !== null) expect(fancy).toBeNull();
+      });
+    });
+
+    it('never repeat the last effect, and use every effect over time', () => {
+      const effects = play(2000).fancies.filter((fancy) => fancy !== null);
+      expect(effects.length).toBeGreaterThan(100);
+      for (let i = 1; i < effects.length; i += 1) {
+        expect(effects[i]).not.toBe(effects[i - 1]);
+      }
+      expect(new Set(effects)).toEqual(new Set(FANCY_EFFECTS));
+    });
+
+    it('keep the last effect, and whether the last hit was fancy, in the state', () => {
+      const { fancies, rewards } = play(200);
+      expect(rewards.lastEffect).toBe(fancies.filter((fancy) => fancy !== null).at(-1));
+      expect(rewards.lastWasFancy).toBe(fancies[199] !== null);
+    });
+
+    it('pick the next effect from all but the last', () => {
+      const random = createRandom(5);
+      for (const last of FANCY_EFFECTS) {
+        for (let i = 0; i < 50; i += 1) {
+          const effect = nextEffect(random, last);
+          expect(effect).not.toBe(last);
+          expect(FANCY_EFFECTS).toContain(effect);
+        }
+      }
+    });
+
+    it('replay the same effects for the same seed', () => {
+      expect(play(300, 42).fancies).toEqual(play(300, 42).fancies);
+    });
+
+    it('leave the cheers where they were', () => {
+      expect(play(100).cheers.flatMap((cheer, i) => (cheer === null ? [] : [i + 1]))).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
+    });
   });
 
   it('replays the same phrases for the same seed', () => {

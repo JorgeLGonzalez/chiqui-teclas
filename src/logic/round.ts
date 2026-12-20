@@ -13,7 +13,7 @@ import { difficulty, letterFallSpeed } from './difficulty';
 import { matchLetter } from './input';
 import type { Letter } from './letters';
 import type { Random } from './random';
-import { rewardAfterHit, startRewards, type CheerPhrase, type Rewards } from './rewards';
+import { rewardAfterHit, startRewards, type CheerPhrase, type FancyEffect, type Rewards } from './rewards';
 import { scoreHit, scoreMiss, startProgress, type Progress } from './scoring';
 import { nextLetter, pickColor, pickSpot } from './spawning';
 import { sameView, startWeather, weatherAfterHit, weatherAfterMiss, type Weather, type WeatherView } from './weather';
@@ -42,7 +42,13 @@ export type LetterColor = (typeof LOOK.letterColors)[number];
 /** What a step or a key press did, in order. */
 export type RoundEvent =
   | { readonly type: 'spawned'; readonly letter: FallingLetter }
-  | { readonly type: 'hit'; readonly letter: FallingLetter; readonly score: number }
+  | {
+      readonly type: 'hit';
+      readonly letter: FallingLetter;
+      readonly score: number;
+      /** Its fancy effect, about 1 hit in 8 (SPEC: Rewards, Fancy hits), otherwise null. */
+      readonly fancy: FancyEffect | null;
+    }
   | {
       readonly type: 'miss';
       readonly letter: FallingLetter;
@@ -74,7 +80,7 @@ export class Round {
   readonly mode: Mode;
   readonly activeSet: readonly Letter[];
   readonly #random: Random;
-  /** The rewards' own stream, so a cheer never changes which letters fall. */
+  /** The rewards' own stream, so a cheer or a fancy hit never changes which letters fall. */
   readonly #rewardsRandom: Random;
   #progress: Progress;
   #rewards: Rewards = startRewards();
@@ -90,7 +96,7 @@ export class Round {
    * @param random the letters' stream: which letter, spot, color and speed
    * @param activeSet the letters this game uses; must not be empty
    * @param rewardsRandom the rewards' own stream (`rewardsRandom()` from the
-   *   game's seed); which phrase a cheer says
+   *   game's seed); which phrase a cheer says, and which hits are fancy
    */
   constructor(random: Random, mode: Mode, activeSet: readonly Letter[], rewardsRandom: Random) {
     if (activeSet.length === 0) {
@@ -169,12 +175,12 @@ export class Round {
     this.#remove(letter.id);
     const result = scoreHit(this.#progress);
     this.#progress = result.progress;
-    const events: RoundEvent[] = [{ type: 'hit', letter, score: this.#progress.score }];
+    const reward = rewardAfterHit(this.#rewards, this.#rewardsRandom);
+    this.#rewards = reward.rewards;
+    const events: RoundEvent[] = [{ type: 'hit', letter, score: this.#progress.score, fancy: reward.fancy }];
     if (result.leveledUp) {
       events.push({ type: 'levelUp', level: this.#progress.level });
     }
-    const reward = rewardAfterHit(this.#rewards, this.#rewardsRandom);
-    this.#rewards = reward.rewards;
     if (reward.cheer !== null) {
       events.push({ type: 'cheer', phrase: reward.cheer, hits: reward.rewards.hits, letter });
     }
