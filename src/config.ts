@@ -454,7 +454,7 @@ export const ANALYTICS = {
    * The Apps Script web app's URL, ending in `/exec`. Empty sends nothing.
    * The URL is public in the site, so the script checks every row.
    */
-  url: '',
+  url: 'https://script.google.com/macros/s/AKfycbyuNXq_bwsZnNCi7CFywtt0R6t4_vUyyvhivtPWktyx-WpmQVSBmnCKFjUa6ewpQRqc/exec',
   /**
    * The largest values a row may carry. `analytics/apps-script.js` drops a
    * row past them, and its copy of these limits is tested to match. Longer
