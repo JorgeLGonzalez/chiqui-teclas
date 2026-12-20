@@ -85,3 +85,5 @@ documents it. Never judge game state from canvas pixels.
   and not repeatable.
 - Start and type by sending key events to the window:
   `window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))`.
+  A letter key turns tap mode's Automatic setting off for the page; in tap
+  mode, `tap(char)` taps a key of the on-screen keyboard instead.

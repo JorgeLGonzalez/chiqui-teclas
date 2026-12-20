@@ -10,6 +10,7 @@ import { gameBus } from './game/bus.ts';
 import { parseRunParams } from './logic/runParams.ts';
 import { connectBusToStore } from './state/busAdapter.ts';
 import { createAppStore } from './state/store.ts';
+import { watchDevice } from './ui/deviceWatch.ts';
 import { loadFonts } from './ui/loadFonts.ts';
 import './styles.css';
 
@@ -25,6 +26,8 @@ for (const warning of warnings) {
 const store = createAppStore();
 // For the life of the page: the scene's events become Redux actions.
 connectBusToStore(gameBus, store.dispatch);
+// For tap mode's Automatic setting: a finger as the pointer, and the first physical letter key.
+watchDevice({ store, keys: window, matchMedia: (query) => window.matchMedia(query) });
 if (run.debug) {
   installDebugHook(gameBus, store);
 }

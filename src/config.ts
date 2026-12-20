@@ -133,6 +133,31 @@ export const KEYBOARD_HINT_KEYS = {
   labelShare: 0.6,
 } as const;
 
+/**
+ * The keyboard in tap mode (SPEC: Input, Tap mode): the keyboard hint, grown
+ * so a child's finger can play on it. Its space is kept at the bottom as the
+ * hint's is, and the play area ends at its top.
+ */
+export const TAP_KEYBOARD = {
+  /** The spec's floor: each key is at least this many CSS pixels tall. */
+  minKeyHeightCss: 56,
+  /** The keyboard is this share of the screen's width: as wide as the screen allows. */
+  widthShare: 0.98,
+  /** Keys are square until the keyboard is this share of the screen's height. Not in the spec; tunable. */
+  mostHeightShare: 0.36,
+  /**
+   * The keyboard is never more than this share of the screen's height, even
+   * when the 56 px floor asks for more (a short window with tap mode On).
+   */
+  hardestHeightShare: 0.6,
+  /** A tapped key's press: how long it sinks and comes back. Not in the spec; tunable. */
+  pressMs: 140,
+  /** How far a tapped key sinks, as a share of its height. */
+  pressSink: 0.08,
+  /** How much a tapped key shrinks at the bottom of its press. */
+  pressScale: 0.92,
+} as const;
+
 /** The game's look (SPEC: Mechanics, Look). Not in the spec; tunable. */
 export const LOOK = {
   /** The font, bundled in `public/fonts/andika/`; the rest of the stack is a fallback. */

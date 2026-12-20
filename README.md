@@ -40,10 +40,14 @@ Add `?seed=123` to replay the same game, `?speed=10` to speed it up, and
    - **Idioma** (Español or English) sets both the on-screen words and the voice.
    - Uppercase or lowercase, when the voice speaks, the keyboard hint at the
      bottom, and sound.
+   - **Jugar tocando la pantalla** (tap mode): on an iPad with no keyboard, the
+     keyboard hint grows into the keyboard your child taps. **Automático** turns
+     it on for a touch screen until a letter is typed on a real keyboard; **Sí**
+     and **No** set it either way.
 3. Press **Listo** (Done). Your child presses Space, or taps the big Play button.
 
-To stop, press **Esc**: the game pauses, and the pause screen has a button back
-to the start. The game also pauses by itself when you switch tabs or windows.
+To stop, press **Esc**, or in tap mode tap the pause button in the top-right
+corner: the game pauses, and the pause screen has a button back to the start. The game also pauses by itself when you switch tabs or windows.
 
 ### Kid mode (Mac, Chromebook, Windows)
 
@@ -136,3 +140,21 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
 - [ ] The letters are sharp, not blurry.
 - [ ] Switching apps pauses the game.
 - [ ] Guided Access keeps the child in the game, and the passcode ends it.
+- [ ] Tap mode stays off on its Automatic setting once a letter key is typed:
+      the Title says **Presiona Espacio para jugar**, and the next game shows
+      the small hint.
+
+### iPad with no keyboard
+
+- [ ] The Title says **Toca para jugar**, on screen and in the voice, with no
+      Space bar picture; a tap on **¡A jugar!** starts a game with sound.
+- [ ] Play a whole game by tapping the keys, in portrait and in landscape: the
+      keys are big enough for a child's finger, each tap counts once and shows
+      a quick press, two fingers at once count as two keys, and the lit key
+      follows the lowest letter.
+- [ ] Tapping and holding, double-tapping and dragging on the keys never zoom,
+      scroll, select text or open a callout.
+- [ ] The pop and boop play on taps, and the voice says caught letters, with
+      the ring/silent switch on and off.
+- [ ] The pause button in the top-right corner pauses, and **Seguir** resumes.
+- [ ] Rotate mid-game: the keyboard resizes and the letters stay in place.

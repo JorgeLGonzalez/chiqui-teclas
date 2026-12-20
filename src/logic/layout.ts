@@ -1,16 +1,30 @@
 /**
- * Where things go on a screen of a given size (SPEC: Mechanics, Screen size).
- * Pure: no Phaser, React or DOM. Sizes are in any one unit (the scene uses
- * device pixels, React CSS pixels); the results come back in the same unit.
+ * Where things go on a screen of a given size (SPEC: Mechanics, Screen size;
+ * Input, Tap mode). Pure: no Phaser, React or DOM. Sizes are in any one unit
+ * (the scene uses device pixels, React CSS pixels); the results come back in
+ * the same unit.
  */
-import { KEYBOARD_HINT_SPACE, LETTER_SIZE } from '../config';
+import { KEYBOARD_HINT_KEYS, KEYBOARD_HINT_SPACE, LETTER_SIZE, TAP_KEYBOARD } from '../config';
+import { keyboardRows, keyboardWidth, type KeyRow } from './keyboard';
+
+/**
+ * What sits at the bottom of the screen: nothing, the keyboard hint, or the
+ * hint grown into the keyboard the child taps (tap mode).
+ */
+export type KeyboardKind = 'none' | 'hint' | 'tap';
+
+/** The keyboard a game shows: tap mode shows it even when Setup turned the hint off. */
+export function keyboardKind(keyboardHint: boolean, tapMode: boolean): KeyboardKind {
+  if (tapMode) return 'tap';
+  return keyboardHint ? 'hint' : 'none';
+}
 
 export interface PlayLayout {
-  /** The play area's height, from the top of the screen to the top of the keyboard hint. */
+  /** The play area's height, from the top of the screen to the top of the keyboard. */
   readonly playHeight: number;
-  /** The height kept for the keyboard hint at the bottom; 0 when the hint is off. */
+  /** The height kept for the keyboard at the bottom; 0 with none. */
   readonly hintHeight: number;
-  /** The keyboard hint's width, centered in the screen; 0 when the hint is off. */
+  /** The keyboard's width, centered in the screen; 0 with none. */
   readonly hintWidth: number;
   /** The letters' font size, which follows the screen's shorter side. */
   readonly fontSize: number;
@@ -18,27 +32,92 @@ export interface PlayLayout {
   readonly letterWidth: number;
 }
 
+/** The keyboard's rows, plus the margin around them. */
+const ROWS_WITH_MARGIN = keyboardRows(false).length + KEYBOARD_HINT_KEYS.margin;
+
 /**
- * Lays out a screen `width` wide and `height` tall. With the keyboard hint
- * on, its space is as wide as `KEYBOARD_HINT_SPACE` allows, keeps its aspect,
- * and is never more than its share of the height; the play area is the rest.
+ * Lays out a screen `width` wide and `height` tall, with `keyboard` at the
+ * bottom. `cssPixel` is one CSS pixel in the unit used (the device's pixel
+ * ratio for device pixels), for tap mode's floor of 56 CSS px a key.
+ *
+ * - The hint is as wide as `KEYBOARD_HINT_SPACE` allows, keeps its aspect,
+ *   and is never more than its share of the height.
+ * - The tap keyboard is as wide as the screen allows. It is as tall as square
+ *   keys make it, up to its share of the height, but never so short that a
+ *   key is under 56 CSS px tall (unless that would take most of the screen).
+ *
+ * The play area is the rest of the height.
  */
-export function playLayout(width: number, height: number, keyboardHint: boolean): PlayLayout {
+export function playLayout(width: number, height: number, keyboard: KeyboardKind, cssPixel = 1): PlayLayout {
   if (!(width > 0 && height > 0)) {
     throw new RangeError(`playLayout() needs a positive size, got ${width} by ${height}`);
   }
-  const hintHeight = keyboardHint
-    ? Math.min(
-        (width * KEYBOARD_HINT_SPACE.mostWidthShare) / KEYBOARD_HINT_SPACE.aspect,
-        height * KEYBOARD_HINT_SPACE.mostHeightShare,
-      )
-    : 0;
+  if (!(cssPixel > 0)) {
+    throw new RangeError(`playLayout() needs a positive CSS pixel size, got ${cssPixel}`);
+  }
+  const { hintWidth, hintHeight } = keyboardSpace(width, height, keyboard, cssPixel);
   const fontSize = Math.min(width, height) * LETTER_SIZE.ofShorterSide;
   return {
     playHeight: height - hintHeight,
     hintHeight,
-    hintWidth: hintHeight * KEYBOARD_HINT_SPACE.aspect,
+    hintWidth,
     fontSize,
     letterWidth: Math.min((fontSize * LETTER_SIZE.widthPerFontSize) / width, 1),
   };
+}
+
+function keyboardSpace(width: number, height: number, keyboard: KeyboardKind, cssPixel: number) {
+  switch (keyboard) {
+    case 'none':
+      return { hintWidth: 0, hintHeight: 0 };
+    case 'hint': {
+      const hintHeight = Math.min(
+        (width * KEYBOARD_HINT_SPACE.mostWidthShare) / KEYBOARD_HINT_SPACE.aspect,
+        height * KEYBOARD_HINT_SPACE.mostHeightShare,
+      );
+      return { hintWidth: hintHeight * KEYBOARD_HINT_SPACE.aspect, hintHeight };
+    }
+    case 'tap': {
+      const hintWidth = width * TAP_KEYBOARD.widthShare;
+      const square = Math.min(hintWidth / KEYBOARD_HINT_SPACE.aspect, height * TAP_KEYBOARD.mostHeightShare);
+      const floor = ((TAP_KEYBOARD.minKeyHeightCss * cssPixel) / (1 - KEYBOARD_HINT_KEYS.gapShare)) * ROWS_WITH_MARGIN;
+      const hintHeight = Math.min(Math.max(square, floor), height * TAP_KEYBOARD.hardestHeightShare);
+      return { hintWidth, hintHeight };
+    }
+  }
+}
+
+/** The keys' size and spacing in a keyboard's space. */
+export interface KeySizes {
+  readonly keyWidth: number;
+  readonly keyHeight: number;
+  /** The gap between keys in a row. */
+  readonly gapX: number;
+  /** The gap between rows. */
+  readonly gapY: number;
+  /** One key plus its gap, across: a row's stagger is in these. */
+  readonly pitchX: number;
+}
+
+/**
+ * Sizes the keys of `rows` in a keyboard `hintWidth` by `hintHeight`. The
+ * hint's keys are square, as big as the space allows. The tap keyboard's keys
+ * fill its space, so they are as wide as the screen allows and as tall as
+ * `playLayout()` made the space for them.
+ */
+export function keySizes(
+  hintWidth: number,
+  hintHeight: number,
+  rows: readonly KeyRow[],
+  keyboard: Exclude<KeyboardKind, 'none'>,
+): KeySizes {
+  const { margin, gapShare } = KEYBOARD_HINT_KEYS;
+  let pitchX = hintWidth / (keyboardWidth(rows) + margin);
+  let pitchY = hintHeight / (rows.length + margin);
+  if (keyboard === 'hint') {
+    pitchX = pitchY = Math.min(pitchX, pitchY);
+  }
+  const keyWidth = pitchX * (1 - gapShare);
+  const keyHeight = pitchY * (1 - gapShare);
+  return { keyWidth, keyHeight, gapX: pitchX - keyWidth, gapY: pitchY - keyHeight, pitchX };
 }

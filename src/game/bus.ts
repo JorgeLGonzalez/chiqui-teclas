@@ -1,12 +1,13 @@
 /**
  * The typed event bus between the play scene and React (SPEC: Bridge between
  * Phaser and React). The scene emits what happened in the game; React sends
- * start, pause, resume and quit; the speech module says what the voice says. Only discrete events go through it, a few per
+ * start, pause, resume, quit and the keys tapped in tap mode; the speech module says what the voice says. Only discrete events go through it, a few per
  * second at most.
  *
  * No Phaser import, so the bus and the adapter can be unit-tested in Node.
  */
 import type { Mode, SoundCue } from '../config';
+import type { KeyboardKind } from '../logic/layout';
 import type { Language } from '../logic/letterNames';
 import type { Letter } from '../logic/letters';
 import type { Target } from '../logic/round';
@@ -18,8 +19,11 @@ export interface GameSetup {
   /** The active letter set; never empty. */
   readonly letters: readonly Letter[];
   readonly letterCase: LetterCase;
-  /** Whether the keyboard hint is shown; the play area ends above the space it takes. */
-  readonly keyboardHint: boolean;
+  /**
+   * What's at the bottom of the screen: no keyboard, the keyboard hint, or
+   * the bigger keyboard of tap mode. The play area ends above the space it takes.
+   */
+  readonly keyboard: KeyboardKind;
   /** Whether sound effects play (the Setup's sound setting). */
   readonly sound: boolean;
   /** Seeds the game's random generator (`?seed=`). */
@@ -74,6 +78,11 @@ export interface ControlEvents {
   resume: undefined;
   /** Ends the game without a game over (back to Title) and clears the screen. */
   quit: undefined;
+  /**
+   * In tap mode, a key of the keyboard hint was tapped (SPEC: Input, Tap
+   * mode). The scene handles it exactly as a press of that letter's key.
+   */
+  keyTapped: { readonly key: Letter };
 }
 
 export type BusEvents = SceneEvents & SpeechEvents & ControlEvents;

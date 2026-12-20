@@ -7,7 +7,9 @@
  * No React here, so it can be unit-tested with a plain store and bus.
  */
 import type { EventBus } from '../game/bus';
+import { keyboardKind } from '../logic/layout';
 import type { RunParams } from '../logic/runParams';
+import { selectTapMode } from '../state/deviceSlice';
 import { backToTitle, paused, resumed, started } from '../state/sessionSlice';
 import { activeLetters } from '../state/settingsSlice';
 import type { AppStore } from '../state/store';
@@ -32,14 +34,17 @@ export function createGameControl(
   return {
     start() {
       if (status() !== 'idle' && status() !== 'over') return;
-      const { settings } = store.getState();
-      store.dispatch(started(settings.mode));
+      const state = store.getState();
+      const { settings } = state;
+      // Tap mode is decided now and kept for the whole game.
+      const tapMode = selectTapMode(state);
+      store.dispatch(started(settings.mode, tapMode));
       // The scene reads these settings once, now, and never the store.
       bus.emit('start', {
         mode: settings.mode,
         letters: activeLetters(settings),
         letterCase: settings.letterCase,
-        keyboardHint: settings.keyboardHint,
+        keyboard: keyboardKind(settings.keyboardHint, tapMode),
         sound: settings.sound,
         seed: run.seed,
         speed: run.speed,

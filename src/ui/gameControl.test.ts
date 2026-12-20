@@ -7,7 +7,9 @@ import {
   letterCaseChanged,
   modeChanged,
   soundChanged,
+  tapModeChanged,
 } from '../state/settingsSlice';
+import { letterKeyPressed, pointerChanged } from '../state/deviceSlice';
 import { createAppStore } from '../state/store';
 import { createGameControl } from './gameControl';
 
@@ -32,7 +34,7 @@ describe('game control', () => {
     store.dispatch(soundChanged(false));
     control.start();
     expect(status()).toBe('playing');
-    expect(store.getState().session).toMatchObject({ mode: 'challenge', lives: 5 });
+    expect(store.getState().session).toMatchObject({ mode: 'challenge', lives: 5, tapMode: false });
     expect(events).toEqual([
       {
         name: 'start',
@@ -40,12 +42,51 @@ describe('game control', () => {
           mode: 'challenge',
           letters: ['A', 'E', 'I', 'O', 'U'],
           letterCase: 'lower',
-          keyboardHint: false,
+          keyboard: 'none',
           sound: false,
           seed: 42,
           speed: 3,
         },
       },
+    ]);
+  });
+
+  it('starts in tap mode on a touch screen, with the tap keyboard even when the hint is off', () => {
+    const { store, events, control } = setUp();
+    store.dispatch(pointerChanged({ coarse: true }));
+    store.dispatch(keyboardHintChanged(false));
+    control.start();
+    expect(store.getState().session.tapMode).toBe(true);
+    expect(events[0]).toMatchObject({ name: 'start', payload: { keyboard: 'tap' } });
+  });
+
+  it('keeps a game’s tap mode to the end, and decides it again for the next game', () => {
+    const { bus, store, events, control } = setUp();
+    store.dispatch(pointerChanged({ coarse: true }));
+    control.start();
+    store.dispatch(letterKeyPressed());
+    expect(store.getState().session.tapMode).toBe(true);
+    bus.emit('gameOver', { mode: 'relaxed', score: 0 });
+    control.start();
+    expect(store.getState().session.tapMode).toBe(false);
+    expect(events.filter((e) => e.name === 'start').map((e) => e.payload)).toMatchObject([
+      { keyboard: 'tap' },
+      { keyboard: 'hint' },
+    ]);
+  });
+
+  it('follows tap mode On and Off whatever the device', () => {
+    const { store, events, control } = setUp();
+    store.dispatch(tapModeChanged('on'));
+    control.start();
+    control.pause();
+    control.quit();
+    store.dispatch(pointerChanged({ coarse: true }));
+    store.dispatch(tapModeChanged('off'));
+    control.start();
+    expect(events.filter((e) => e.name === 'start').map((e) => e.payload)).toMatchObject([
+      { keyboard: 'tap' },
+      { keyboard: 'hint' },
     ]);
   });
 
