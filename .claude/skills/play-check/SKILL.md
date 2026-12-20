@@ -18,7 +18,7 @@ barely move the game and never replay the same way. With the clock held,
 
 1. Start the `dev` server from `.claude/launch.json` with `preview_start`.
    If 5173 is taken, it uses the port it reports.
-2. Pick the mode. There's no Setup screen until task 7, so set it in saved
+2. Pick the mode, in Setup (the gear on Title) or straight in saved
    settings, from the page: for Reto,
    `localStorage.setItem('chiqui-teclas:settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('chiqui-teclas:settings') ?? '{}'), mode: 'challenge' }))`.
    Use `'relaxed'` for Relajado. This persists in the preview's browser.
@@ -38,19 +38,25 @@ if (!c) throw new Error('No window.__chiqui: load the page with ?debug=1');
 const key = (k) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
 const status = () => c.state().session.status;
 
-// Wait for the play scene. Before it starts, step() throws "has not started".
-for (let i = 0; ; i++) {
-  try { c.step(0); break; } catch (e) {
-    if (e.message.startsWith('No game is running')) break;
-    if (i > 100) throw e;
-    await new Promise((r) => setTimeout(r, 100));
-  }
+// Wait for the Title screen; Space before React has drawn it does nothing.
+for (let i = 0; !document.querySelector('.title-screen'); i++) {
+  if (i > 100) throw new Error(`No Title screen; the game is ${status()}`);
+  await new Promise((r) => setTimeout(r, 100));
 }
 
-// Hold the clock, then start a game (Space), or resume one that is paused.
+// Hold the clock, then start a game with Space. The scene keeps a start sent
+// before it has loaded, so there's no need to wait for it first.
 c.pause();
 key(' ');
 if (status() !== 'playing') throw new Error(`Game is ${status()} after Space`);
+
+// Wait for the play scene. Until it loads, step() throws "has not started".
+for (let i = 0; ; i++) {
+  try { c.step(0); break; } catch (e) {
+    if (i > 100 || !e.message.includes('has not started')) throw e;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
 c.step(100);
 key([...'ZQX'].find((k) => !c.letters().some((l) => l.letter === k))); // one wrong key
 
@@ -88,6 +94,11 @@ for (const e of c.events(500)) counts[e.name] = (counts[e.name] ?? 0) + 1;
   event is also a `[chiqui] {json}` line there.
 - Replay: reload with the same seed and run the script again; the counts
   and the session must match exactly.
+
+To check the screens, read the page's text (`get_page_text` or
+`read_page`) and click their buttons: Esc opens Pause, its button goes back
+to Title, and `step(0)` then throws "No game is running". Game over shows in
+Reto when lives reach 0.
 
 For the change you made, add checks of your own: `spawn(char, x?)` puts a
 chosen letter on screen, and `step()` returns the events each step caused.

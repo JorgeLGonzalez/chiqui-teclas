@@ -1,0 +1,91 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { EventBus } from '../game/bus';
+import { normalizeKey } from '../logic/input';
+import type { RunParams } from '../logic/runParams';
+import { useAppSelector, useAppStore } from '../state/hooks';
+import { createGameControl } from './gameControl';
+import { GameOver } from './GameOver';
+import { Hud } from './Hud';
+import { Pause } from './Pause';
+import { Setup } from './Setup';
+import { Title } from './Title';
+import { useText } from './useText';
+import './screens.css';
+
+/**
+ * Every React screen over the play scene (SPEC: Screens; Input). The session
+ * status picks the screen, except that Title can open Setup.
+ *
+ * React owns Space and Esc. Space starts a game from Title or game over and
+ * resumes from Pause; Esc pauses, or closes Setup. A hidden tab or a window
+ * that loses focus pauses too. The scene handles only letter keys.
+ */
+export function Screens({ bus, run }: { bus: EventBus; run: RunParams }) {
+  const store = useAppStore();
+  const status = useAppSelector((state) => state.session.status);
+  const language = useAppSelector((state) => state.settings.language);
+  const text = useText();
+  const [setupOpen, setSetupOpen] = useState(false);
+  const { seed, speed } = run;
+  const control = useMemo(() => createGameControl(store, bus, { seed, speed }), [store, bus, seed, speed]);
+  const inSetup = setupOpen && status === 'idle';
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = text.title;
+  }, [language, text.title]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const command = normalizeKey(event);
+      if (inSetup) {
+        // Setup has a text box and checkboxes, which need Space for themselves.
+        if (command.kind === 'escape') {
+          event.preventDefault();
+          setSetupOpen(false);
+        }
+        return;
+      }
+      if (command.kind === 'escape') {
+        event.preventDefault();
+        control.pause();
+      } else if (command.kind === 'space') {
+        // Also keeps a focused button from being clicked by the same Space.
+        event.preventDefault();
+        const current = store.getState().session.status;
+        if (current === 'paused') {
+          control.resume();
+        } else {
+          control.start();
+        }
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) control.pause();
+    };
+    const onBlur = () => control.pause();
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [control, store, inSetup]);
+
+  return (
+    <div className="screens">
+      {(status === 'playing' || status === 'paused') && <Hud />}
+      {status === 'idle' &&
+        (inSetup ? (
+          <Setup onDone={() => setSetupOpen(false)} />
+        ) : (
+          <Title onPlay={control.start} onSetup={() => setSetupOpen(true)} />
+        ))}
+      {status === 'paused' && <Pause onResume={control.resume} onQuit={control.quit} />}
+      {status === 'over' && <GameOver onPlayAgain={control.start} onQuit={control.quit} />}
+    </div>
+  );
+}

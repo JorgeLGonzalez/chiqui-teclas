@@ -1,0 +1,396 @@
+/*
+ * The React screens over the play scene. Plain and friendly for now: big
+ * buttons and big type on the sky-blue background. Task 8 brings the real
+ * look (the Andika font and the palette).
+ */
+
+.screens {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: ui-rounded, 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif;
+  color: #1f3a5f;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 4vmin, 40px);
+  padding: 24px;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.screens button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.screens button:focus-visible,
+.screens input:focus-visible {
+  outline: 4px solid #ffd23f;
+  outline-offset: 3px;
+}
+
+/* Title */
+
+.title-screen {
+  background: #87ceeb;
+}
+
+.game-title {
+  margin: 0;
+  font-size: clamp(48px, 13vmin, 140px);
+  line-height: 1;
+  color: #ffffff;
+  text-shadow:
+    0 0.06em 0 #1f3a5f,
+    0 0 0.12em #1f3a5f;
+  letter-spacing: 0.02em;
+}
+
+.press-space {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.press-space p {
+  margin: 0;
+  font-size: clamp(22px, 4.5vmin, 40px);
+  font-weight: 700;
+}
+
+.space-bar {
+  width: clamp(220px, 46vmin, 420px);
+  height: clamp(52px, 9vmin, 80px);
+  border-radius: 16px;
+  background: #ffffff;
+  border: 3px solid #1f3a5f;
+  box-shadow: 0 8px 0 #1f3a5f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(16px, 2.6vmin, 22px);
+  color: #5a7391;
+  animation: press 1.6s ease-in-out infinite;
+}
+
+@keyframes press {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    box-shadow: 0 8px 0 #1f3a5f;
+  }
+  70%,
+  85% {
+    transform: translateY(6px);
+    box-shadow: 0 2px 0 #1f3a5f;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .space-bar {
+    animation: none;
+  }
+}
+
+.big-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  min-height: 72px;
+  padding: 0.35em 1.2em;
+  border: 3px solid #1f3a5f;
+  border-radius: 999px;
+  font-size: clamp(24px, 5vmin, 44px);
+  font-weight: 800;
+  color: #1f3a5f;
+  box-shadow: 0 6px 0 #1f3a5f;
+  transition: transform 80ms;
+}
+
+.big-button:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #1f3a5f;
+}
+
+.play-button {
+  background: #ffd23f;
+}
+
+.title-screen .play-button {
+  font-size: clamp(32px, 7vmin, 60px);
+  min-height: 96px;
+  padding: 0.3em 1.4em;
+}
+
+.quiet-button {
+  background: #ffffff;
+}
+
+.gear-button {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #1f3a5f;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #1f3a5f;
+  box-shadow: 0 4px 0 #1f3a5f;
+}
+
+/* Pause and game over */
+
+.scrim {
+  background: rgb(31 58 95 / 45%);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(16px, 3.5vmin, 32px);
+  max-width: min(720px, 100%);
+  padding: clamp(20px, 5vmin, 48px);
+  box-sizing: border-box;
+  border: 4px solid #1f3a5f;
+  border-radius: 32px;
+  background: #fffdf5;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: clamp(40px, 9vmin, 88px);
+  line-height: 1;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+.card .big-button {
+  font-size: clamp(20px, 4vmin, 32px);
+  min-height: 64px;
+}
+
+.scores {
+  display: flex;
+  gap: clamp(24px, 6vmin, 64px);
+  margin: 0;
+}
+
+.scores div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.scores dt {
+  font-size: clamp(18px, 3vmin, 28px);
+}
+
+.scores dd {
+  margin: 0;
+  font-size: clamp(48px, 10vmin, 96px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+/* HUD */
+
+.hud {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: clamp(24px, 5vmin, 44px);
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow:
+    0 0 4px #1f3a5f,
+    0 0 4px #1f3a5f;
+}
+
+.hud-label {
+  font-size: 0.6em;
+}
+
+.hud-hearts {
+  letter-spacing: 0.08em;
+}
+
+.heart {
+  color: #ff4d6d;
+}
+
+.heart.lost {
+  color: #ffffff;
+  opacity: 0.45;
+}
+
+/* Setup */
+
+.setup-screen {
+  justify-content: flex-start;
+  overflow-y: auto;
+  background: #87ceeb;
+  text-align: left;
+}
+
+.setup-panel {
+  width: min(760px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  box-sizing: border-box;
+  border: 4px solid #1f3a5f;
+  border-radius: 28px;
+  background: #fffdf5;
+  font-size: 20px;
+}
+
+.setup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.setup-header h2 {
+  margin: 0;
+  font-size: 40px;
+}
+
+.done-button {
+  min-height: 56px;
+  font-size: 26px;
+}
+
+.setting {
+  margin: 0;
+  padding: 12px 16px 16px;
+  border: 2px solid #b9d7ea;
+  border-radius: 18px;
+}
+
+.setting legend {
+  padding: 0 6px;
+  font-weight: 800;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 2px solid #1f3a5f;
+  border-radius: 999px;
+  background: #ffffff;
+  cursor: pointer;
+  user-select: none;
+}
+
+.option.selected {
+  background: #ffd23f;
+  font-weight: 800;
+}
+
+.option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.option:has(input:focus-visible) {
+  outline: 4px solid #ffd23f;
+  outline-offset: 3px;
+}
+
+.setting-help {
+  margin: 8px 0 0;
+  font-size: 17px;
+  color: #43607f;
+}
+
+.name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.name-input {
+  min-height: 48px;
+  min-width: 240px;
+  padding: 0 14px;
+  border: 2px solid #1f3a5f;
+  border-radius: 12px;
+  font: inherit;
+}
+
+.name-problem {
+  color: #b3261e;
+  font-weight: 700;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 28px;
+  height: 28px;
+  accent-color: #1f3a5f;
+}
+
+.toggles .toggle:first-child {
+  margin-top: 0;
+}
+
+.letters-in-play {
+  margin: 8px 0 0;
+  font-size: 17px;
+  color: #43607f;
+  word-break: break-word;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
