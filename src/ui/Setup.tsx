@@ -17,6 +17,7 @@ import {
   nameChosen,
   soundChanged,
   tapModeChanged,
+  usageStatsChanged,
   voiceChosen,
   voiceTimingChanged,
   type LetterCase,
@@ -185,6 +186,10 @@ export function Setup({ onDone }: { onDone: () => void }) {
           <Toggle checked={settings.sound} onChange={(on) => dispatch(soundChanged(on))}>
             {text.sound}
           </Toggle>
+          <Toggle checked={settings.usageStats} onChange={(on) => dispatch(usageStatsChanged(on))}>
+            {text.usageStats}
+          </Toggle>
+          <p className="setting-help">{text.usageStatsHelp}</p>
         </div>
       </div>
     </div>

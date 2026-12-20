@@ -397,3 +397,31 @@ export const DEBUG = {
   /** How many events `events()` returns when no count is given. */
   defaultEventCount: 20,
 } as const;
+
+/**
+ * Usage analytics (SPEC: Analytics). Rows go to a Google Sheet through the
+ * Apps Script web app in `analytics/apps-script.js`; the README says how to
+ * set it up.
+ */
+export const ANALYTICS = {
+  /**
+   * The Apps Script web app's URL, ending in `/exec`. Empty sends nothing.
+   * The URL is public in the site, so the script checks every row.
+   */
+  url: '',
+  /**
+   * The largest values a row may carry. `analytics/apps-script.js` drops a
+   * row past them, and its copy of these limits is tested to match. Longer
+   * times are sent as the limit.
+   */
+  limits: {
+    /** A game or a session, in seconds: a day. */
+    seconds: 86_400,
+    /** Hits, misses, wrong keys, calm downs and cheers in one game. */
+    count: 100_000,
+    level: 1_000,
+    clouds: 100,
+    /** Games in one session. */
+    games: 10_000,
+  },
+} as const;

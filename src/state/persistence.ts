@@ -25,6 +25,8 @@ export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
 export const STORAGE_KEYS = {
   settings: 'chiqui-teclas:settings',
   records: 'chiqui-teclas:records',
+  /** The anonymous visitor ID for usage analytics, made the first time a row goes out. */
+  visitor: 'chiqui-teclas:visitor',
 } as const;
 
 // Every value of each union type. A `Record` over the type makes the compiler
@@ -125,6 +127,7 @@ export function loadSettings(storage: KeyValueStorage | null): SettingsState {
     sound: bool(saved.sound, d.sound),
     keyboardHint: bool(saved.keyboardHint, d.keyboardHint),
     tapMode: oneOf(TAP_MODES, saved.tapMode, d.tapMode),
+    usageStats: bool(saved.usageStats, d.usageStats),
   };
 }
 

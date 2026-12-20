@@ -37,6 +37,11 @@ at most.
   and the voice (`speech.ts`), which says caught letters and the Title's prompt.
 - `scripts/`: Node scripts. `sounds.ts` synthesizes the sound effects into
   `public/sounds/` (`npm run sounds`).
+- `src/analytics/`: usage analytics in the browser: the listener that turns
+  session actions and page visibility into rows, and the beacon. The rows
+  themselves are built and checked in `src/logic/analytics.ts`.
+- `analytics/apps-script.js`: the Google Apps Script web app that adds the rows
+  to the sheet. Its checks must match `src/logic/analytics.ts`; a test runs it.
 - `src/ui/`: React screens (title, setup, pause, game over, HUD, keyboard hint).
 - `src/debug/`: the `?debug=1` hook (`window.__chiqui`) and event log.
 - `e2e/`: the one Playwright smoke test.

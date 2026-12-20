@@ -36,6 +36,7 @@ const SAVED: SettingsState = {
   sound: false,
   keyboardHint: false,
   tapMode: 'on',
+  usageStats: false,
 };
 
 function withSettings(value: unknown): KeyValueStorage {
@@ -61,13 +62,22 @@ describe('loadSettings', () => {
   });
 
   it('replaces only the fields that are bad or missing', () => {
-    const saved = { ...SAVED, language: 'fr', sound: 'yes', mode: undefined, tapMode: 'sometimes', extra: 1 };
+    const saved = {
+      ...SAVED,
+      language: 'fr',
+      sound: 'yes',
+      mode: undefined,
+      tapMode: 'sometimes',
+      usageStats: 'no',
+      extra: 1,
+    };
     expect(loadSettings(withSettings(saved))).toEqual({
       ...SAVED,
       language: DEFAULT_SETTINGS.language,
       sound: DEFAULT_SETTINGS.sound,
       mode: DEFAULT_SETTINGS.mode,
       tapMode: DEFAULT_SETTINGS.tapMode,
+      usageStats: DEFAULT_SETTINGS.usageStats,
     });
   });
 

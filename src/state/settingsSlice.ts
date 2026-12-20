@@ -41,6 +41,8 @@ export interface SettingsState {
   readonly keyboardHint: boolean;
   /** Tap mode: Automatic, On or Off (SPEC: Input, Tap mode). */
   readonly tapMode: TapModeSetting;
+  /** Whether usage rows go to the family's sheet (SPEC: Analytics). On by default. */
+  readonly usageStats: boolean;
 }
 
 export const DEFAULT_SETTINGS: SettingsState = {
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   sound: true,
   keyboardHint: true,
   tapMode: 'auto',
+  usageStats: true,
 };
 
 /** True if `name` can be the "My name" set (SPEC: Letter sets). */
@@ -121,6 +124,9 @@ export const settingsSlice = createSlice({
     tapModeChanged(state, action: PayloadAction<TapModeSetting>) {
       state.tapMode = action.payload;
     },
+    usageStatsChanged(state, action: PayloadAction<boolean>) {
+      state.usageStats = action.payload;
+    },
   },
 });
 
@@ -136,4 +142,5 @@ export const {
   soundChanged,
   keyboardHintChanged,
   tapModeChanged,
+  usageStatsChanged,
 } = settingsSlice.actions;
