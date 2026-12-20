@@ -1,0 +1,10 @@
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  /* Dynamic viewport height, so iPad Safari's toolbars don't cut the game off. */
+  height: 100dvh;
+  overflow: hidden;
+  background: #87ceeb;
+}

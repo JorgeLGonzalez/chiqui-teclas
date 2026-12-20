@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+playwright-report
+test-results
+*.local
+.DS_Store
+
+# Claude Code: personal settings and worktrees stay out of the repo
+.claude/settings.local.json
+.claude/worktrees
+CLAUDE.local.md

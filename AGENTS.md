@@ -1,0 +1,66 @@
+# Chiqui Teclas: agent instructions
+
+A browser typing game for a 5-year-old in a Spanish-first, bilingual Puerto Rican
+family. Letters fall; the child types each one before it reaches the bottom.
+Static site, no backend, deployed to GitHub Pages.
+
+`SPEC.md` is the source of truth for behavior. Read the sections your task names
+before you start. If your change alters behavior, update `SPEC.md` in the same PR.
+
+## Commands
+
+- `npm run dev`: dev server at http://localhost:5173/
+- `npm run check:fast`: typecheck, lint and unit tests. Run it often.
+- `npm run check`: everything CI runs (`check:fast` plus the production build;
+  the Playwright smoke test joins it in task 6). Your work is done when it passes.
+- `npm run test`: Vitest once. `npx vitest <file>` for one file.
+- `npm run build` then `npm run preview`: the built site at
+  http://localhost:4173/chiqui-teclas/ (the same path as on GitHub Pages).
+
+## The one rule
+
+Nothing that changes every frame goes into Redux. Letter positions, speeds and
+the list of letters on screen live inside the Phaser scene. Redux gets only
+discrete events (hit, miss, wrong key, level-up, game over), a few per second
+at most.
+
+## Where code lives
+
+- `src/logic/`: pure logic. No Phaser, React or DOM imports. Fully unit-tested.
+- `src/state/`: Redux Toolkit store, slices, typed hooks, listener middleware.
+- `src/game/`: Phaser only. The play scene, its effects and sounds.
+- `src/ui/`: React screens (title, setup, pause, game over, HUD, keyboard hint).
+- `src/debug/`: the `?debug=1` hook and event log (task 6).
+- `src/config.ts`: every tuning number (speeds, timings, caps, lives).
+- Tests sit next to the code they test, as `*.test.ts`.
+
+## Conventions
+
+- Strict TypeScript. No `any`, no non-null assertions to silence the compiler.
+- Current RTK: `createSlice`, a typed store, typed hooks via `.withTypes()`,
+  listener middleware for side effects. No RTK Query.
+- React and Phaser talk only through the typed event bus. The scene reads
+  settings once when it starts and never subscribes to the store.
+- All randomness goes through the seeded generator in `src/logic/` (task 1).
+  Never call `Math.random()` in game code.
+- On-screen text comes only from the string table, in Spanish and English.
+- Tuning numbers live only in `src/config.ts`.
+- Don't add a dependency without asking. Phaser stays pinned to an exact version.
+- Phaser is version 4. Check the current Phaser docs or the types in
+  `node_modules/phaser/types/phaser.d.ts`; much of what you remember is Phaser 3.
+- American English in code, comments, commits and PRs. Spanish only in
+  user-facing strings and letter names.
+
+## Workflow
+
+- One issue, one branch, one PR. Don't build ahead of the issue's scope.
+- Never push to `main`; it's protected. Open a PR with `gh pr create` and fill in
+  the template: what changed, how you verified it, a screenshot for visual
+  changes, and whether it needs a device check.
+- Label a PR `needs-device-check` if it touches audio, speech, iPad input,
+  `dvh` or rotation. Safari and the iPad are checked by hand.
+
+## Verifying gameplay
+
+Once task 6 lands, use `?debug=1&seed=…&speed=…` and `window.__chiqui` to read
+and drive the game. Never judge game state from canvas pixels.
