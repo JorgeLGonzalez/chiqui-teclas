@@ -63,12 +63,38 @@
       <button class="secondary" data-session="ambient">Set ambient</button>
     </div>
 
+    <h2>5. Like the game</h2>
+    <p>
+      The game sets the <code>playback</code> session <b>when the page loads</b>, before any speech, and runs Web Audio
+      for its sounds: an AudioContext made at load and unlocked in the first tap. First reload one way, then tap
+      <b>one</b> test; reload again before the next.
+    </p>
+    <div class="step">
+      <div>
+        <button class="secondary" data-reload="session=playback&amp;webaudio=1">Reload like the game (playback + Web Audio)</button>
+        <button class="secondary" data-reload="session=playback">Reload with playback only</button>
+        <button class="secondary" data-reload="webaudio=1">Reload with Web Audio only</button>
+        <button class="secondary" data-reload="">Reload plain</button>
+      </div>
+      <p id="load-setup"></p>
+      <div>
+        <button data-game="sequence">E. The game's tap: Web Audio + space unlock in the tap, word from a timer</button>
+        <button data-game="sync">F. Word in the tap</button>
+        <button data-game="timer">G. Word from a timer</button>
+        <button data-game="beep">H. Beep (Web Audio)</button>
+        <button data-game="beep-word">I. Beep, then word, in the same tap</button>
+        <button data-game="word-beep">J. Word in the tap, then a beep 0.3 s later</button>
+      </div>
+    </div>
+
     <h2>Results</h2>
     <div>
       <button class="secondary" id="copy">Copy results</button>
       <button class="secondary" id="clear">Clear</button>
     </div>
     <div id="results"></div>
+    <p>The results as text, to select and copy by hand if the button doesn't work:</p>
+    <textarea id="results-text" readonly rows="8" style="width: 100%; font: 13px ui-monospace, monospace"></textarea>
 
     <h2>Voices</h2>
     <p id="voice-summary"></p>
@@ -89,6 +115,7 @@
       let voices = [];
 
       const secs = () => ((performance.now() - t0) / 1000).toFixed(2);
+      const resultsText = document.getElementById('results-text');
       function write(text, cls) {
         const line = `${secs()} ${text}`;
         lines.push(line);
@@ -96,9 +123,22 @@
         div.textContent = line;
         if (cls) div.className = cls;
         results.prepend(div);
+        resultsText.value = [...lines].reverse().join('\n');
       }
 
+      // Set up as the game does, from the address: ?session=playback sets the
+      // audio session now, before any speech; ?webaudio=1 makes an
+      // AudioContext now, as Phaser does, to be unlocked in the first tap.
+      const params = new URLSearchParams(location.search);
+      const sessionAtLoad = params.get('session');
+      if (sessionAtLoad && 'audioSession' in navigator) navigator.audioSession.type = sessionAtLoad;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      let audio = params.get('webaudio') === '1' && AudioCtx ? new AudioCtx() : null;
+      document.getElementById('load-setup').textContent =
+        `This load: session at load = ${sessionAtLoad || 'not set'}; Web Audio at load = ${audio ? 'yes' : 'no'}.`;
+
       write(`page ${location.href}`);
+      write(`setup at load: session=${sessionAtLoad || 'not set'} webaudio=${audio ? audio.state : 'none'}`);
       write(`ua ${navigator.userAgent}`);
       write(`speechSynthesis ${synth ? 'yes' : 'NO'}; audioSession ${'audioSession' in navigator ? navigator.audioSession.type : 'none'}`);
 
@@ -106,7 +146,8 @@
         const s = synth ? `speaking=${synth.speaking} pending=${synth.pending} paused=${synth.paused}` : 'no speechSynthesis';
         const session = 'audioSession' in navigator ? navigator.audioSession.type : 'none';
         const active = navigator.userActivation ? navigator.userActivation.hasBeenActive : '?';
-        document.getElementById('state').textContent = `${s} | session=${session} | tapped=${active} | voices=${voices.length}`;
+        document.getElementById('state').textContent =
+          `${s} | session=${session} | webaudio=${audio ? audio.state : 'none'} | tapped=${active} | voices=${voices.length}`;
       }
       setInterval(showState, 100);
 
@@ -116,7 +157,7 @@
         if (!synth) return;
         voices = synth.getVoices();
         const es = spanish();
-        write(`voices (${why}): ${voices.length} in all, ${es.length} Spanish: ${es.map((v) => `${v.name}|${v.lang}|${v.localService ? 'local' : 'remote'}${v.default ? '|default' : ''}`).join(', ')}`);
+        write(`voices (${why}): ${voices.length} in all, ${es.length} Spanish: ${es.map((v) => `${v.name}|${v.lang}|${v.localService ? 'local' : 'remote'}${v.default ? '|default' : ''}|${v.voiceURI}`).join(', ')}`);
         const names = voices.map((v) => `${v.name}|${v.lang}`);
         const repeats = names.filter((n, i) => names.indexOf(n) !== i);
         document.getElementById('voice-summary').textContent =
@@ -247,7 +288,7 @@
           for (const v of spanish()) {
             const b = document.createElement('button');
             b.className = when === 'sync' ? '' : 'secondary';
-            b.textContent = `${v.name} (${v.lang})${when === 'sync' ? '' : ' timer'}`;
+            b.textContent = `${v.name} (${v.lang}, ${v.voiceURI.split('.').slice(-3, -1).join('.') || v.voiceURI})${when === 'sync' ? '' : ' timer'}`;
             b.addEventListener('click', () => run(`voice ${v.name}`, { voice: v, when }));
             box.append(b);
           }
@@ -257,6 +298,68 @@
       for (const b of document.querySelectorAll('[data-test]')) {
         b.addEventListener('click', () => FRESH[b.dataset.test]());
       }
+      /** Unlocks Web Audio as the game does inside a tap: resume, and play one silent sample. */
+      function unlockWebAudio() {
+        if (!audio) {
+          write('no Web Audio on this load (reload like the game for it)');
+          return;
+        }
+        const before = audio.state;
+        audio.resume().catch((e) => write(`webaudio resume failed: ${e}`, 'bad'));
+        const silence = audio.createBufferSource();
+        silence.buffer = audio.createBuffer(1, 1, audio.sampleRate);
+        silence.connect(audio.destination);
+        silence.start(0);
+        write(`webaudio unlock in the tap: state was ${before}`);
+        setTimeout(() => write(`webaudio state 0.3 s later: ${audio.state}`), 300);
+      }
+
+      /** A short soft tone through Web Audio, as the game's sounds play. */
+      function beep() {
+        if (!audio) {
+          audio = new AudioCtx();
+          write('made an AudioContext for the beep (this load had none)');
+        }
+        audio.resume().catch(() => undefined);
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.frequency.value = 660;
+        gain.gain.setValueAtTime(0.2, audio.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.25);
+        osc.connect(gain).connect(audio.destination);
+        osc.start();
+        osc.stop(audio.currentTime + 0.25);
+        write(`beep (webaudio ${audio.state})`);
+      }
+
+      const GAME = {
+        sequence: () => {
+          unlockWebAudio();
+          run('E space unlock in the tap', { text: ' ', voice: null, lang: null, volume: 0 });
+          run('E then word from a timer', { when: 300 });
+        },
+        sync: () => run('F word in the tap', {}),
+        timer: () => run('G word from a timer', { when: 300 }),
+        beep: () => beep(),
+        'beep-word': () => {
+          beep();
+          run('I word in the tap after a beep', {});
+        },
+        'word-beep': () => {
+          run('J word in the tap, beep to follow', {});
+          setTimeout(beep, 300);
+        },
+      };
+      for (const b of document.querySelectorAll('[data-game]')) {
+        b.addEventListener('click', () => GAME[b.dataset.game]());
+      }
+      for (const b of document.querySelectorAll('[data-reload]')) {
+        b.addEventListener('click', () => {
+          const query = b.dataset.reload;
+          location.href = `${location.pathname}${query ? `?${query}` : ''}`;
+        });
+      }
+
       for (const b of document.querySelectorAll('[data-session]')) {
         b.addEventListener('click', () => {
           if (!('audioSession' in navigator)) {
@@ -272,20 +375,22 @@
         lines.length = 0;
         results.textContent = '';
       });
-      document.getElementById('copy').addEventListener('click', async () => {
-        const text = lines.join('\n');
+      // iPad Chrome resolves navigator.clipboard.writeText without copying, so
+      // copy from a selected text area with execCommand first, inside the tap.
+      document.getElementById('copy').addEventListener('click', () => {
+        resultsText.value = [...lines].reverse().join('\n');
+        resultsText.focus();
+        resultsText.setSelectionRange(0, resultsText.value.length);
+        let copied = false;
         try {
-          await navigator.clipboard.writeText(text);
-          write('copied the results', 'ok');
+          copied = document.execCommand('copy');
         } catch {
-          // Clipboard refused: select the text so it can be copied by hand.
-          const range = document.createRange();
-          range.selectNodeContents(results);
-          const selection = window.getSelection();
-          selection.removeAllRanges();
-          selection.addRange(range);
-          write('could not copy; the results are selected, copy them by hand', 'bad');
+          copied = false;
         }
+        if (!copied && navigator.clipboard) {
+          navigator.clipboard.writeText(resultsText.value).catch(() => undefined);
+        }
+        write(copied ? 'copied the results' : 'tried to copy; if pasting gives nothing, copy from the text box below', copied ? 'ok' : 'bad');
       });
 
       if (synth) {
