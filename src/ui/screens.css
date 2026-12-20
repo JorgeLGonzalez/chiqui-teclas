@@ -203,6 +203,17 @@
   min-height: 64px;
 }
 
+/* Nobody playing: "¿Sigues ahí?" with one big button to go on. Any tap on the screen goes on too. */
+.idle-screen {
+  cursor: pointer;
+}
+
+.idle-screen .card .im-here-button {
+  font-size: clamp(32px, 7vmin, 60px);
+  min-height: 96px;
+  padding: 0.3em 1.4em;
+}
+
 .scores {
   display: flex;
   gap: clamp(24px, 6vmin, 64px);

@@ -38,6 +38,12 @@ describe('bus adapter', () => {
     expect(store.getState().session).toMatchObject({ calmDowns: 1, status: 'playing' });
   });
 
+  it('pauses the session when nobody is playing, with the reason', () => {
+    const { bus, store } = setUp();
+    bus.emit('idlePause');
+    expect(store.getState().session).toMatchObject({ status: 'paused', pauseReason: 'idle', idlePauses: 1 });
+  });
+
   it('copies a level-up', () => {
     const { bus, store } = setUp();
     bus.emit('levelUp', { level: 2 });

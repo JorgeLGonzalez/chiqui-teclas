@@ -64,6 +64,14 @@ export interface SceneEvents {
   calmDown: undefined;
   /** The calm down is over and keys work again; also just before a game over that comes during one. */
   calmOver: undefined;
+  /**
+   * Nobody is playing (SPEC: Mechanics, Nobody playing): no key or tap for a
+   * while, or several letters in a row reached the bottom untouched. The
+   * scene has paused itself; the adapter pauses the `session` slice with
+   * the reason `idle`, React shows "¿Sigues ahí?", the voice asks it, and
+   * the analytics count it. `resume` goes on as from any pause.
+   */
+  idlePause: undefined;
   /** The lowest letter on screen and its color, for the keyboard hint; nulls when there is none. */
   targetChanged: Target;
   /**

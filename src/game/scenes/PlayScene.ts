@@ -48,6 +48,11 @@ import { reducedMotion, Sky } from '../sky';
  * starts a calm down, when keys and taps do nothing; the whoop plays, and
  * `calmDown` and then `calmOver` go out on the bus for React and the voice.
  *
+ * Nobody playing (SPEC: Mechanics, Nobody playing): when the round says
+ * nobody is playing, the scene pauses itself, drops the time it hadn't
+ * stepped yet, and sends `idlePause` on the bus; React shows "¿Sigues ahí?"
+ * and sends `resume` as from any pause, which tells the round someone is there.
+ *
  * Sound (SPEC: Audio, Sound effects): a pop, bonk, boop, chime, whoop or game-over
  * sound for each hit, miss, wrong key, level-up (or cheer), calm down and game over,
  * unless the setup turns sound off. Each cue is also sent on the bus as
@@ -96,6 +101,8 @@ export class PlayScene extends Scene {
         this.#paused = true;
       }),
       bus.on('resume', () => {
+        // Whoever resumed is playing: the wait for nobody playing starts over.
+        if (this.#paused) this.#round?.playerSeen();
         this.#paused = false;
       }),
       bus.on('quit', () => this.#quit()),
@@ -174,7 +181,7 @@ export class PlayScene extends Scene {
   /** Steps the round on the fixed clock for all the time accumulated, then redraws. */
   #runSteps(round: Round) {
     const { letterWidth } = this.#playLayout();
-    while (this.#accumulator >= CLOCK.stepSeconds && !round.over) {
+    while (this.#accumulator >= CLOCK.stepSeconds && !round.over && !this.#paused) {
       this.#accumulator -= CLOCK.stepSeconds;
       this.#handle(round.step(CLOCK.stepSeconds, letterWidth));
     }
@@ -293,6 +300,12 @@ export class PlayScene extends Scene {
           break;
         case 'calmOver':
           this.#bus.emit('calmOver');
+          break;
+        case 'idle':
+          // Nobody is playing: hold the game here until React sends `resume`.
+          this.#paused = true;
+          this.#accumulator = 0;
+          this.#bus.emit('idlePause');
           break;
         case 'gameOver':
           this.#clearTexts({ keepEffects: true });

@@ -92,3 +92,6 @@ documents it. Never judge game state from canvas pixels.
   `window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))`.
   A letter key turns tap mode's Automatic setting off for the page; in tap
   mode, `tap(char)` taps a key of the on-screen keyboard instead.
+- Leaving the game alone (20 s of game time with no key, or 3 letters in a row
+  falling) pauses it with "¿Sigues ahí?": `step()` stops at the `idlePause`
+  and throws until a Space key event resumes it.

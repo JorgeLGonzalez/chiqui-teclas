@@ -27,6 +27,19 @@ function loadScript() {
     if (sheet === undefined) throw new Error(`no sheet ${name}`);
     return {
       getLastRow: () => sheet.rows.length,
+      getLastColumn: () => Math.max(0, ...sheet.rows.map((row) => row.length)),
+      getRange: (row: number, column: number, rows: number, columns: number) => ({
+        setValues: (values: unknown[][]) => {
+          expect([values.length, values[0]?.length]).toEqual([rows, columns]);
+          values.forEach((cells, i) => {
+            const target = sheet.rows[row - 1 + i] ?? [];
+            cells.forEach((cell, j) => {
+              target[column - 1 + j] = cell;
+            });
+            sheet.rows[row - 1 + i] = target;
+          });
+        },
+      }),
       appendRow: (cells: unknown[]) => {
         sheet.rows.push(cells);
       },
@@ -142,6 +155,21 @@ describe('the Apps Script', () => {
     script.setUp();
     script.setUp();
     expect(script.sheets.get('Usage')?.rows).toEqual([script.COLUMNS]);
+  });
+
+  it('adds the newer columns’ headers to a sheet made by an older version, and its rows line up', () => {
+    const script = loadScript();
+    script.setUp();
+    const sheet = script.sheets.get('Usage');
+    if (sheet === undefined) throw new Error('no Usage tab');
+    // The header row before idlePauses was added.
+    const old = script.COLUMNS.slice(0, script.COLUMNS.indexOf('idlePauses'));
+    sheet.rows = [old];
+    expect(script.doPost(post(JSON.stringify(ROWS[1]))).text).toBe('ok');
+    const [header, game] = sheet.rows;
+    expect(header).toEqual(script.COLUMNS);
+    expect(game?.[script.COLUMNS.indexOf('idlePauses')]).toBe(0);
+    expect(game?.[script.COLUMNS.indexOf('hits')]).toBe(1);
   });
 
   it.each([

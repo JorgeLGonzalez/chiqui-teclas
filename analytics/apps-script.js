@@ -63,6 +63,7 @@ var FIELDS = {
     level: { kind: 'int', min: 1, max: 1000 },
     cheers: COUNT,
     clouds: { kind: 'int', min: 0, max: 100 },
+    idlePauses: COUNT,
   }),
   session_end: withCommon({
     seconds: SECONDS,
@@ -70,7 +71,11 @@ var FIELDS = {
   }),
 };
 
-/** The sheet's columns, in order: when the row arrived, then every field of every event. */
+/**
+ * The sheet's columns, in order: when the row arrived, then every field of
+ * every event. New fields go at the end, so a sheet made by an older version
+ * keeps its columns; `usageSheet` adds their headers.
+ */
 var COLUMNS = [
   'received',
   'time',
@@ -96,6 +101,7 @@ var COLUMNS = [
   'cheers',
   'clouds',
   'games',
+  'idlePauses',
 ];
 
 var ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -147,7 +153,11 @@ function toCells(row, received) {
   });
 }
 
-/** The Usage tab, made with a frozen header row if it's missing. */
+/**
+ * The Usage tab, made with a frozen header row if it's missing. A header row
+ * from an older version of this script gets the newer columns' headers added
+ * at its end.
+ */
 function usageSheet() {
   var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = spreadsheet.getSheetByName(SHEET_NAME);
@@ -157,6 +167,9 @@ function usageSheet() {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(COLUMNS);
     sheet.setFrozenRows(1);
+  } else if (sheet.getLastColumn() < COLUMNS.length) {
+    var from = sheet.getLastColumn();
+    sheet.getRange(1, from + 1, 1, COLUMNS.length - from).setValues([COLUMNS.slice(from)]);
   }
   return sheet;
 }
