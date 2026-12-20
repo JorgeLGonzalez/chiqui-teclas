@@ -28,6 +28,12 @@ export interface SessionState {
   readonly misses: number;
   /** Letter keys this game that matched nothing on screen. They cost nothing. */
   readonly wrongKeys: number;
+  /**
+   * Whether this game is played in tap mode, decided when it starts and kept
+   * until it ends (SPEC: Input, Tap mode): the keyboard and the HUD's pause
+   * button don't change in the middle of a game.
+   */
+  readonly tapMode: boolean;
 }
 
 export interface HitPayload {
@@ -53,9 +59,14 @@ export interface GameOverPayload {
   readonly score: number;
 }
 
+export interface StartPayload {
+  readonly mode: Mode;
+  readonly tapMode: boolean;
+}
+
 function fresh(mode: Mode): SessionState {
   const { score, lives, level } = startProgress(mode);
-  return { status: 'idle', mode, score, lives, level, misses: 0, wrongKeys: 0 };
+  return { status: 'idle', mode, score, lives, level, misses: 0, wrongKeys: 0, tapMode: false };
 }
 
 const initialState: SessionState = fresh('relaxed');
@@ -64,12 +75,17 @@ export const sessionSlice = createSlice({
   name: 'session',
   initialState,
   reducers: {
-    /** A new game in this mode, from the title screen or after game over. */
-    started(state, action: PayloadAction<Mode>) {
-      if (state.status === 'idle' || state.status === 'over') {
-        return { ...fresh(action.payload), status: 'playing' };
-      }
-      return state;
+    /** A new game in this mode, from the title screen or after game over; in tap mode or not. */
+    started: {
+      reducer(state, action: PayloadAction<StartPayload>) {
+        if (state.status === 'idle' || state.status === 'over') {
+          return { ...fresh(action.payload.mode), status: 'playing' as const, tapMode: action.payload.tapMode };
+        }
+        return state;
+      },
+      prepare(mode: Mode, tapMode = false) {
+        return { payload: { mode, tapMode } };
+      },
     },
     hit(state, action: PayloadAction<HitPayload>) {
       if (state.status === 'playing') {

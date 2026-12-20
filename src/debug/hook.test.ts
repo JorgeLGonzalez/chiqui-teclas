@@ -29,8 +29,21 @@ function setUp() {
   const store = createAppStore({ storage: null });
   const link = createSceneLink();
   const lines: string[] = [];
-  const hook = createDebugHook({ bus, store, link, write: (line) => lines.push(line) });
-  return { bus, store, link, lines, hook };
+  const tapped: Letter[] = [];
+  const hook = createDebugHook({
+    bus,
+    store,
+    link,
+    write: (line) => lines.push(line),
+    // A stand-in tap keyboard with every key but Z, which sends what the real one does.
+    tapKey: (letter) => {
+      if (letter === 'Z') return false;
+      tapped.push(letter);
+      bus.emit('keyTapped', { key: letter });
+      return true;
+    },
+  });
+  return { bus, store, link, lines, hook, tapped };
 }
 
 describe('debug hook', () => {
@@ -119,5 +132,17 @@ describe('debug hook', () => {
     link.attach(fakeScene().scene);
     detachFirst();
     expect(hook.letters()).toHaveLength(1);
+  });
+
+  it('taps a key of the tap keyboard and returns the events it caused', () => {
+    const { hook, tapped } = setUp();
+    expect(hook.tap('ñ').map((e) => [e.name, e.payload])).toEqual([['keyTapped', { key: 'Ñ' }]]);
+    expect(tapped).toEqual(['Ñ']);
+  });
+
+  it('says why it can’t tap', () => {
+    const { hook } = setUp();
+    expect(() => hook.tap('7')).toThrow(RangeError);
+    expect(() => hook.tap('Z')).toThrow(/No tap keyboard/);
   });
 });

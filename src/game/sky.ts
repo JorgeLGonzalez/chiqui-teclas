@@ -206,16 +206,19 @@ export class Sky {
     return spot.size * this.#sunPlace().radius;
   }
 
-  /** The sun's center and radius, in device pixels, from the screen's size. */
+  /**
+   * The sun's center and radius, in device pixels, from the screen's size:
+   * near the top-right corner, with its glow clear of tap mode's pause button.
+   */
   #sunPlace() {
-    const { width, height } = this.#scene.scale;
+    const { width, height, zoom } = this.#scene.scale;
     const shorter = Math.min(width, height);
     const { sun } = WEATHER;
-    return {
-      x: width - sun.fromRight * shorter,
-      y: sun.fromTop * shorter,
-      radius: sun.radiusOfShorterSide * shorter,
-    };
+    const radius = sun.radiusOfShorterSide * shorter;
+    // The canvas is in device pixels, shown at a zoom of one over the pixel ratio.
+    const cssPixel = zoom > 0 ? 1 / zoom : 1;
+    const fromRight = Math.max(sun.fromRight * shorter, sun.clearOfRightCss * cssPixel + sun.glowScale * radius);
+    return { x: width - fromRight, y: sun.fromTop * shorter, radius };
   }
 
   #paintSky() {

@@ -6,6 +6,7 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { Mode } from '../config';
 import type { Language } from '../logic/letterNames';
 import { letterSet, nameLetters, type FixedLetterSet, type Letter } from '../logic/letters';
+import type { TapModeSetting } from '../logic/tapMode';
 
 export type LetterCase = 'upper' | 'lower';
 
@@ -30,6 +31,8 @@ export interface SettingsState {
   readonly voiceTiming: VoiceTiming;
   readonly sound: boolean;
   readonly keyboardHint: boolean;
+  /** Tap mode: Automatic, On or Off (SPEC: Input, Tap mode). */
+  readonly tapMode: TapModeSetting;
 }
 
 export const DEFAULT_SETTINGS: SettingsState = {
@@ -42,6 +45,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   voiceTiming: 'onCatch',
   sound: true,
   keyboardHint: true,
+  tapMode: 'auto',
 };
 
 /** True if `name` can be the "My name" set (SPEC: Letter sets). */
@@ -101,6 +105,9 @@ export const settingsSlice = createSlice({
     keyboardHintChanged(state, action: PayloadAction<boolean>) {
       state.keyboardHint = action.payload;
     },
+    tapModeChanged(state, action: PayloadAction<TapModeSetting>) {
+      state.tapMode = action.payload;
+    },
   },
 });
 
@@ -114,4 +121,5 @@ export const {
   voiceTimingChanged,
   soundChanged,
   keyboardHintChanged,
+  tapModeChanged,
 } = settingsSlice.actions;

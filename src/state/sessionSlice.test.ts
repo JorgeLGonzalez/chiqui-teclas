@@ -31,6 +31,7 @@ describe('session slice', () => {
       level: 1,
       misses: 0,
       wrongKeys: 0,
+      tapMode: false,
     });
   });
 
@@ -44,8 +45,18 @@ describe('session slice', () => {
         level: 1,
         misses: 0,
         wrongKeys: 0,
+        tapMode: false,
       });
       expect(playing('relaxed').lives).toBeNull();
+    });
+
+    it('keeps whether the game is in tap mode, until the next game', () => {
+      const tapping = reduce(idle, started('relaxed', true));
+      expect(tapping.tapMode).toBe(true);
+      expect(reduce(tapping, paused()).tapMode).toBe(true);
+      const over = reduce(tapping, gameOver({ mode: 'relaxed', score: 1 }));
+      expect(reduce(over, started('relaxed', false)).tapMode).toBe(false);
+      expect(reduce(over, backToTitle()).tapMode).toBe(false);
     });
 
     it('starts over after game over', () => {
@@ -167,6 +178,7 @@ describe('session slice', () => {
         level: 1,
         misses: 0,
         wrongKeys: 0,
+        tapMode: false,
       });
     });
 

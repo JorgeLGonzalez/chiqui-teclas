@@ -5,6 +5,7 @@ import {
   fixedLetterSetChosen,
   hasEnyeChanged,
   keyboardHintChanged,
+  tapModeChanged,
   languageChanged,
   letterCaseChanged,
   modeChanged,
@@ -29,7 +30,13 @@ describe('settings slice', () => {
       voiceTiming: 'onCatch',
       sound: true,
       keyboardHint: true,
+      tapMode: 'auto',
     });
+  });
+
+  it('changes tap mode', () => {
+    expect(reduce(DEFAULT_SETTINGS, tapModeChanged('on')).tapMode).toBe('on');
+    expect(reduce(DEFAULT_SETTINGS, tapModeChanged('off')).tapMode).toBe('off');
   });
 
   it('changes the language', () => {

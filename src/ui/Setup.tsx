@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import type { Mode } from '../config';
 import type { Language } from '../logic/letterNames';
 import { nameLetters, type FixedLetterSet } from '../logic/letters';
+import type { TapModeSetting } from '../logic/tapMode';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import {
   activeLetters,
@@ -13,6 +14,7 @@ import {
   modeChanged,
   nameChosen,
   soundChanged,
+  tapModeChanged,
   voiceTimingChanged,
   type LetterCase,
   type LetterSetChoice,
@@ -158,6 +160,17 @@ export function Setup({ onDone }: { onDone: () => void }) {
             { value: 'onCatch', label: text.voiceOnCatch },
           ]}
           note={voiceStatus === 'none' ? text.voiceMissing : undefined}
+        />
+
+        <Choice<TapModeSetting>
+          legend={text.tapMode}
+          value={settings.tapMode}
+          onChange={(tapMode) => dispatch(tapModeChanged(tapMode))}
+          options={[
+            { value: 'auto', label: text.tapModeAuto, help: text.tapModeAutoHelp },
+            { value: 'on', label: text.tapModeOn, help: text.tapModeOnHelp },
+            { value: 'off', label: text.tapModeOff, help: text.tapModeOffHelp },
+          ]}
         />
 
         <div className="setting toggles">

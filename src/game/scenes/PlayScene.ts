@@ -17,7 +17,8 @@ import { Sky } from '../sky';
  * `start` event, and never reads the store; what happens goes out on the bus.
  *
  * Space and Esc belong to React, which sends `start`, `pause`, `resume` and
- * `quit`. The scene handles only letter keys.
+ * `quit`. The scene handles only letter keys, typed or (tap mode) tapped on
+ * the keyboard hint, which sends `keyTapped`.
  *
  * The look (SPEC: Mechanics, Look, Hit and Miss): each letter in Andika, in
  * its own bright color with a dark outline; a hit pops the letter and floats
@@ -77,6 +78,8 @@ export class PlayScene extends Scene {
         this.#paused = false;
       }),
       bus.on('quit', () => this.#quit()),
+      // Tap mode: a tapped key is that letter's key press (SPEC: Input, Tap mode).
+      bus.on('keyTapped', ({ key }) => this.#type(key)),
     ];
     this.#stopBus = () => {
       for (const stop of stops) stop();
@@ -204,12 +207,19 @@ export class PlayScene extends Scene {
 
   #onKeyDown(event: KeyboardEvent) {
     const command = normalizeKey(event);
+    if (command.kind !== 'letter') return;
+    if (this.#type(command.letter)) event.preventDefault();
+  }
+
+  /** A letter's key, pressed or tapped: a hit or a wrong key. False when no game is taking keys. */
+  #type(letter: Letter): boolean {
     const round = this.#round;
-    if (command.kind !== 'letter' || round === null || round.over || this.#paused) {
-      return;
+    // Before `create()` (a tap can't come then, but the bus is heard) there's nothing to draw with.
+    if (round === null || round.over || this.#paused || this.#retired || this.#cleanUp === null) {
+      return false;
     }
-    event.preventDefault();
-    this.#handle(round.type(command.letter));
+    this.#handle(round.type(letter));
+    return true;
   }
 
   /** Draws the round's events and passes them on to the bus. */
@@ -373,10 +383,11 @@ export class PlayScene extends Scene {
 
   /**
    * The screen's layout now, in device pixels (the canvas is sized at the
-   * device's pixel ratio; see `createGame`).
+   * device's pixel ratio, shown at a zoom of one over it; see `createGame`).
    */
   #playLayout(): PlayLayout {
-    return playLayout(this.scale.width, this.scale.height, this.#setup?.keyboardHint ?? true);
+    const cssPixel = this.scale.zoom > 0 ? 1 / this.scale.zoom : 1;
+    return playLayout(this.scale.width, this.scale.height, this.#setup?.keyboard ?? 'hint', cssPixel);
   }
 
   /** Puts every letter where its fractional position says, at the current size. */

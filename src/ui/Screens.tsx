@@ -79,7 +79,7 @@ export function Screens({ bus, run }: { bus: EventBus; run: RunParams }) {
   return (
     <div className="screens">
       <KeyboardHint bus={bus} />
-      {(status === 'playing' || status === 'paused') && <Hud />}
+      {(status === 'playing' || status === 'paused') && <Hud onPause={control.pause} />}
       {status === 'idle' &&
         (inSetup ? (
           <Setup onDone={() => setSetupOpen(false)} />
