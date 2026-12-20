@@ -401,6 +401,19 @@ export const MASHING = {
 } as const;
 
 /**
+ * The auto-pause when nobody is playing (SPEC: Mechanics, Nobody playing):
+ * whichever comes first of no key or tap for `seconds` of game time, or
+ * `missesInARow` letters reaching the bottom with no key or tap between them,
+ * pauses the game with the "¿Sigues ahí?" screen. First guesses; tunable.
+ */
+export const IDLE = {
+  /** No key or tap for this long, in game seconds, is nobody playing. */
+  seconds: 20,
+  /** This many letters in a row reaching the bottom untouched is nobody playing. */
+  missesInARow: 3,
+} as const;
+
+/**
  * The sound effects (SPEC: Audio, Sound effects), one for each cue. The files
  * in `public/sounds/` are made by `scripts/sounds.ts` (`npm run sounds`).
  * `volume` is how loud each plays, out of 1. Not in the spec; tunable.

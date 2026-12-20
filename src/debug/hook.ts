@@ -13,7 +13,10 @@
  *   the player's pause screen (that's Esc or a hidden tab).
  * - `step(ms)`: moves the game ahead by exactly `ms` of game time, at once,
  *   without waiting for frames, and returns the bus events it caused. It
- *   ignores `?speed=`, which only scales real time.
+ *   ignores `?speed=`, which only scales real time. When nobody is playing
+ *   (no key or tap for 20 s of game time, or 3 letters in a row falling
+ *   untouched), the game pauses itself with "¿Sigues ahí?": the step stops
+ *   at the `idlePause` event, and later steps throw until Space resumes.
  * - `spawn(char, x?)`: puts a letter on screen now, centered at `x` (a
  *   fraction of the width) or at a random free spot.
  * - `weather()`: the cloud count and whether it's raining; sunny before a

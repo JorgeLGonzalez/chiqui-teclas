@@ -140,6 +140,7 @@ describe('usage analytics', () => {
       clouds: 1,
       cheers: 1,
       calmDowns: 1,
+      idlePauses: 0,
     });
     // Going back to the title after game over sends nothing more.
     t.store.dispatch(backToTitle());
@@ -157,6 +158,21 @@ describe('usage analytics', () => {
     t.store.dispatch(paused());
     t.store.dispatch(backToTitle());
     expect(t.sent[1]).toMatchObject({ event: 'game_end', mode: 'relaxed', end: 'quit', seconds: 15 });
+  });
+
+  it('counts the pauses when nobody was playing, with their time left out', () => {
+    const t = setUp();
+    t.store.dispatch(started('relaxed', true));
+    t.wait(20_000);
+    t.bus.emit('idlePause');
+    t.wait(300_000);
+    t.store.dispatch(resumed());
+    t.wait(20_000);
+    t.bus.emit('idlePause');
+    // A blur while "¿Sigues ahí?" shows changes nothing.
+    t.store.dispatch(paused());
+    t.store.dispatch(backToTitle());
+    expect(t.sent[1]).toMatchObject({ event: 'game_end', end: 'quit', seconds: 40, idlePauses: 2 });
   });
 
   it('never sends the name or the letters of "My name"', () => {

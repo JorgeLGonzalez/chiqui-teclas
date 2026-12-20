@@ -242,7 +242,9 @@ test('the keyboard hint follows Setup: no Ñ by default, and none at all when it
   await expect(page.locator('.keyboard-hint')).toHaveCount(0);
 });
 
-test('Relajado levels up to 3 and no further, and drops a level after 3 misses in a row', async ({ page }) => {
+test('Relajado levels up to 3 and no further, and drops a level after 3 misses in a row (which pause it too)', async ({
+  page,
+}) => {
   await startWithSettings(page, { mode: 'relaxed' });
 
   // Types every letter until 15 hits past level 3, then lets 3 fall in a row.
@@ -265,12 +267,14 @@ test('Relajado levels up to 3 and no further, and drops a level after 3 misses i
     const top = session();
 
     const levelAfterMiss: number[] = [];
+    const idleAfterMisses: number[] = [];
     for (let t = 0; t < 120_000 && levelAfterMiss.length < 3; t += 100) {
       for (const event of c.step(100)) {
         if (event.name === 'miss') levelAfterMiss.push(session().level);
+        if (event.name === 'idlePause') idleAfterMisses.push(levelAfterMiss.length);
       }
     }
-    return { levelsSeen, hitsAtLevel3, top, levelAfterMiss, end: session() };
+    return { levelsSeen, hitsAtLevel3, top, levelAfterMiss, idleAfterMisses, end: session() };
   });
 
   expect(played.levelsSeen).toEqual([1, 2, 3]);
@@ -278,7 +282,9 @@ test('Relajado levels up to 3 and no further, and drops a level after 3 misses i
   expect(played.top).toMatchObject({ status: 'playing', level: 3, misses: 0, lives: null });
   // Two misses keep the level; the third in a row drops it to 2.
   expect(played.levelAfterMiss).toEqual([3, 3, 2]);
-  expect(played.end).toMatchObject({ status: 'playing', level: 2, misses: 3, lives: null });
+  // Three letters in a row untouched is also nobody playing: the game pauses itself, on the third.
+  expect(played.idleAfterMisses).toEqual([3]);
+  expect(played.end).toMatchObject({ status: 'paused', pauseReason: 'idle', level: 2, misses: 3, lives: null });
 });
 
 test('Reto’s weather: a cloud per miss, rain on the fifth, and no hearts', async ({ page }) => {
@@ -288,13 +294,19 @@ test('Reto’s weather: a cloud per miss, rain on the fifth, and no hearts', asy
   await expect(page.locator('.hud')).toContainText(`${STRINGS.es.lives}: 5`);
   await expect(page.locator('.hud .heart')).toHaveCount(0);
 
-  // Lets every letter fall, noting the weather after each miss.
+  // Lets every letter fall, noting the weather after each miss. The third
+  // miss in a row pauses the game ("¿Sigues ahí?"); Space resumes it.
   const played = await page.evaluate(() => {
     const c = window.__chiqui;
     if (!c) throw new Error('No debug hook');
     const afterMiss: { lives: number | null; clouds: number; raining: boolean; event: unknown }[] = [];
     const names: string[] = [];
+    let idleAt: number | null = null;
     for (let t = 0; t < 120_000 && c.state().session.status !== 'over'; t += 100) {
+      if (c.state().session.status === 'paused') {
+        idleAt ??= afterMiss.length;
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+      }
       const events = c.step(100);
       names.push(...events.map((e) => e.name).filter((n) => n === 'miss' || n === 'weather' || n === 'gameOver'));
       for (const event of events) {
@@ -304,7 +316,7 @@ test('Reto’s weather: a cloud per miss, rain on the fifth, and no hearts', asy
         }
       }
     }
-    return { afterMiss, names, end: c.state().session, weather: c.weather() };
+    return { afterMiss, names, idleAt, end: c.state().session, weather: c.weather() };
   });
 
   expect(played.afterMiss).toEqual(
@@ -316,7 +328,8 @@ test('Reto’s weather: a cloud per miss, rain on the fifth, and no hearts', asy
     })),
   );
   expect(played.names).toEqual([...Array.from({ length: 5 }, () => ['miss', 'weather']).flat(), 'gameOver']);
-  expect(played.end).toMatchObject({ status: 'over', lives: 0, misses: 5 });
+  expect(played.idleAt).toBe(3);
+  expect(played.end).toMatchObject({ status: 'over', lives: 0, misses: 5, idlePauses: 1 });
   expect(played.weather).toEqual({ clouds: 5, raining: true });
   await expect(page.getByRole('heading', { name: STRINGS.es.gameOver })).toBeVisible();
 
@@ -443,6 +456,79 @@ test('key mashing brings a calm down: keys do nothing during it, and work again 
   expect(over.after).toContain('hit');
   await expect(page.locator('.keyboard-hint[data-calm]')).toHaveCount(0);
   await expect.poll(() => session(page)).toMatchObject({ score: 1, calmDowns: 1 });
+});
+
+test('nobody playing: 20 seconds with no key brings "¿Sigues ahí?", asked by the voice; Space or a tap goes on', async ({
+  page,
+}) => {
+  await startWithSettings(page, { mode: 'relaxed' });
+
+  /** Steps until the game pauses itself, up to a minute; the game time it took, and the events. */
+  const untilIdle = () =>
+    page.evaluate(() => {
+      const c = window.__chiqui;
+      if (!c) throw new Error('No debug hook');
+      const names: string[] = [];
+      for (let ms = 100; ms <= 60_000; ms += 100) {
+        const events = c.step(100);
+        names.push(...events.map((e) => e.name));
+        if (events.some((e) => e.name === 'idlePause')) return { ms, names };
+      }
+      return { ms: null, names };
+    });
+  const screen = page.getByTestId('idle-pause');
+  const question = page.getByRole('heading', { name: STRINGS.es.stillThere });
+
+  // A key first, then nothing: 20 seconds of game time later it pauses itself.
+  const typed = await page.evaluate(() => {
+    const c = window.__chiqui;
+    for (let ms = 0; ms < 10_000 && (c?.letters().length ?? 0) === 0; ms += 100) c?.step(100);
+    const letter = c?.letters()[0]?.letter ?? 'A';
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: letter }));
+    return c?.state().session.score;
+  });
+  expect(typed).toBe(1);
+  const first = await untilIdle();
+  expect(first.ms).toBe(20_000);
+  expect(first.names.filter((name) => name === 'miss').length).toBeLessThan(3);
+  expect(await session(page)).toMatchObject({ status: 'paused', pauseReason: 'idle', idlePauses: 1 });
+  await expect(question).toBeVisible();
+  await expect(page.getByRole('button', { name: STRINGS.es.imHere })).toBeVisible();
+  await expect(page.getByRole('heading', { name: STRINGS.es.paused })).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => window.__chiqui?.events(100).filter((e) => e.name === 'speak').map((e) => e.payload)))
+    .toContainEqual(expect.objectContaining({ text: STRINGS.es.stillThere, language: 'es' }));
+
+  // The game holds while it shows: step() says it's paused, and the letters stay put.
+  const held = await page.evaluate(() => {
+    try {
+      window.__chiqui?.step(100);
+      return 'stepped';
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  });
+  expect(held).toMatch(/paused/);
+
+  // Space goes on, with the full 20 seconds again.
+  await page.keyboard.press('Space');
+  await expect.poll(() => session(page)).toMatchObject({ status: 'playing', pauseReason: null });
+  await expect(screen).toHaveCount(0);
+  const second = await untilIdle();
+  expect(second.ms).not.toBeNull();
+  expect(second.ms ?? Infinity).toBeLessThanOrEqual(20_000);
+
+  // A tap (here a click) anywhere on the screen goes on too.
+  await expect(screen).toBeVisible();
+  await page.mouse.click(12, 12);
+  await expect.poll(() => session(page)).toMatchObject({ status: 'playing', idlePauses: 2 });
+  await expect(screen).toHaveCount(0);
+
+  // And its other button goes back to Title.
+  expect((await untilIdle()).ms).not.toBeNull();
+  await page.getByRole('button', { name: STRINGS.es.backToTitle }).click();
+  await expect(page.locator('.title-screen')).toBeVisible();
+  await expectNoRound(page);
 });
 
 test('the HUD draws over the letters, on a see-through backing', async ({ page }) => {
@@ -614,6 +700,35 @@ test.describe('tap mode, on a touch screen the size of an iPad', () => {
     await expect(page.locator('.keyboard-hint')).toBeVisible();
     await expect(page.locator('.keyboard-hint[data-tap]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: STRINGS.es.pause })).toHaveCount(0);
+  });
+
+  test('nobody playing in Reto: the third letter in a row to fall pauses it, and a tap on the keyboard goes on', async ({
+    page,
+  }) => {
+    await startWithSettings(page, { mode: 'challenge', tapMode: 'on' });
+    const played = await page.evaluate(() => {
+      const c = window.__chiqui;
+      if (!c) throw new Error('No debug hook');
+      const lives: (number | null)[] = [];
+      for (let ms = 0; ms < 60_000; ms += 100) {
+        const events = c.step(100);
+        for (const e of events) if (e.name === 'miss') lives.push(e.payload.lives);
+        if (events.some((e) => e.name === 'idlePause')) return { lives, last: events.at(-1)?.name };
+      }
+      return { lives, last: null };
+    });
+    // Before the lives run out: two are left.
+    expect(played).toEqual({ lives: [4, 3, 2], last: 'idlePause' });
+    await expect(page.getByRole('heading', { name: STRINGS.es.stillThere })).toBeVisible();
+    await expect(page.getByText(STRINGS.es.tapToResume)).toBeVisible();
+    await expect(page.locator('.idle-screen .space-bar')).toHaveCount(0);
+
+    // A tap where the keyboard is goes on, and taps no key: no wrong key, no hit.
+    const key = await page.locator('.keyboard-hint [data-key="Z"]').boundingBox();
+    if (key === null) throw new Error('No Z key');
+    await page.touchscreen.tap(key.x + key.width / 2, key.y + key.height / 2);
+    await expect.poll(() => session(page)).toMatchObject({ status: 'playing', idlePauses: 1, wrongKeys: 0, lives: 2 });
+    await expect(page.getByTestId('idle-pause')).toHaveCount(0);
   });
 
   test('tap mode shows the keyboard even when Setup turned the hint off', async ({ page }) => {

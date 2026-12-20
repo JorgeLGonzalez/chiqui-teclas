@@ -17,6 +17,13 @@ import { startProgress } from '../logic/scoring';
 
 export type SessionStatus = 'idle' | 'playing' | 'paused' | 'over';
 
+/**
+ * Why the game is paused: the player or the page (Esc, the pause button, a
+ * hidden tab), or nobody playing (SPEC: Mechanics, Nobody playing), which
+ * shows "¿Sigues ahí?" in place of the Pause screen.
+ */
+export type PauseReason = 'player' | 'idle';
+
 export interface SessionState {
   readonly status: SessionStatus;
   readonly mode: Mode;
@@ -30,6 +37,10 @@ export interface SessionState {
   readonly wrongKeys: number;
   /** Calm downs this game, each brought by key mashing (SPEC: Mechanics, Key mashing). */
   readonly calmDowns: number;
+  /** Why the game is paused, or null when it isn't. */
+  readonly pauseReason: PauseReason | null;
+  /** Times this game paused because nobody was playing. */
+  readonly idlePauses: number;
   /**
    * Whether this game is played in tap mode, decided when it starts and kept
    * until it ends (SPEC: Input, Tap mode): the keyboard and the HUD's pause
@@ -68,7 +79,7 @@ export interface StartPayload {
 
 function fresh(mode: Mode): SessionState {
   const { score, lives, level } = startProgress(mode);
-  return { status: 'idle', mode, score, lives, level, misses: 0, wrongKeys: 0, calmDowns: 0, tapMode: false };
+  return { status: 'idle', mode, score, lives, level, misses: 0, wrongKeys: 0, calmDowns: 0, pauseReason: null, idlePauses: 0, tapMode: false };
 }
 
 const initialState: SessionState = fresh('relaxed');
@@ -117,14 +128,25 @@ export const sessionSlice = createSlice({
         state.level = action.payload.level;
       }
     },
+    /** Paused by the player or the page: Esc, the pause button, a hidden tab or a window that loses focus. */
     paused(state) {
       if (state.status === 'playing') {
         state.status = 'paused';
+        state.pauseReason = 'player';
+      }
+    },
+    /** The scene paused itself because nobody was playing. */
+    idlePaused(state) {
+      if (state.status === 'playing') {
+        state.status = 'paused';
+        state.pauseReason = 'idle';
+        state.idlePauses += 1;
       }
     },
     resumed(state) {
       if (state.status === 'paused') {
         state.status = 'playing';
+        state.pauseReason = null;
       }
     },
     gameOver(state, action: PayloadAction<GameOverPayload>) {
@@ -140,4 +162,16 @@ export const sessionSlice = createSlice({
   },
 });
 
-export const { started, hit, missed, wrongKey, calmedDown, leveledUp, paused, resumed, gameOver, backToTitle } = sessionSlice.actions;
+export const {
+  started,
+  hit,
+  missed,
+  wrongKey,
+  calmedDown,
+  leveledUp,
+  paused,
+  idlePaused,
+  resumed,
+  gameOver,
+  backToTitle,
+} = sessionSlice.actions;

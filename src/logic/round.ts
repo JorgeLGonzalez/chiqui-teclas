@@ -10,6 +10,7 @@
  */
 import { LOOK, type Mode } from '../config';
 import { difficulty, letterFallSpeed } from './difficulty';
+import { letterMissed, nobodyPlaying, seen, type Idle } from './idle';
 import { matchLetter } from './input';
 import type { Letter } from './letters';
 import { calming, keyPressed, NOT_MASHING, timePassed, type Mashing } from './mashing';
@@ -75,6 +76,13 @@ export type RoundEvent =
   | { readonly type: 'calmDown' }
   /** The calm down is over: keys work again. Also just before a game over that comes during one. */
   | { readonly type: 'calmOver' }
+  /**
+   * Nobody is playing (SPEC: Mechanics, Nobody playing): no key or tap for a
+   * while, or several letters in a row reached the bottom untouched. It is
+   * the step's last event; the scene pauses the game. The round starts
+   * watching again from that moment.
+   */
+  | { readonly type: 'idle' }
   /** The weather changed: a cloud came or went, or the rain started (SPEC: Rewards, Weather). */
   | ({ readonly type: 'weather' } & WeatherView)
   /** The lowest letter on screen changed (with its color, for the keyboard hint), or there is none. */
@@ -103,6 +111,8 @@ export class Round {
   /** Game seconds stepped so far: the clock key mashing is measured on. */
   #clock = 0;
   #mashing: Mashing = NOT_MASHING;
+  /** Whether anyone is playing, on the same clock. */
+  #idle: Idle = seen(0);
 
   /**
    * @param random the letters' stream: which letter, spot, color and speed
@@ -145,9 +155,17 @@ export class Round {
   }
 
   /**
+   * Someone is here though no key came, as when the player resumes a paused
+   * game: the wait for nobody playing starts over.
+   */
+  playerSeen(): void {
+    this.#idle = seen(this.#clock);
+  }
+
+  /**
    * Advances the round by `seconds`: letters fall, those that reach the
    * bottom are misses, and a new letter spawns when the level allows one.
-   * Does nothing once the round is over.
+   * Ends with `idle` when nobody is playing. Does nothing once the round is over.
    *
    * @param letterWidth one letter's width, spacing included, as a fraction
    *   of the play area's width, in (0, 1]
@@ -170,6 +188,7 @@ export class Round {
       const result = scoreMiss(this.#progress);
       this.#progress = result.progress;
       events.push({ type: 'miss', letter, lives: result.progress.lives, level: result.progress.level });
+      this.#idle = letterMissed(this.#idle);
       this.#changeWeather(weatherAfterMiss(this.mode, this.#weather), events);
       if (result.gameOver) {
         this.#letters = [];
@@ -187,6 +206,14 @@ export class Round {
     this.#sinceSpawn += seconds;
     this.#spawn(letterWidth, events);
     this.#checkTarget(events);
+    if (this.calming || passed.calmOver) {
+      // Mashing is someone at the keys, not nobody: the letters she can't
+      // catch during a calm down don't count, and the wait starts at its end.
+      this.#idle = seen(this.#clock);
+    } else if (nobodyPlaying(this.#idle, this.#clock)) {
+      this.#idle = seen(this.#clock);
+      events.push({ type: 'idle' });
+    }
     return events;
   }
 
@@ -196,7 +223,12 @@ export class Round {
    * mashing (SPEC: Mechanics, Key mashing) starts a calm down instead.
    */
   type(key: Letter): RoundEvent[] {
-    if (this.over || this.calming) {
+    if (this.over) {
+      return [];
+    }
+    // Any key is someone playing, even one that does nothing during a calm down.
+    this.#idle = seen(this.#clock);
+    if (this.calming) {
       return [];
     }
     const onScreen = this.#letters.map((l) => l.letter);

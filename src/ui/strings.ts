@@ -68,6 +68,11 @@ const es = {
   resume: 'Seguir',
   backToTitle: 'Volver al inicio',
 
+  // Nobody playing: the auto-pause's screen, whose question the voice asks too
+  stillThere: '¿Sigues ahí?',
+  imHere: '¡Sigo aquí!',
+  tapToResume: 'Toca la pantalla para seguir',
+
   // HUD and game over
   pause: 'Pausar',
   score: 'Puntos',
@@ -149,6 +154,10 @@ const en: Strings = {
   pressSpaceToResume: 'Press Space to keep playing',
   resume: 'Keep playing',
   backToTitle: 'Back to start',
+
+  stillThere: 'Are you still there?',
+  imHere: 'I’m here!',
+  tapToResume: 'Tap the screen to keep playing',
 
   pause: 'Pause',
   score: 'Score',

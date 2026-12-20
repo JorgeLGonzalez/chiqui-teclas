@@ -5,6 +5,7 @@ import {
   calmedDown,
   gameOver,
   hit,
+  idlePaused,
   leveledUp,
   missed,
   paused,
@@ -33,6 +34,8 @@ describe('session slice', () => {
       misses: 0,
       wrongKeys: 0,
       calmDowns: 0,
+      pauseReason: null,
+      idlePauses: 0,
       tapMode: false,
     });
   });
@@ -48,6 +51,8 @@ describe('session slice', () => {
         misses: 0,
         wrongKeys: 0,
         calmDowns: 0,
+        pauseReason: null,
+        idlePauses: 0,
         tapMode: false,
       });
       expect(playing('relaxed').lives).toBeNull();
@@ -174,6 +179,28 @@ describe('session slice', () => {
       expect(reduce(game, resumed())).toBe(game);
       expect(reduce(idle, resumed())).toBe(idle);
     });
+
+    it('keeps why: the player or the page, or nobody playing', () => {
+      expect(playing().pauseReason).toBeNull();
+      expect(reduce(playing(), paused()).pauseReason).toBe('player');
+      const nobody = reduce(playing(), idlePaused());
+      expect(nobody).toMatchObject({ status: 'paused', pauseReason: 'idle', idlePauses: 1 });
+      expect(reduce(nobody, resumed())).toMatchObject({ status: 'playing', pauseReason: null, idlePauses: 1 });
+    });
+
+    it('counts idle pauses this game, and starts over with the next', () => {
+      const twice = reduce(reduce(reduce(playing(), idlePaused()), resumed()), idlePaused());
+      expect(twice.idlePauses).toBe(2);
+      const over = reduce(reduce(twice, resumed()), gameOver({ mode: 'challenge', score: 0 }));
+      expect(reduce(over, started('challenge')).idlePauses).toBe(0);
+    });
+
+    it('an idle pause does nothing unless playing, and a blur during one keeps it idle', () => {
+      expect(reduce(idle, idlePaused())).toBe(idle);
+      const nobody = reduce(playing(), idlePaused());
+      expect(reduce(nobody, paused())).toBe(nobody);
+      expect(reduce(nobody, idlePaused())).toBe(nobody);
+    });
   });
 
   describe('gameOver', () => {
@@ -200,6 +227,8 @@ describe('session slice', () => {
         misses: 0,
         wrongKeys: 0,
         calmDowns: 0,
+        pauseReason: null,
+        idlePauses: 0,
         tapMode: false,
       });
     });

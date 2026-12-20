@@ -7,6 +7,7 @@ import { CheerBanner } from './CheerBanner';
 import { createGameControl } from './gameControl';
 import { GameOver } from './GameOver';
 import { Hud } from './Hud';
+import { IdlePause } from './IdlePause';
 import { KeyboardHint } from './KeyboardHint';
 import { Pause } from './Pause';
 import { Setup } from './Setup';
@@ -19,12 +20,14 @@ import './screens.css';
  * status picks the screen, except that Title can open Setup.
  *
  * React owns Space and Esc. Space starts a game from Title or game over and
- * resumes from Pause; Esc pauses, or closes Setup. A hidden tab or a window
+ * resumes from Pause (or "¿Sigues ahí?", when the game paused itself because
+ * nobody was playing); Esc pauses, or closes Setup. A hidden tab or a window
  * that loses focus pauses too. The scene handles only letter keys.
  */
 export function Screens({ bus, run }: { bus: EventBus; run: RunParams }) {
   const store = useAppStore();
   const status = useAppSelector((state) => state.session.status);
+  const pauseReason = useAppSelector((state) => state.session.pauseReason);
   const language = useAppSelector((state) => state.settings.language);
   const text = useText();
   const [setupOpen, setSetupOpen] = useState(false);
@@ -88,7 +91,12 @@ export function Screens({ bus, run }: { bus: EventBus; run: RunParams }) {
         ) : (
           <Title onPlay={control.start} onSetup={() => setSetupOpen(true)} />
         ))}
-      {status === 'paused' && <Pause onResume={control.resume} onQuit={control.quit} />}
+      {status === 'paused' &&
+        (pauseReason === 'idle' ? (
+          <IdlePause onResume={control.resume} onQuit={control.quit} />
+        ) : (
+          <Pause onResume={control.resume} onQuit={control.quit} />
+        ))}
       {status === 'over' && <GameOver onPlayAgain={control.start} onQuit={control.quit} />}
     </div>
   );

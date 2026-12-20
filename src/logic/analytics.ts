@@ -68,6 +68,8 @@ export interface GameEndRow extends RowBase {
   readonly cheers: number;
   /** The most clouds at once. */
   readonly clouds: number;
+  /** Times the game paused because nobody was playing ("¿Sigues ahí?"). */
+  readonly idlePauses: number;
 }
 
 export interface SessionEndRow extends RowBase {
@@ -131,6 +133,7 @@ export const ROW_FIELDS: {
     level: { kind: 'int', min: 1, max: limits.level },
     cheers: count,
     clouds: { kind: 'int', min: 0, max: limits.clouds },
+    idlePauses: count,
   },
   session_end: {
     ...COMMON,
@@ -289,6 +292,7 @@ export interface GameTally {
   readonly level: number;
   /** The most clouds at once so far. */
   readonly clouds: number;
+  readonly idlePauses: number;
   /** Time played before `playingSince`, in milliseconds. */
   readonly playedMs: number;
   /** When play last started or resumed, or null while paused. */
@@ -321,6 +325,7 @@ export function startTally({ mode, letterSet, letterCase, tapMode, now, continui
     cheers: 0,
     level: continuing?.level ?? 1,
     clouds: continuing?.clouds ?? 0,
+    idlePauses: 0,
     playedMs: 0,
     playingSince: continuing === undefined || continuing.playing ? now : null,
   };
@@ -353,6 +358,9 @@ export const tallyCheer = (tally: GameTally): GameTally => ({ ...tally, cheers: 
 /** A calm down from key mashing, from the `calmDown` bus event. */
 export const tallyCalmDown = (tally: GameTally): GameTally => ({ ...tally, calmDowns: tally.calmDowns + 1 });
 
+/** A pause because nobody was playing, from the session's `idlePaused`; `tallyPause` stops the time too. */
+export const tallyIdlePause = (tally: GameTally): GameTally => ({ ...tally, idlePauses: tally.idlePauses + 1 });
+
 /** Play stops (paused): the time since it started counts. Already paused changes nothing. */
 export function tallyPause(tally: GameTally, now: number): GameTally {
   if (tally.playingSince === null) return tally;
@@ -383,6 +391,7 @@ export function gameEndRow(context: RowContext, tally: GameTally, end: GameEnd):
     level: Math.min(Math.max(Math.round(tally.level), 1), limits.level),
     cheers: capped(tally.cheers, limits.count),
     clouds: capped(tally.clouds, limits.clouds),
+    idlePauses: capped(tally.idlePauses, limits.count),
   };
 }
 

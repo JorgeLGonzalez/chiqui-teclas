@@ -36,6 +36,14 @@ describe('string table', () => {
     expect(bullet).toContain(`"${STRINGS.es.slowDown}" / "${STRINGS.en.slowDown}"`);
   });
 
+  it('has the spec’s words for nobody playing, in both languages', () => {
+    const screen = spec.split('\n').find((line) => line.startsWith('5. **¿Sigues ahí?**')) ?? '';
+    expect(screen).toContain(`**${STRINGS.es.stillThere}** ("${STRINGS.en.stillThere}")`);
+    expect(screen).toContain(`"${STRINGS.es.imHere}" / "${STRINGS.en.imHere.replace('’', "'")}"`);
+    expect(screen).toContain(`"${STRINGS.es.pressSpaceToResume}"`);
+    expect(screen).toContain(`"${STRINGS.es.tapToResume}" / "${STRINGS.en.tapToResume}"`);
+  });
+
   it('keys each cheer phrase to its own string', () => {
     const keys = CHEER_PHRASES.map((phrase) => CHEER_KEYS[phrase]);
     expect(new Set(keys).size).toBe(CHEER_PHRASES.length);
