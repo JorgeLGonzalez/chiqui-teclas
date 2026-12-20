@@ -434,6 +434,30 @@ export const SPEECH = {
   pitch: 1,
   /** Out of 1. */
   volume: 1,
+  /**
+   * How long something handed to the browser may take to start speaking
+   * before it counts as failed and the next is said. Chrome's server voices
+   * can take a second to start.
+   */
+  startTimeoutMs: 3000,
+  /**
+   * How long something may go on speaking before the next is said anyway, in
+   * case the browser never says it ended. Longer than anything the game says.
+   */
+  speakingTimeoutMs: 8000,
+  /**
+   * After this many things in a row fail to speak (an error, or no start),
+   * the voice stops trying for the rest of the page's life: a failing voice
+   * can freeze an iPad's page each time it is used (issue #52).
+   */
+  giveUpAfter: 3,
+  /**
+   * How long to wait after cancelling before handing over the next thing to
+   * say: WebKit drops an utterance handed over right after a cancel.
+   */
+  cancelGapMs: 50,
+  /** Gestures the silent unlock is tried on before it stops, if no speech has started by then. */
+  unlockGestures: 3,
 } as const;
 
 /**
@@ -460,6 +484,10 @@ export const DEBUG = {
   eventsKept: 500,
   /** How many events `events()` returns when no count is given. */
   defaultEventCount: 20,
+  /** A frame longer than this is logged as a long frame, with the bus events it saw. */
+  longFrameMs: 100,
+  /** Long frames the hook keeps for `longFrames()`; older ones are dropped. */
+  longFramesKept: 50,
 } as const;
 
 /**

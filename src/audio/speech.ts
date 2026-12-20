@@ -8,17 +8,30 @@
  *   says so with `voiceschanged`. Until they come, or `SPEECH.voicesTimeoutMs`
  *   passes, a language's status is `loading`, and something asked to be said
  *   then waits for them. After that, a language without a voice is `none`:
- *   nothing is spoken, and Setup says so.
- * - **No pile-up.** Speech that hasn't started yet is cancelled when something
- *   new is said, so fast typing never leaves a queue of letters behind. A
- *   cheer is the one exception: `sayNext` waits behind the caught letter's
- *   name instead, and the next letter's name cancels it if it hasn't started.
+ *   nothing is spoken, and Setup says so. Repeats in the list are dropped, and
+ *   a list that comes empty after a full one is ignored (iPad Safari).
+ * - **Never inside a frame.** `say` only queues; the browser is called from a
+ *   timer after the current task, so a speech call that stalls (as on the
+ *   owner's iPad, issue #52) can't stall the game's frame with it.
+ * - **One at a time, no pile-up.** The browser gets one thing to say at a
+ *   time, the next once it ends. `say` replaces whatever is waiting its turn,
+ *   so fast typing never leaves a queue of letters behind; what is speaking
+ *   finishes. `sayNext` (a cheer) waits behind the caught letter's name
+ *   instead, and the next letter's name drops it if its turn hasn't come.
+ *   Nothing is cancelled to make room, since WebKit drops an utterance handed
+ *   over right after a cancel.
+ * - **Give up on a failing voice.** Each thing said must start within
+ *   `SPEECH.startTimeoutMs`. After `SPEECH.giveUpAfter` failures in a row
+ *   (an error, or no start), the voice stops trying until the page reloads,
+ *   warns, and its status is `failed`. Setup's "Probar" (`test`) tries again.
  * - **Unlock.** iPad Safari speaks only once something has been said inside a
- *   user gesture, so the shared audio unlock says nothing, silently, on each
- *   gesture until the page has had one.
+ *   user gesture, so the shared audio unlock says nothing, silently and
+ *   synchronously, on up to `SPEECH.unlockGestures` gestures until some
+ *   speech has started.
  * - **Debug log.** Each thing the voice is asked to say goes on the bus as a
- *   `speak` event, with the voice chosen, so agents can check it without
- *   hearing it.
+ *   `speak` event, with the voice chosen; what became of it as `utterance`;
+ *   giving up as `speechGaveUp`; and each voice list as `voices`. Agents can
+ *   check it without hearing it.
  *
  * No React, Phaser or store here; tests pass fakes for the browser's parts.
  */
@@ -27,39 +40,60 @@ import { gameBus, type EventBus } from '../game/bus';
 import { letterName, type Language } from '../logic/letterNames';
 import type { Letter } from '../logic/letters';
 import type { CheerPhrase } from '../logic/rewards';
-import { chooseVoice, pickVoice, rankVoices, type VoiceInfo } from '../logic/voices';
+import { chooseVoice, pickVoice, rankVoices, uniqueVoices, type VoiceInfo } from '../logic/voices';
 import { audioUnlock, type AudioUnlock } from './unlock';
 
-/** Whether a language has a voice: still waiting for the list, yes, or no. */
-export type VoiceStatus = 'loading' | 'ready' | 'none';
+/** Whether a language has a voice: still waiting for the list, yes, no, or yes but it kept failing. */
+export type VoiceStatus = 'loading' | 'ready' | 'none' | 'failed';
 
 /** The parts of `speechSynthesis` used here. */
 export interface SynthLike<V extends VoiceInfo, U> {
   getVoices(): readonly V[];
   speak(utterance: U): void;
   cancel(): void;
-  /** Something is queued that hasn't started speaking yet. */
-  readonly pending: boolean;
   addEventListener(type: 'voiceschanged', listener: () => void): void;
+}
+
+/** What an utterance reports back: its `start`, `end` and `error` events. */
+export interface UtteranceEvents {
+  onStart(): void;
+  onEnd(): void;
+  /** `error` is the event's error code, such as `canceled` or `synthesis-failed`. */
+  onError(error: string): void;
 }
 
 export interface SpeechDeps<V extends VoiceInfo, U> {
   /** Null where the browser has no speech. */
   readonly synth: SynthLike<V, U> | null;
-  /** Makes an utterance of `text` in `voice` (none for the silent unlock) at `volume`. */
-  readonly utterance: (text: string, voice: V | null, volume: number) => U;
+  /** Makes an utterance of `text` in `voice` (none for the silent unlock) at `volume`, reporting to `events`. */
+  readonly utterance: (text: string, voice: V | null, volume: number, events: UtteranceEvents) => U;
   readonly bus: EventBus;
   readonly unlock: AudioUnlock;
   /** Whether the page has had a user gesture (`navigator.userActivation.hasBeenActive`). */
   readonly isActivated: () => boolean;
   /** Where gestures are heard: the window. */
   readonly gestures: () => EventTarget;
-  /** Runs `run` after `ms`; returns a function that cancels it. */
+  /** Runs `run` after `ms`, from a timer; returns a function that cancels it. */
   readonly schedule: (run: () => void, ms: number) => () => void;
+  /** Milliseconds from any fixed point: `performance.now`. */
+  readonly now: () => number;
+  /** Writes a warning: `console.warn`. */
+  readonly warn: (message: string) => void;
 }
 
-/** The voice the parent chose for a language, by name, or null for Automático. */
+/** The voice the parent chose for a language, by its `voiceId` (or name), or null for Automático. */
 export type ChosenVoice = (language: Language) => string | null;
+
+/** What became of something said with `test`, as Setup's "Probar" shows it. */
+export interface SpeechReport {
+  readonly outcome: 'start' | 'end' | 'error';
+  /**
+   * Why it failed: the browser's error code, `noStart` (it never started),
+   * `noVoice` (no voice for the language) or `noSpeech` (no speech in this
+   * browser). Null unless it failed.
+   */
+  readonly error: string | null;
+}
 
 export interface Speech {
   /**
@@ -69,15 +103,16 @@ export interface Speech {
    */
   start(chosenVoice?: ChosenVoice): void;
   /**
-   * Says `text` in `language` now, or once the voices are in if they are
-   * still loading. Returns a function that stops it if it is still waiting or
-   * still the last thing said.
+   * Says `text` in `language` once what is speaking now ends, in place of
+   * whatever else is waiting its turn, or once the voices are in if they are
+   * still loading. Returns a function that stops it if it is still waiting,
+   * or cuts it short if it is speaking.
    */
   say(text: string, language: Language): () => void;
   /**
    * Like `say`, but after what is being said or waiting to be said rather
    * than in place of it (a cheer after the caught letter's name). Whatever
-   * `say` says next cancels it if it hasn't started.
+   * `say` says next drops it if its turn hasn't come.
    */
   sayNext(text: string, language: Language): () => void;
   /**
@@ -86,6 +121,11 @@ export interface Speech {
    * and speaks just after it, unless the returned function was called first.
    */
   sayWhenAllowed(text: string, language: Language): () => void;
+  /**
+   * Like `say`, for Setup's "Probar": tries again even after the voice gave
+   * up, and tells `report` what became of it (start, then end; or error).
+   */
+  test(text: string, language: Language, report: (report: SpeechReport) => void): () => void;
   status(language: Language): VoiceStatus;
   /** The device's voices for `language`, best first. The same array until the voice list changes. */
   voices(language: Language): readonly VoiceInfo[];
@@ -96,6 +136,26 @@ export interface Speech {
 /** The gestures that let a waiting `sayWhenAllowed` speak: not a pointer down, which comes before a button's click. */
 const ALLOWING_GESTURES = ['keydown', 'click'] as const;
 
+/** One tap sends several gesture events (pointerup, touchend, click); unlock tries closer together than this count as one. */
+const UNLOCK_SAME_GESTURE_MS = 1000;
+
+/** Error codes for an utterance the voice itself cut short with `cancel()`: not a failure. */
+const CANCELLED = new Set(['canceled', 'interrupted']);
+
+/** Something asked to be said. */
+interface Request {
+  readonly text: string;
+  readonly language: Language;
+  readonly report?: (report: SpeechReport) => void;
+}
+
+/** Something handed to the browser: started, or still to start, and the timer that gives up on it. */
+interface Turn {
+  readonly request: Request;
+  started: boolean;
+  stopTimer: () => void;
+}
+
 export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Speech {
   const { synth } = deps;
   const listeners = new Set<() => void>();
@@ -104,8 +164,21 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
   /** The voice list has come, or the wait for it is over. */
   let settled = synth === null;
   /** What was asked to be said while the voices load, in order; `say` replaces it all, `sayNext` adds to it. */
-  let waiting: { readonly text: string; readonly language: Language }[] = [];
-  let current: U | null = null;
+  let waiting: Request[] = [];
+  /** What waits its turn with the browser, with the voice chosen for it, in order. */
+  let queue: { readonly request: Request; readonly voice: V }[] = [];
+  /** What the browser has now: started, or still to start. */
+  let current: Turn | null = null;
+  /** The one pending call into the browser, if any. */
+  let flushTimer: (() => void) | null = null;
+  /** What is speaking should be cut short at the next flush. */
+  let cancelWanted = false;
+  /** Just cancelled: hand over nothing until `SPEECH.cancelGapMs` has passed. */
+  let resting = false;
+  let failures = 0;
+  let gaveUp = false;
+  /** Some speech has started, so the browser has let the page speak. */
+  let unlocked = false;
   let chosenVoice: ChosenVoice = () => null;
   /** `rankVoices` for each language, kept until the list changes, so `voices()` returns the same array. */
   const ranked = new Map<Language, readonly V[]>();
@@ -114,51 +187,154 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
     for (const listener of [...listeners]) listener();
   };
 
-  /** Says `text` now; `queue` keeps what is already queued and goes after it. */
-  const speakNow = (text: string, language: Language, queue = false): U | null => {
+  const scheduleFlush = (ms = 0) => {
+    if (flushTimer !== null) return;
+    flushTimer = deps.schedule(() => {
+      flushTimer = null;
+      resting = false;
+      flush();
+    }, ms);
+  };
+
+  /** Calls the browser, from a timer: cuts short what was stopped, or hands over the next thing to say. */
+  const flush = () => {
+    if (synth === null) return;
+    if (cancelWanted) {
+      cancelWanted = false;
+      current?.stopTimer();
+      current = null;
+      synth.cancel();
+      resting = true;
+      scheduleFlush(SPEECH.cancelGapMs);
+      return;
+    }
+    if (current !== null || resting || gaveUp) return;
+    const next = queue.shift();
+    if (next === undefined) return;
+    const turn: Turn = { request: next.request, started: false, stopTimer: () => undefined };
+    current = turn;
+    const utterance = deps.utterance(next.request.text, next.voice, SPEECH.volume, {
+      onStart: () => onStart(turn),
+      onEnd: () => onEnd(turn),
+      onError: (error) => onFailed(turn, error, false),
+    });
+    turn.stopTimer = deps.schedule(() => onFailed(turn, 'noStart', true), SPEECH.startTimeoutMs);
+    synth.speak(utterance);
+  };
+
+  const emitOutcome = (request: Request, outcome: SpeechReport['outcome'], error: string | null) => {
+    deps.bus.emit('utterance', { text: request.text, outcome, error });
+    request.report?.({ outcome, error });
+  };
+
+  const onStart = (turn: Turn) => {
+    if (turn !== current || turn.started) return;
+    turn.started = true;
+    unlocked = true;
+    failures = 0;
+    turn.stopTimer();
+    // If the browser never says it ended, go on anyway.
+    turn.stopTimer = deps.schedule(() => {
+      if (turn !== current) return;
+      current = null;
+      scheduleFlush();
+    }, SPEECH.speakingTimeoutMs);
+    emitOutcome(turn.request, 'start', null);
+  };
+
+  const onEnd = (turn: Turn) => {
+    if (turn !== current) return;
+    // WebKit ends an utterance it dropped without starting it.
+    if (!turn.started) {
+      onFailed(turn, 'noStart', false);
+      return;
+    }
+    turn.stopTimer();
+    current = null;
+    emitOutcome(turn.request, 'end', null);
+    scheduleFlush();
+  };
+
+  /** `stuck`: it never started in time, so it may still be in the browser's way. */
+  const onFailed = (turn: Turn, error: string, stuck: boolean) => {
+    if (turn !== current) return;
+    turn.stopTimer();
+    current = null;
+    emitOutcome(turn.request, 'error', error);
+    if (!CANCELLED.has(error)) {
+      failures += 1;
+      if (failures >= SPEECH.giveUpAfter) {
+        giveUp();
+        return;
+      }
+    }
+    if (stuck) cancelWanted = true;
+    scheduleFlush();
+  };
+
+  const giveUp = () => {
+    gaveUp = true;
+    queue = [];
+    deps.bus.emit('speechGaveUp', { failures });
+    deps.warn(`Chiqui Teclas: the voice failed ${failures} times in a row, so it is off until the page reloads.`);
+    notify();
+  };
+
+  /** Queues `request`; `next` keeps what is already waiting and goes after it. */
+  const speakNow = (request: Request, next = false) => {
+    const { text, language } = request;
     const voice = chooseVoice(voices, language, chosenVoice(language));
     deps.bus.emit('speak', { text, language, voice: voice?.name ?? null, voiceLang: voice?.lang ?? null });
-    if (synth === null || voice === null) return null;
-    // Cancelling also stops what is speaking now, but only when something is
-    // queued behind it: that queue is what must not pile up.
-    if (!queue && synth.pending) synth.cancel();
-    const utterance = deps.utterance(text, voice, SPEECH.volume);
-    current = utterance;
-    synth.speak(utterance);
-    return utterance;
+    if (synth === null || voice === null) {
+      request.report?.({ outcome: 'error', error: synth === null ? 'noSpeech' : 'noVoice' });
+      return;
+    }
+    if (gaveUp) {
+      request.report?.({ outcome: 'error', error: 'gaveUp' });
+      return;
+    }
+    const entry = { request, voice };
+    queue = next ? [...queue, entry] : [entry];
+    scheduleFlush();
   };
 
   const status = (language: Language): VoiceStatus => {
-    if (pickVoice(voices, language) !== null) return 'ready';
+    if (pickVoice(voices, language) !== null) return gaveUp ? 'failed' : 'ready';
     return settled ? 'none' : 'loading';
   };
 
   /** Takes the browser's current list; says what was waiting once its language is decided. */
   const update = (done: boolean) => {
-    if (synth !== null) voices = synth.getVoices();
+    if (synth !== null) {
+      const list = uniqueVoices(synth.getVoices());
+      // iPad Safari can list no voices for a moment as its list changes:
+      // keep the last full list then, so Setup's warning doesn't flicker.
+      if (list.length > 0 || voices.length === 0) voices = list;
+      deps.bus.emit('voices', { count: list.length });
+    }
     ranked.clear();
     if (done || voices.length > 0) settled = true;
     const ready = waiting.filter((request) => status(request.language) !== 'loading');
     if (ready.length > 0) {
       waiting = waiting.filter((request) => !ready.includes(request));
-      ready.forEach(({ text, language }, i) => speakNow(text, language, i > 0));
+      ready.forEach((request, i) => speakNow(request, i > 0));
     }
     notify();
   };
 
-  const say = (text: string, language: Language, queue = false): (() => void) => {
-    if (status(language) === 'loading') {
-      const request = { text, language };
-      waiting = queue ? [...waiting, request] : [request];
+  const say = (request: Request, next = false): (() => void) => {
+    if (status(request.language) === 'loading') {
+      waiting = next ? [...waiting, request] : [request];
       return () => {
         waiting = waiting.filter((r) => r !== request);
       };
     }
-    const utterance = speakNow(text, language, queue);
+    speakNow(request, next);
     return () => {
-      if (utterance !== null && current === utterance && synth !== null) {
-        synth.cancel();
-        current = null;
+      queue = queue.filter((entry) => entry.request !== request);
+      if (current?.request === request) {
+        cancelWanted = true;
+        scheduleFlush();
       }
     };
   };
@@ -172,15 +348,29 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
       synth.addEventListener('voiceschanged', () => update(false));
       update(false);
       if (!settled) deps.schedule(() => update(true), SPEECH.voicesTimeoutMs);
+      let tries = 0;
+      let lastTry = -Infinity;
+      const unlockEvents: UtteranceEvents = {
+        onStart: () => {
+          unlocked = true;
+        },
+        onEnd: () => undefined,
+        onError: () => undefined,
+      };
+      // Synchronous, inside the gesture: that is what iPad Safari needs.
       deps.unlock.add(() => {
-        synth.speak(deps.utterance('', null, 0));
-        return deps.isActivated();
+        if (unlocked || gaveUp) return true;
+        if (deps.now() - lastTry < UNLOCK_SAME_GESTURE_MS) return false;
+        lastTry = deps.now();
+        tries += 1;
+        synth.speak(deps.utterance('', null, 0, unlockEvents));
+        return tries >= SPEECH.unlockGestures;
       });
     },
-    say: (text, language) => say(text, language),
-    sayNext: (text, language) => say(text, language, true),
+    say: (text, language) => say({ text, language }),
+    sayNext: (text, language) => say({ text, language }, true),
     sayWhenAllowed(text, language) {
-      if (deps.isActivated()) return say(text, language);
+      if (deps.isActivated()) return say({ text, language });
       const target = deps.gestures();
       let cancelTimer: (() => void) | null = null;
       let stopSaying: (() => void) | null = null;
@@ -193,7 +383,7 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
         stopListening();
         cancelTimer = deps.schedule(() => {
           cancelTimer = null;
-          stopSaying = say(text, language);
+          stopSaying = say({ text, language });
         }, 0);
       }
       for (const name of ALLOWING_GESTURES) target.addEventListener(name, onGesture);
@@ -202,6 +392,14 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
         cancelTimer?.();
         stopSaying?.();
       };
+    },
+    test(text, language, report) {
+      if (gaveUp) {
+        gaveUp = false;
+        failures = 0;
+        notify();
+      }
+      return say({ text, language, report });
     },
     status,
     voices(language) {
@@ -248,8 +446,8 @@ export function speakCaughtLetters(bus: EventBus, settings: () => VoiceSettings,
 /**
  * Says "¡Despacio!" / "Slow down!" (`slowDown` in the string table) when key
  * mashing starts a calm down (SPEC: Mechanics, Key mashing), unless the voice
- * timing is off. It says it in place of whatever is being said, such as the
- * name of a letter caught just before the mashing was noticed. Returns a
+ * timing is off. It says it in place of whatever is waiting its turn, such as
+ * the name of a letter caught just before the mashing was noticed. Returns a
  * function that stops it.
  */
 export function speakCalmDowns(
@@ -269,8 +467,8 @@ export function speakCalmDowns(
  * Says each cheer's phrase, from the string table, after the caught letter's
  * name (SPEC: Rewards, Cheer every 10 hits), unless the voice timing is off.
  * The scene emits `cheer` just after the hit, so the name is already said or
- * waiting; the phrase goes behind it, and the next letter's name cancels the
- * phrase if it hasn't started. Returns a function that stops it.
+ * waiting; the phrase goes behind it, and the next letter's name drops the
+ * phrase if its turn hasn't come. Returns a function that stops it.
  */
 export function speakCheers(
   bus: EventBus,
@@ -288,7 +486,7 @@ export function speakCheers(
 /** The page's voice. Tests make their own. */
 export const speech: Speech = createSpeech<SpeechSynthesisVoice, SpeechSynthesisUtterance>({
   synth: typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null,
-  utterance(text, voice, volume) {
+  utterance(text, voice, volume, events) {
     const utterance = new SpeechSynthesisUtterance(text);
     if (voice !== null) {
       utterance.voice = voice;
@@ -297,6 +495,9 @@ export const speech: Speech = createSpeech<SpeechSynthesisVoice, SpeechSynthesis
     utterance.rate = SPEECH.rate;
     utterance.pitch = SPEECH.pitch;
     utterance.volume = volume;
+    utterance.addEventListener('start', () => events.onStart());
+    utterance.addEventListener('end', () => events.onEnd());
+    utterance.addEventListener('error', (event) => events.onError(event.error));
     return utterance;
   },
   bus: gameBus,
@@ -307,4 +508,6 @@ export const speech: Speech = createSpeech<SpeechSynthesisVoice, SpeechSynthesis
     const id = window.setTimeout(run, ms);
     return () => window.clearTimeout(id);
   },
+  now: () => performance.now(),
+  warn: (message) => console.warn(message),
 });

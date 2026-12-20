@@ -15,6 +15,11 @@ export function installDebugHook(bus: EventBus, store: { getState(): RootState }
     link: sceneLink,
     write: (line) => console.log(line),
     tapKey,
+    frames: {
+      request: (callback) => window.requestAnimationFrame(callback),
+      cancel: (id) => window.cancelAnimationFrame(id),
+      hidden: () => document.visibilityState === 'hidden',
+    },
   });
   console.log('Chiqui Teclas: debug hook on; see window.__chiqui');
 }

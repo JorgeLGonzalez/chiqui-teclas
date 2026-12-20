@@ -453,6 +453,16 @@
   cursor: pointer;
 }
 
+.voice-test {
+  margin: 8px 0 0;
+  font-size: 17px;
+}
+
+.voice-test-failed {
+  color: #b3261e;
+  font-weight: 700;
+}
+
 .name-problem {
   color: #b3261e;
   font-weight: 700;

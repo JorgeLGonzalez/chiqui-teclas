@@ -7,6 +7,8 @@ import {
   qualityRank,
   rankVoices,
   regionRank,
+  uniqueVoices,
+  voiceId,
   type VoiceInfo,
 } from './voices';
 
@@ -184,5 +186,37 @@ describe('chooseVoice', () => {
 
   it('has nothing when the language has no voice', () => {
     expect(chooseVoice([samantha], 'es', 'Google español')).toBeNull();
+  });
+});
+
+describe('iPad Safari’s voice ids', () => {
+  const compact = voice('Paulina', 'es-MX', { voiceURI: 'com.apple.voice.compact.es-MX.Paulina' });
+  const enhanced = voice('Paulina', 'es-MX', { voiceURI: 'com.apple.voice.enhanced.es-MX.Paulina' });
+  const eddyMx = voice('Eddy', 'es-MX', { voiceURI: 'com.apple.eloquence.es-MX.Eddy' });
+  const eddyEs = voice('Eddy', 'es-ES', { voiceURI: 'com.apple.eloquence.es-ES.Eddy' });
+
+  it('names a voice by its id, or by its name without one', () => {
+    expect(voiceId(eddyEs)).toBe('com.apple.eloquence.es-ES.Eddy');
+    expect(voiceId(voice('Google español', 'es-ES'))).toBe('Google español');
+    expect(voiceId(voice('Mónica', 'es-ES', { voiceURI: '' }))).toBe('Mónica');
+  });
+
+  it('ranks an enhanced or premium download above a compact one', () => {
+    expect(qualityRank('Paulina', enhanced.voiceURI)).toBe(0);
+    expect(qualityRank('Paulina', 'com.apple.voice.premium.es-MX.Paulina')).toBe(0);
+    expect(qualityRank('Paulina', compact.voiceURI)).toBe(1);
+  });
+
+  it('keeps one voice for each name and language, the better download, in the list’s order', () => {
+    expect(uniqueVoices([eddyMx, compact, eddyEs, enhanced, compact])).toEqual([eddyMx, eddyEs, enhanced]);
+    expect(uniqueVoices([enhanced, compact])).toEqual([enhanced]);
+  });
+
+  it('finds the chosen voice by id, telling apart voices with the same name', () => {
+    expect(findChosenVoice([eddyMx, eddyEs], 'es', eddyEs.voiceURI ?? null)).toBe(eddyEs);
+  });
+
+  it('still finds a choice saved by name', () => {
+    expect(findChosenVoice([eddyMx, eddyEs], 'es', 'Eddy')).toBe(eddyMx);
   });
 });

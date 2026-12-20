@@ -94,6 +94,21 @@ export interface SpeechEvents {
     readonly voice: string | null;
     readonly voiceLang: string | null;
   };
+  /**
+   * What became of something handed to the browser to say: it started, it
+   * ended, or it failed. `error` is the browser's error code (`canceled` when
+   * the voice itself cut it short, which isn't a failure), or `noStart` when
+   * it never started in time or ended without starting.
+   */
+  utterance: {
+    readonly text: string;
+    readonly outcome: 'start' | 'end' | 'error';
+    readonly error: string | null;
+  };
+  /** The voice stopped trying for the page's life after `failures` failures in a row (SPEC: Spoken letters). */
+  speechGaveUp: { readonly failures: number };
+  /** The browser's voice list changed: how many voices it has now, after repeats are dropped. */
+  voices: { readonly count: number };
 }
 
 /**

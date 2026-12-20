@@ -21,6 +21,13 @@
  * - `tap(char)`: in tap mode, taps that letter's key on the keyboard hint as
  *   a finger would (a touch `pointerdown`, then `pointerup`), and returns the
  *   bus events it caused. It throws when no tap keyboard is on screen.
+ * - `longFrames()`: the recent frames that took longer than
+ *   `DEBUG.longFrameMs` (the page's main thread was blocked, and the game
+ *   froze), each with the bus events since the frame before. Each is also
+ *   written to the console as `[chiqui] {"longFrame":{"ms":…,"events":[…]}}`.
+ *   Only a long frame after a normal one counts, so a page drawing about one
+ *   frame a second (a hidden preview pane) logs a few, not one a second. Frames
+ *   aren't timed while the clock is held or the page is hidden.
  *
  * To start a game or type, send key events to the window, as a keyboard
  * would: Space starts, letters are typed, Esc pauses. A key event turns
@@ -33,9 +40,11 @@ import type { FallingLetter } from '../logic/round';
 import { SUNNY, type WeatherView } from '../logic/weather';
 import type { RootState } from '../state/store';
 import { createEventLog, type DebugEvent } from './eventLog';
+import { createLongFrameLog, type FrameSource, type LongFrame } from './longFrames';
 import type { SceneLink } from './sceneLink';
 
 export type { DebugEvent } from './eventLog';
+export type { LongFrame } from './longFrames';
 
 /** A letter on screen, as `letters()` gives it. */
 export type DebugLetter = FallingLetter;
@@ -50,6 +59,7 @@ export interface ChiquiDebug {
   spawn(char: string, x?: number): DebugLetter;
   weather(): WeatherView;
   tap(char: string): DebugEvent[];
+  longFrames(): LongFrame[];
 }
 
 declare global {
@@ -70,10 +80,23 @@ export interface DebugHookOptions {
    * tap keyboard on screen. In the app it sends pointer events to the page.
    */
   readonly tapKey: (letter: Letter) => boolean;
+  /** Animation frames, for the long-frame log; without them, `longFrames()` is always empty. */
+  readonly frames?: FrameSource;
 }
 
-export function createDebugHook({ bus, store, link, write, tapKey }: DebugHookOptions): ChiquiDebug {
+export function createDebugHook({ bus, store, link, write, tapKey, frames }: DebugHookOptions): ChiquiDebug {
   const log = createEventLog(bus, { kept: DEBUG.eventsKept, write });
+  const longFrames =
+    frames === undefined
+      ? null
+      : createLongFrameLog({
+          log,
+          frames,
+          clockHeld: () => link.clockHeld,
+          thresholdMs: DEBUG.longFrameMs,
+          kept: DEBUG.longFramesKept,
+          write,
+        });
 
   const scene = () => {
     const current = link.current();
@@ -119,5 +142,6 @@ export function createDebugHook({ bus, store, link, write, tapKey }: DebugHookOp
       }
       return log.since(before);
     },
+    longFrames: () => longFrames?.latest() ?? [],
   };
 }
