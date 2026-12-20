@@ -1,12 +1,13 @@
-import { Scene, Sound, type GameObjects } from 'phaser';
+import { Scene, Sound, type GameObjects, type Tweens } from 'phaser';
 import { CLOCK, EFFECTS, LOOK, REWARDS, SOUND_EFFECTS, type SoundCue } from '../../config';
 import type { DebuggableScene, SceneLink } from '../../debug/sceneLink';
 import { normalizeKey } from '../../logic/input';
 import { playLayout, type PlayLayout } from '../../logic/layout';
 import type { Letter } from '../../logic/letters';
+import { balloon, fireworksLetter, fireworksSpark, jelly, spinBounce, type Box, type Pose } from '../../logic/fancyMotion';
 import { createRandom } from '../../logic/random';
-import { rewardsRandom } from '../../logic/rewards';
-import { burstCenter, type KeepOut } from '../../logic/starBurst';
+import { rewardsRandom, type FancyEffect } from '../../logic/rewards';
+import { burstCenter, type KeepOut, type Point } from '../../logic/starBurst';
 import { Round, type FallingLetter, type RoundEvent } from '../../logic/round';
 import { SUNNY } from '../../logic/weather';
 import type { EventBus, GameSetup } from '../bus';
@@ -31,6 +32,13 @@ import { reducedMotion, Sky } from '../sky';
  * hit, stars burst out from where the letter was caught, the chime plays
  * (once, when the hit also leveled up), and `cheer` goes out on the bus for
  * React's banner and the voice.
+ *
+ * Fancy hits (SPEC: Rewards, Fancy hits): about 1 hit in 8, the round marks
+ * the hit with an effect, and the caught letter spins and bounces, floats off
+ * like a balloon, bursts into fireworks or wobbles like jelly in place of the
+ * pop, behind the falling letters and a little see-through; `fancyHit` goes
+ * out on the bus. The +1 and the pop sound are the same as for any hit. With
+ * reduced motion there are no fancy effects: the hit pops as usual.
  *
  * The weather (SPEC: Rewards, Weather): the round's clouds, dimming sky and
  * rain are drawn behind the letters by a `Sky`, and each change goes out on
@@ -60,8 +68,10 @@ export class PlayScene extends Scene {
   /** Undoes what `create()` set up; null before `create()` or after it ran. */
   #cleanUp: (() => void) | null = null;
   readonly #texts = new Map<number, GameObjects.Text>();
-  /** Popping, floating and flashing texts that are no longer letters in the game, and a cheer's stars. */
+  /** Popping, floating and flashing texts that are no longer letters in the game, a cheer's stars and fireworks' sparks. */
   readonly #effects = new Set<Effect>();
+  /** The counter tween that moves each fancy effect, so ending the effect early stops it too. */
+  readonly #drivers = new Map<Effect, Tweens.Tween>();
   /** The weather behind the letters; null before `create()`. */
   #sky: Sky | null = null;
 
@@ -238,11 +248,18 @@ export class PlayScene extends Scene {
         case 'spawned':
           this.#addText(event.letter);
           break;
-        case 'hit':
-          this.#pop(event.letter);
+        case 'hit': {
+          const fancy = event.fancy !== null && !reducedMotion() ? event.fancy : null;
+          if (fancy === null) {
+            this.#pop(event.letter);
+          } else {
+            this.#fancy(event.letter, fancy);
+          }
           this.#play('pop');
           this.#bus.emit('hit', { letter: event.letter.letter, score: event.score });
+          if (fancy !== null) this.#bus.emit('fancyHit', { effect: fancy });
           break;
+        }
         case 'miss':
           this.#flash(event.letter);
           this.#play('bonk');
@@ -304,15 +321,103 @@ export class PlayScene extends Scene {
       ease: 'Quad.easeOut',
       onComplete: () => this.#endEffect(text),
     });
+    this.#plusOne(letter.color, text, fontSize);
+  }
 
+  /**
+   * Fancy hit: the letter does `effect` in place of the pop, behind the
+   * falling letters and a little see-through, and the "+1" floats up as for
+   * any hit. Spin and bounce and the balloon stay in the play area.
+   */
+  #fancy(letter: FallingLetter, effect: FancyEffect) {
+    const text = this.#takeText(letter.id);
+    if (text === undefined) return;
+    const { width } = this.scale;
+    const { playHeight, fontSize } = this.#playLayout();
+    const from: Point = { x: letter.x * width, y: letter.y * playHeight };
+    text.setPosition(from.x, from.y).setDepth(FANCY_DEPTH);
+    this.#plusOne(letter.color, from, fontSize);
+    const half = fontSize / 2;
+    const box: Box = { left: half, top: half, right: width - half, bottom: playHeight - half };
+    switch (effect) {
+      case 'spinBounce':
+        this.#drive(text, (t) => spinBounce(t, from, box));
+        break;
+      case 'balloon':
+        this.#drive(text, (t) => balloon(t, from, box, fontSize));
+        break;
+      case 'fireworks':
+        this.#fireworks(text, letter.color, from, fontSize);
+        break;
+      case 'jelly':
+        this.#drive(text, (t) => jelly(t, from));
+        break;
+    }
+  }
+
+  /**
+   * Fireworks: the letter swells and is gone as sparks in its color, with the
+   * letters' outline, fly out and fall. Like a cheer's stars, the sparks
+   * burst from a center moved just enough to keep their ring on screen and
+   * clear of the sun and the pause button's corner.
+   */
+  #fireworks(text: GameObjects.Text, color: string, from: Point, fontSize: number) {
+    const { sparks, sparkOfFontSize, reachOfFontSize, dropOfFontSize } = REWARDS.fancy.fireworks;
+    this.#drive(text, (t) => fireworksLetter(t, from));
+    const radius = Math.max(2, fontSize * sparkOfFontSize);
+    const outline = Math.max(1, Math.round(radius * 0.4));
+    const reach = fontSize * reachOfFontSize;
+    const center = burstCenter(
+      from,
+      reach + radius + outline,
+      this.scale.width,
+      this.#playLayout().playHeight,
+      this.#keepOut(),
+    );
+    for (let i = 0; i < sparks; i += 1) {
+      const spark = this.add
+        .circle(center.x, center.y, radius, hexColor(color))
+        .setStrokeStyle(outline, hexColor(LOOK.outline))
+        .setDepth(FANCY_DEPTH);
+      this.#effects.add(spark);
+      this.#drive(spark, (t) => fireworksSpark(t, center, i, sparks, reach, fontSize * dropOfFontSize));
+    }
+  }
+
+  /**
+   * Moves a fancy effect through `pose` over `REWARDS.fancy.ms`, at the fancy
+   * effects' see-through, then ends it.
+   */
+  #drive(effect: GameObjects.Text | GameObjects.Arc, pose: (t: number) => Pose) {
+    const apply = (t: number) => {
+      const p = pose(t);
+      effect
+        .setPosition(p.x, p.y)
+        .setAngle(p.angle)
+        .setScale(p.scaleX, p.scaleY)
+        .setAlpha(p.alpha * REWARDS.fancy.alpha);
+    };
+    apply(0);
+    const driver = this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: REWARDS.fancy.ms,
+      onUpdate: (tween) => apply(tween.getValue() ?? 1),
+      onComplete: () => this.#endEffect(effect),
+    });
+    this.#drivers.set(effect, driver);
+  }
+
+  /** A "+1" in the letter's color floats up from `at` and fades, as for every hit. */
+  #plusOne(color: string, at: Point, fontSize: number) {
     const plusOne = this.add
-      .text(text.x, text.y, '+1', { fontFamily: LOOK.fontFamily, fontStyle: 'bold', color: letter.color })
+      .text(at.x, at.y, '+1', { fontFamily: LOOK.fontFamily, fontStyle: 'bold', color })
       .setOrigin(0.5);
     styleText(plusOne, fontSize * EFFECTS.plusOneSize);
     this.#effects.add(plusOne);
     this.tweens.add({
       targets: plusOne,
-      y: text.y - fontSize * EFFECTS.plusOneRise,
+      y: at.y - fontSize * EFFECTS.plusOneRise,
       duration: EFFECTS.plusOneMs,
       ease: 'Cubic.easeOut',
     });
@@ -389,7 +494,7 @@ export class PlayScene extends Scene {
     }
   }
 
-  /** What a cheer's stars keep clear of, in device pixels: the sun, and the pause button's corner. */
+  /** What a cheer's stars and fireworks' sparks keep clear of, in device pixels: the sun, and the pause button's corner. */
   #keepOut(): KeepOut[] {
     const { inset, size } = REWARDS.stars.cornerButtonCss;
     const cssPixel = this.scale.zoom > 0 ? 1 / this.scale.zoom : 1;
@@ -449,6 +554,8 @@ export class PlayScene extends Scene {
 
   #endEffect(effect: Effect) {
     this.#effects.delete(effect);
+    this.#drivers.get(effect)?.stop();
+    this.#drivers.delete(effect);
     this.tweens.killTweensOf(effect);
     effect.destroy();
   }
@@ -499,10 +606,13 @@ export class PlayScene extends Scene {
 }
 
 /** Something drawn for an effect only, after its letter left the game. */
-type Effect = GameObjects.Text | GameObjects.Star;
+type Effect = GameObjects.Text | GameObjects.Star | GameObjects.Arc;
 
 /** A cheer's stars draw over the letters, which are at depth 0. */
 const STAR_DEPTH = 10;
+
+/** A fancy hit's letter and sparks draw behind the falling letters, and in front of the sky (`sky.ts`). */
+const FANCY_DEPTH = -5;
 
 /** A `#rrggbb` color as the number Phaser's shapes take. */
 function hexColor(color: string): number {

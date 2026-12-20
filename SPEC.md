@@ -60,7 +60,8 @@ Use the current RTK conventions: `createSlice`, a typed store, typed hooks via `
 - In tap mode the keyboard hint sends `keyTapped` with the letter when a key is tapped. The scene treats it exactly as a key press of that letter: a hit, or a wrong key. It is the only new way in; nothing else about the scene's input changes. `start` also tells the scene which keyboard the game shows (none, the hint, or tap mode's bigger one), since the play area ends at its top.
 - The scene emits `weather` with the cloud count and whether it's raining whenever either changes (see Rewards, Weather). The adapter leaves it on the bus; it's for the debug event log and the analytics.
 - The scene emits `cheer` with the phrase's key and the game's hit count on every 10th hit of a game, just after the hit (and its level-up, if any; see Rewards). The adapter leaves it on the bus: React's cheer banner listens for it there, as the keyboard hint does for `targetChanged`, and so do the voice, which says the phrase, and the analytics, which count cheers.
-- **(v2)** The scene emits `fancyHit` with the effect's name when a caught letter gets a fancy effect (see Rewards). It emits `calmDown` when key mashing starts a calm down and `calmOver` when it ends (see Mechanics); the adapter counts calm downs in the `session` slice, and the keyboard hint dims between the two. `fancyHit` is for the debug event log and the analytics.
+- The scene emits `fancyHit` with the effect's name (`spinBounce`, `balloon`, `fireworks` or `jelly`) just after the hit, when a caught letter gets a fancy effect (see Rewards). None comes with reduced motion, which plays no fancy effects. The adapter leaves it on the bus; it's for the debug event log.
+- **(v2)** The scene emits `calmDown` when key mashing starts a calm down and `calmOver` when it ends (see Mechanics); the adapter counts calm downs in the `session` slice, and the keyboard hint dims between the two.
 
 ### Pure logic (no Phaser or React imports, fully unit-tested)
 
@@ -72,7 +73,7 @@ Use the current RTK conventions: `createSlice`, a typed store, typed hooks via `
 - Building letter sets, including "my name".
 - Letter-name tables for speech, Spanish and English.
 - The weather: the cloud count, the rain and the sky's color (`src/logic/weather.ts`).
-- Rewards: when a hit is a cheer and which phrase comes next, from the rewards' own seeded stream (`src/logic/rewards.ts`); **(v2)** which fancy effect comes next. Where a cheer's stars burst from (`src/logic/starBurst.ts`) and where its banner sits (`cheerBand` in `src/logic/layout.ts`), both clear of the sun and the pause button.
+- Rewards: when a hit is a cheer and which phrase comes next, and when a hit is fancy and which effect comes next, from the rewards' own seeded stream (`src/logic/rewards.ts`). How each fancy effect moves, as a function of time (`src/logic/fancyMotion.ts`). Where a cheer's stars burst from (`src/logic/starBurst.ts`) and where its banner sits (`cheerBand` in `src/logic/layout.ts`), both clear of the sun and the pause button.
 - Whether tap mode is on, from the setting, the pointer and whether a physical letter key has been pressed (`src/logic/tapMode.ts`), and the tap keyboard's size (`src/logic/layout.ts`).
 - Building an analytics row from a game or a session, and checking it (`src/logic/analytics.ts`).
 
@@ -186,7 +187,7 @@ No background music in v1.
 
 ## Rewards (v2)
 
-Small, frequent rewards for catching letters, and a gentle sign for missing them (the weather and the cheer are in; fancy hits are still v2). Every number here (how often, how long, how many) lives in `src/config.ts`. Choices that look random (which phrase, which effect) come from a seeded stream of their own, made from the game's seed, so adding them doesn't change which letters fall for a given seed. With reduced motion asked for, the movement is toned down: no fancy effects, and the stars and clouds fade in rather than fly.
+Small, frequent rewards for catching letters, and a gentle sign for missing them (the cheer, the fancy hits and the weather). Every number here (how often, how long, how many) lives in `src/config.ts`. Choices that look random (which phrase, which effect) come from a seeded stream of their own, made from the game's seed, so adding them doesn't change which letters fall for a given seed. With reduced motion asked for, the movement is toned down: no fancy effects, and the stars and clouds fade in rather than fly.
 
 ### Cheer every 10 hits
 
@@ -199,10 +200,11 @@ Small, frequent rewards for catching letters, and a gentle sign for missing them
 
 ### Fancy hits
 
-- About 1 hit in 8, a caught letter does something fun in place of the normal pop. Never twice in a row, and never on a cheer's hit, which has its stars.
-- The effects, each about 1.5 seconds: **spin and bounce** (it spins and bounces off the play area's edges a few times, then fades); **balloon** (it floats up, swaying, and fades near the top); **fireworks** (it bursts into sparks in its own color); **jelly** (it swells and wobbles, then shrinks away).
+- About 1 hit in 8, a caught letter does something fun in place of the normal pop. Never twice in a row, and never on a cheer's hit, which has its stars. Which effect is from the rewards' stream, any one but the last.
+- The effects, each about 1.5 seconds: **spin and bounce** (it spins and bounces off the play area's edges a few times, then fades); **balloon** (it floats up, swaying, and fades near the top); **fireworks** (it bursts into sparks in its own color, which keep on screen and clear of the sun and the pause button, as a cheer's stars do); **jelly** (it swells and wobbles, then shrinks away).
 - The +1 and the pop sound are the same as for any hit. A fancy letter draws behind the falling letters and is a little see-through, so it never hides one, and it's gone from the game's letters the moment it's caught: it can't be caught again or missed.
-- It all happens in the scene; nothing per frame goes into Redux.
+- It all happens in the scene; nothing per frame goes into Redux. The round marks the hit as fancy, and the scene emits `fancyHit` with the effect's name.
+- With reduced motion the letter pops as usual, and no `fancyHit` comes.
 
 ### Weather
 

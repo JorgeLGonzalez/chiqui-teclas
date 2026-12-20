@@ -7,11 +7,14 @@
  *   game's hit count, not the hits toward the next level, so a level that
  *   drops doesn't delay it.
  * - Its phrase rotates through `CHEER_PHRASES` without repeating the last one.
+ * - About 1 other hit in 8 is fancy (SPEC: Rewards, Fancy hits): never two
+ *   in a row, and never a cheer's hit, which has its stars. Its effect is any
+ *   of `FANCY_EFFECTS` but the last one.
  *
- * Choices that look random (which phrase) come from a seeded stream of their
- * own, made from the game's seed by `rewardsRandom()`, so they never take a
- * draw from the letters' stream: a given seed drops the same letters with or
- * without rewards. Fancy hits (Task 16) will draw from the same stream.
+ * Choices that look random (which phrase, whether a hit is fancy and which
+ * effect) come from a seeded stream of their own, made from the game's seed
+ * by `rewardsRandom()`, so they never take a draw from the letters' stream:
+ * a given seed drops the same letters with or without rewards.
  */
 import { REWARDS } from '../config';
 import { createRandom, type Random } from './random';
@@ -20,22 +23,32 @@ import { createRandom, type Random } from './random';
 export const CHEER_PHRASES = ['great', 'fantastic', 'star', 'fast', 'keepGoing', 'eso'] as const;
 export type CheerPhrase = (typeof CHEER_PHRASES)[number];
 
+/** What a fancy hit's letter does in place of the normal pop; the scene draws each. */
+export const FANCY_EFFECTS = ['spinBounce', 'balloon', 'fireworks', 'jelly'] as const;
+export type FancyEffect = (typeof FANCY_EFFECTS)[number];
+
 export interface Rewards {
   /** Hits this game. */
   readonly hits: number;
   /** The last cheer's phrase, or null before the first. */
   readonly lastPhrase: CheerPhrase | null;
+  /** The last fancy hit's effect, or null before the first. */
+  readonly lastEffect: FancyEffect | null;
+  /** Whether the last hit was fancy, so this one can't be. */
+  readonly lastWasFancy: boolean;
 }
 
 export interface HitReward {
   readonly rewards: Rewards;
   /** The phrase when this hit is a cheer, otherwise null. */
   readonly cheer: CheerPhrase | null;
+  /** The effect when this hit is fancy, otherwise null. Never both a cheer and fancy. */
+  readonly fancy: FancyEffect | null;
 }
 
-/** The rewards at the start of a game: no hits, no cheer yet. */
+/** The rewards at the start of a game: no hits, no cheer or fancy hit yet. */
 export function startRewards(): Rewards {
-  return { hits: 0, lastPhrase: null };
+  return { hits: 0, lastPhrase: null, lastEffect: null, lastWasFancy: false };
 }
 
 /**
@@ -68,16 +81,32 @@ export function nextPhrase(random: Random, last: CheerPhrase | null): CheerPhras
   return random.pick(CHEER_PHRASES.filter((phrase) => phrase !== last));
 }
 
+/** The next fancy hit's effect: any one but `last`, each equally likely. */
+export function nextEffect(random: Random, last: FancyEffect | null): FancyEffect {
+  return random.pick(FANCY_EFFECTS.filter((effect) => effect !== last));
+}
+
 /**
- * A hit: one more for the game's count, and a cheer with a new phrase when
- * the count reaches the next multiple of `REWARDS.hitsPerCheer`. Draws from
- * `random` only on a cheer.
+ * A hit: one more for the game's count, and then one of
+ *
+ * - a cheer with a new phrase, when the count reaches the next multiple of
+ *   `REWARDS.hitsPerCheer`;
+ * - a fancy effect, with a chance of `REWARDS.fancy.chance`, unless the last
+ *   hit was fancy;
+ * - nothing else.
+ *
+ * Draws from `random` on a cheer (the phrase) and on a hit that may be fancy
+ * (whether it is, and its effect when it is); not on the hit after a fancy one.
  */
 export function rewardAfterHit(rewards: Rewards, random: Random): HitReward {
   const hits = rewards.hits + 1;
-  if (!isCheerHit(hits)) {
-    return { rewards: { ...rewards, hits }, cheer: null };
+  if (isCheerHit(hits)) {
+    const cheer = nextPhrase(random, rewards.lastPhrase);
+    return { rewards: { ...rewards, hits, lastPhrase: cheer, lastWasFancy: false }, cheer, fancy: null };
   }
-  const cheer = nextPhrase(random, rewards.lastPhrase);
-  return { rewards: { hits, lastPhrase: cheer }, cheer };
+  if (rewards.lastWasFancy || random.next() >= REWARDS.fancy.chance) {
+    return { rewards: { ...rewards, hits, lastWasFancy: false }, cheer: null, fancy: null };
+  }
+  const fancy = nextEffect(random, rewards.lastEffect);
+  return { rewards: { ...rewards, hits, lastEffect: fancy, lastWasFancy: true }, cheer: null, fancy };
 }

@@ -5,8 +5,8 @@
  *
  * `targetChanged` and `cheer` are not mirrored: the keyboard hint and the
  * cheer banner listen to the bus.
- * Nor are `sound`, `speak` and `weather`, which are only for the debug event
- * log; the scene draws the weather itself.
+ * Nor are `sound`, `speak`, `weather` and `fancyHit`, which are only for the
+ * debug event log; the scene draws the weather and the fancy hits itself.
  */
 import type { EventBus } from '../game/bus';
 import { gameOver, hit, leveledUp, missed, wrongKey } from './sessionSlice';

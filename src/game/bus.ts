@@ -10,7 +10,7 @@ import type { Mode, SoundCue } from '../config';
 import type { KeyboardKind } from '../logic/layout';
 import type { Language } from '../logic/letterNames';
 import type { Letter } from '../logic/letters';
-import type { CheerPhrase } from '../logic/rewards';
+import type { CheerPhrase, FancyEffect } from '../logic/rewards';
 import type { Target } from '../logic/round';
 import type { WeatherView } from '../logic/weather';
 import type { LetterCase } from '../state/settingsSlice';
@@ -49,6 +49,12 @@ export interface SceneEvents {
    * banner shows the phrase and the voice says it.
    */
   cheer: { readonly phrase: CheerPhrase; readonly hits: number };
+  /**
+   * The hit just before it was fancy (SPEC: Rewards, Fancy hits): the caught
+   * letter does `effect` in place of the normal pop. None with reduced
+   * motion, which plays no fancy effects. Nothing listens but the debug event log.
+   */
+  fancyHit: { readonly effect: FancyEffect };
   gameOver: { readonly mode: Mode; readonly score: number };
   /** The lowest letter on screen and its color, for the keyboard hint; nulls when there is none. */
   targetChanged: Target;
