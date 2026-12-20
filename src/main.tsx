@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { App } from './App.tsx';
+import { startBrowserUsage } from './analytics/browser.ts';
 import { playThroughSilentMode } from './audio/session.ts';
 import { speakCaughtLetters, speech } from './audio/speech.ts';
 import { LOOK } from './config.ts';
@@ -31,6 +32,8 @@ watchDevice({ store, keys: window, matchMedia: (query) => window.matchMedia(quer
 if (run.debug) {
   installDebugHook(gameBus, store);
 }
+// Usage rows for the family's sheet; off in dev, with ?debug=1 (logged instead), and more (SPEC: Analytics).
+startBrowserUsage(store, gameBus, run);
 // Before any sound: play through the iPad's Silent Mode, as a video does.
 playThroughSilentMode(navigator);
 // The voice: its list loads now, and it says each caught letter's name.

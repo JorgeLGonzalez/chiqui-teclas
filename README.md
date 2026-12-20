@@ -47,6 +47,10 @@ Add `?seed=123` to replay the same game, `?speed=10` to speed it up, and
      keyboard hint grows into the keyboard your child taps. **Automático** turns
      it on for a touch screen until a letter is typed on a real keyboard; **Sí**
      and **No** set it either way.
+   - **Enviar estadísticas de uso a la familia** (usage stats, on by default):
+     when and how long the game is played goes to the family's Google Sheet
+     (see [Usage analytics](#usage-analytics)). No names and nothing typed for
+     **Mi nombre**: only that that set was chosen. Turn it off and nothing is sent.
 3. Press **Listo** (Done). Your child presses Space, or taps the big Play button.
 
 To stop, press **Esc**, or in tap mode tap the pause button in the top-right
@@ -80,6 +84,70 @@ Safari on the iPad can't hold the game in full screen, so use the iPad's
 The game needs a keyboard connected to the iPad: the on-screen keyboard
 isn't supported yet. If there's no sound, tap the big Play button: on an iPad,
 a key press may not count as permission to play sound, but a tap does.
+
+## Usage analytics
+
+The game sends a few rows to a Google Sheet: when a session starts and ends
+(the page shown, then hidden), and each game's counts. The full list of fields
+is in [`SPEC.md`](SPEC.md#analytics). Nothing is sent until the sheet's web app
+URL is in `src/config.ts`, and never in dev, with `?debug=1` (the rows are
+logged to the console as `analytics` lines instead), under automation, when the
+browser sends Global Privacy Control, or when Setup turns usage stats off.
+
+### Setting up the sheet (once)
+
+Everything below works on a phone in a web browser (Safari or Chrome), not the
+Sheets app; on a computer the steps are the same. On a phone, the Apps Script
+editor needs the desktop site: in Safari tap **aA** in the address bar, then
+**Request Desktop Website**; in Chrome tap **⋮**, then check **Desktop site**.
+
+1. **Make the sheet.** With the desktop site on, go to https://sheets.new,
+   signed in to the Google account that should own the data. A blank spreadsheet opens. Tap its name
+   (**Untitled spreadsheet**) and call it `Chiqui Teclas usage`.
+2. **Add the script.**
+   1. In the sheet's menu choose **Extensions → Apps Script**. The editor opens in a new tab with a
+      file called `Code.gs`.
+   2. Tap **Untitled project** at the top and name it `Chiqui Teclas usage`.
+   3. In another tab, open
+      https://raw.githubusercontent.com/JorgeLGonzalez/chiqui-teclas/main/analytics/apps-script.js,
+      select all of it and copy it.
+   4. Back in the editor, select everything in `Code.gs`, delete it, paste the
+      script, and tap the save (disk) icon.
+   5. In the toolbar's function list, pick **setUp**, then tap **Run**. Google
+      asks for permission: **Review permissions**, pick the account, then on
+      "Google hasn't verified this app" tap **Advanced**, then **Go to Chiqui
+      Teclas usage (unsafe)**, then **Allow**. (It's your own script; it can
+      only reach this spreadsheet.) The log says "Execution completed", and the
+      sheet now has a **Usage** tab with a header row.
+3. **Deploy it as a web app anyone can reach.**
+   1. Tap **Deploy → New deployment**.
+   2. Tap the gear next to **Select type** and choose **Web app**.
+   3. Description: `v1`. **Execute as:** **Me**. **Who has access:**
+      **Anyone** (not "Anyone with Google account": the game's visitors aren't
+      signed in).
+   4. Tap **Deploy**. Copy the **Web app URL**; it starts with
+      `https://script.google.com/macros/s/` and ends with `/exec`.
+   5. Check it: open that URL in a new tab. It should say
+      `Chiqui Teclas usage: ok`.
+4. **Put the URL in `src/config.ts`.** On GitHub, open
+   https://github.com/JorgeLGonzalez/chiqui-teclas/edit/main/src/config.ts,
+   find `ANALYTICS` near the end, and paste the URL between the quotes of
+   `url: ''`. Tap **Commit changes…**, choose **Create a new branch for this
+   commit and start a pull request**, then **Propose changes** and **Create
+   pull request**. Merge it once its check passes; the site deploys by itself.
+5. **See it work.** Open the game (without `?debug=1`), play a short game, then
+   switch to another app. Within a minute the **Usage** tab has a
+   `session_start`, a `game_end` and a `session_end` row.
+
+Times show in the spreadsheet's time zone: on the desktop site, **File →
+Settings → Time zone** (for Puerto Rico, `(GMT-04:00) Puerto Rico`).
+
+### Changing the script later
+
+After `analytics/apps-script.js` changes, paste it into the editor again as in
+step 2, save, then **Deploy → Manage deployments**, tap the pencil, set
+**Version** to **New version**, and tap **Deploy**. The URL stays the same, so
+`src/config.ts` doesn't change. (A **New deployment** would make a new URL.)
 
 ## Manual checklist
 
@@ -168,3 +236,6 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
       the ring/silent switch on and off.
 - [ ] The pause button in the top-right corner pauses, and **Seguir** resumes.
 - [ ] Rotate mid-game: the keyboard resizes and the letters stay in place.
+- [ ] Usage rows reach the sheet: a `session_start` when the game opens, a
+      `game_end` after quitting a game, and a `session_end` when the app is
+      closed from the app switcher and when the screen locks.
