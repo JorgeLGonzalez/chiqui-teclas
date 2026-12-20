@@ -219,7 +219,11 @@ describe('createSpeech', () => {
     speech.start();
     synth?.load([compact, enhanced, compact]);
     expect(speech.voices('es')).toEqual([enhanced]);
-    expect(named('voices')).toEqual([{ count: 0 }, { count: 1 }]);
+    const uri = (v: VoiceInfo) => `Paulina|es-MX|${v.voiceURI ?? ''}`;
+    expect(named('voices')).toEqual([
+      { listed: 0, count: 0, voices: [] },
+      { listed: 3, count: 1, voices: [uri(compact), uri(enhanced), uri(compact)] },
+    ]);
   });
 
   it('keeps the last list when the browser lists no voices for a moment', () => {

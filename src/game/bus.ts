@@ -107,8 +107,12 @@ export interface SpeechEvents {
   };
   /** The voice stopped trying for the page's life after `failures` failures in a row (SPEC: Spoken letters). */
   speechGaveUp: { readonly failures: number };
-  /** The browser's voice list changed: how many voices it has now, after repeats are dropped. */
-  voices: { readonly count: number };
+  /**
+   * The browser's voice list changed: how many voices it listed, how many
+   * are left once repeats are dropped, and its Spanish and English voices as
+   * the browser listed them, repeats and all, each as `name|lang|voiceURI`.
+   */
+  voices: { readonly listed: number; readonly count: number; readonly voices: readonly string[] };
 }
 
 /**

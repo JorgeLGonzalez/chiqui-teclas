@@ -30,7 +30,8 @@
  *   speech has started.
  * - **Debug log.** Each thing the voice is asked to say goes on the bus as a
  *   `speak` event, with the voice chosen; what became of it as `utterance`;
- *   giving up as `speechGaveUp`; and each voice list as `voices`. Agents can
+ *   giving up as `speechGaveUp`; and each voice list as `voices`, with
+ *   its Spanish and English voices as the browser listed them. Agents can
  *   check it without hearing it.
  *
  * No React, Phaser or store here; tests pass fakes for the browser's parts.
@@ -306,11 +307,18 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
   /** Takes the browser's current list; says what was waiting once its language is decided. */
   const update = (done: boolean) => {
     if (synth !== null) {
-      const list = uniqueVoices(synth.getVoices());
+      const listed = synth.getVoices();
+      const list = uniqueVoices(listed);
       // iPad Safari can list no voices for a moment as its list changes:
       // keep the last full list then, so Setup's warning doesn't flicker.
       if (list.length > 0 || voices.length === 0) voices = list;
-      deps.bus.emit('voices', { count: list.length });
+      deps.bus.emit('voices', {
+        listed: listed.length,
+        count: list.length,
+        voices: listed
+          .filter((voice) => /^(es|en)([-_]|$)/i.test(voice.lang))
+          .map((voice) => `${voice.name}|${voice.lang}|${voice.voiceURI ?? ''}`),
+      });
     }
     ranked.clear();
     if (done || voices.length > 0) settled = true;
