@@ -6,7 +6,7 @@
  *
  * No Phaser import, so the bus and the adapter can be unit-tested in Node.
  */
-import type { Mode } from '../config';
+import type { Mode, SoundCue } from '../config';
 import type { Letter } from '../logic/letters';
 import type { LetterCase } from '../state/settingsSlice';
 
@@ -18,6 +18,8 @@ export interface GameSetup {
   readonly letterCase: LetterCase;
   /** Whether the keyboard hint is shown; the play area ends above the space it takes. */
   readonly keyboardHint: boolean;
+  /** Whether sound effects play (the Setup's sound setting). */
+  readonly sound: boolean;
   /** Seeds the game's random generator (`?seed=`). */
   readonly seed: number;
   /** Game seconds per real second (`?speed=`); 1 is normal time. */
@@ -36,6 +38,12 @@ export interface SceneEvents {
   gameOver: { readonly mode: Mode; readonly score: number };
   /** The lowest letter on screen, for the keyboard hint; null when there is none. */
   targetChanged: { readonly letter: Letter | null };
+  /**
+   * A sound effect was played, with sound on: one for each hit, miss, wrong
+   * key, level-up and game over. Nothing listens but the debug event log, so
+   * agents can check sounds without hearing them.
+   */
+  sound: { readonly cue: SoundCue };
 }
 
 /**

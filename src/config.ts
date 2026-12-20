@@ -167,6 +167,26 @@ export const EFFECTS = {
 } as const;
 
 /**
+ * The sound effects (SPEC: Audio, Sound effects), one for each cue. The files
+ * in `public/sounds/` are made by `scripts/sounds.ts` (`npm run sounds`).
+ * `volume` is how loud each plays, out of 1. Not in the spec; tunable.
+ */
+export const SOUND_EFFECTS = {
+  /** A hit. */
+  pop: { file: 'sounds/pop.wav', volume: 0.5 },
+  /** A miss. */
+  bonk: { file: 'sounds/bonk.wav', volume: 0.6 },
+  /** A wrong key: quieter than the rest, since it isn't a mistake that matters. */
+  boop: { file: 'sounds/boop.wav', volume: 0.35 },
+  /** A level-up. */
+  chime: { file: 'sounds/chime.wav', volume: 0.5 },
+  /** Game over (Reto only). */
+  gameOver: { file: 'sounds/gameOver.wav', volume: 0.55 },
+} as const;
+
+export type SoundCue = keyof typeof SOUND_EFFECTS;
+
+/**
  * Run settings from the page's URL (SPEC: Built for AI agents, Repeatable
  * games). `?seed=` and `?speed=` replace the defaults, so any run can be
  * replayed exactly.

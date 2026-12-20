@@ -11,6 +11,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "sounds": "node scripts/make-sounds.ts",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",

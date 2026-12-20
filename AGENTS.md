@@ -32,6 +32,9 @@ at most.
 - `src/logic/`: pure logic. No Phaser, React or DOM imports. Fully unit-tested.
 - `src/state/`: Redux Toolkit store, slices, typed hooks, listener middleware.
 - `src/game/`: Phaser only. The play scene, its effects and sounds.
+- `src/audio/`: the shared audio unlock (`unlock.ts`), for sound effects and speech.
+- `scripts/`: Node scripts. `sounds.ts` synthesizes the sound effects into
+  `public/sounds/` (`npm run sounds`).
 - `src/ui/`: React screens (title, setup, pause, game over, HUD, keyboard hint).
 - `src/debug/`: the `?debug=1` hook (`window.__chiqui`) and event log.
 - `e2e/`: the one Playwright smoke test.

@@ -1,5 +1,5 @@
-import { Scene, type GameObjects } from 'phaser';
-import { CLOCK, EFFECTS, LOOK } from '../../config';
+import { Scene, Sound, type GameObjects } from 'phaser';
+import { CLOCK, EFFECTS, LOOK, SOUND_EFFECTS, type SoundCue } from '../../config';
 import type { DebuggableScene, SceneLink } from '../../debug/sceneLink';
 import { normalizeKey } from '../../logic/input';
 import { playLayout, type PlayLayout } from '../../logic/layout';
@@ -21,6 +21,11 @@ import type { EventBus, GameSetup } from '../bus';
  * its own bright color with a dark outline; a hit pops the letter and floats
  * a "+1", and a miss flashes it. The effects run on real frames and change
  * nothing in the game, so they never affect a replay.
+ *
+ * Sound (SPEC: Audio, Sound effects): a pop, bonk, boop, chime or game-over
+ * sound for each hit, miss, wrong key, level-up and game over, unless the
+ * setup turns sound off. Each cue is also sent on the bus as `sound`, for the
+ * debug event log. `createGame` unlocks the audio on the first gesture.
  *
  * Game time runs at `setup.speed` times real time (`?speed=`). It also
  * attaches a handle to the scene link for the `?debug=1` hook, which can hold
@@ -78,6 +83,16 @@ export class PlayScene extends Scene {
     this.#retired = true;
     this.#stopBus();
     this.#cleanUp?.();
+  }
+
+  /** Loads the sound effects; Phaser runs `create()` once they're in. */
+  preload() {
+    if (this.#retired) {
+      return;
+    }
+    for (const [cue, { file }] of Object.entries(SOUND_EFFECTS)) {
+      this.load.audio(cue, `${import.meta.env.BASE_URL}${file}`);
+    }
   }
 
   create() {
@@ -190,20 +205,25 @@ export class PlayScene extends Scene {
           break;
         case 'hit':
           this.#pop(event.letter);
+          this.#play('pop');
           this.#bus.emit('hit', { letter: event.letter.letter, score: event.score });
           break;
         case 'miss':
           this.#flash(event.letter);
+          this.#play('bonk');
           this.#bus.emit('miss', { letter: event.letter.letter, lives: event.lives, level: event.level });
           break;
         case 'wrongKey':
+          this.#play('boop');
           this.#bus.emit('wrongKey', { key: event.key });
           break;
         case 'levelUp':
+          this.#play('chime');
           this.#bus.emit('levelUp', { level: event.level });
           break;
         case 'gameOver':
           this.#clearTexts({ keepEffects: true });
+          this.#play('gameOver');
           this.#bus.emit('gameOver', { mode: event.mode, score: event.score });
           break;
         case 'targetChanged':
@@ -276,6 +296,21 @@ export class PlayScene extends Scene {
       ],
       onComplete: () => this.#endEffect(text),
     });
+  }
+
+  /**
+   * Plays a sound effect, unless the setup turned sound off, and logs the cue
+   * on the bus. While the audio is still locked (no gesture yet) the cue is
+   * logged but not played: a Web Audio sound started then would only wait,
+   * and every waiting sound would play at once on the first tap.
+   */
+  #play(cue: SoundCue) {
+    if (this.#setup?.sound !== true) return;
+    this.#bus.emit('sound', { cue });
+    const { sound } = this;
+    const locked = sound instanceof Sound.WebAudioSoundManager && sound.context.state !== 'running';
+    if (locked || !this.cache.audio.exists(cue)) return;
+    sound.play(cue, { volume: SOUND_EFFECTS[cue].volume });
   }
 
   /** Takes a letter's text out of the game's letters, to become an effect. */
