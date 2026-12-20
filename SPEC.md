@@ -1,12 +1,15 @@
-# Chiqui Teclas: v1 spec
+# Chiqui Teclas: spec
 
-A browser game that teaches young kids where the letters are on a keyboard. Letters fall from the top of the screen; type each one before it reaches the bottom. It's a static site with no backend.
+A browser game that teaches young kids where the letters are on a keyboard. Letters fall from the top of the screen; type each one, or tap its key on the game's own keyboard, before it reaches the bottom. It's a static site: no server of its own, only a Google Sheet that collects usage rows (see Analytics).
+
+**Versions.** v1 is built and tagged `v1.0`. v2 is in progress: anything marked **(v2)** isn't built until its task merges, and its task's PR removes the mark. The v2 tasks are the issues in the [v2 milestone](https://github.com/JorgeLGonzalez/chiqui-teclas/milestone/1); ideas for after v2 are in the [Later milestone](https://github.com/JorgeLGonzalez/chiqui-teclas/milestone/2).
 
 ## Players and devices
 
 - **Primary player:** a 5-year-old in a Puerto Rican family who speaks Spanish first and is becoming bilingual. A parent sets the game up, and the child plays.
-- **Devices:** laptops and Chromebooks with a physical keyboard, and iPads with a physical keyboard.
-- **iPad with no keyboard:** not in v1; see the roadmap. The game exists to teach the physical keyboard, and the iPad's on-screen keyboard covers half the screen and has a different layout.
+- **Devices:** an iPad with no keyboard is the main target from v2 on: she uses one all the time and may not have a physical keyboard. Laptops, Chromebooks and iPads with a physical keyboard are still supported.
+- **iPad with no keyboard (v2):** played in tap mode (see Input), on the game's own keyboard. The iPad's on-screen keyboard isn't used: it appears only for a focused text field, covers half the screen, has a different layout, and brings autocorrect and dictation with it.
+- **Phones:** not supported. The game may run, but its keys are too small for a child's finger and nothing is designed or tested for a phone.
 
 ## Stack
 
@@ -21,6 +24,7 @@ A browser game that teaches young kids where the letters are on a keyboard. Lett
 | Tests | Vitest |
 | Hosting | GitHub Pages, deployed by GitHub Actions on push to `main` |
 | Storage | `localStorage` only |
+| Usage analytics (v2) | A Google Sheet, written by a Google Apps Script web app; the game sends it rows with `navigator.sendBeacon` |
 
 Start from Phaser's official React + TypeScript + Vite template if it's still maintained, since it already handles mounting Phaser inside React (including React StrictMode's double mount). Check the current Phaser docs rather than relying on memory, because the API differs between major versions.
 
@@ -34,7 +38,7 @@ Start from Phaser's official React + TypeScript + Vite template if it's still ma
 
 ### Redux slices
 
-- `settings`: language, letter case, letter set (with the name for "My name"), "Keyboard has Ñ", mode, voice timing, sound on/off, keyboard hint on/off. Persisted to `localStorage` by listener middleware. The defaults are Spanish, uppercase, all letters, Ñ off, Relajado, the voice speaking when a letter is caught, sound on and the keyboard hint on. "My name" can only be chosen with a name that makes a set, and the name is kept when another set is chosen.
+- `settings`: language, letter case, letter set (with the name for "My name"), "Keyboard has Ñ", mode, voice timing, sound on/off, keyboard hint on/off, and (v2) tap mode (`auto`, `on` or `off`) and usage stats on/off. Persisted to `localStorage` by listener middleware. The defaults are Spanish, uppercase, all letters, Ñ off, Relajado, the voice speaking when a letter is caught, sound on, the keyboard hint on, tap mode `auto` and usage stats on. "My name" can only be chosen with a name that makes a set, and the name is kept when another set is chosen.
 - `session`: status (`idle | playing | paused | over`), score, lives, level, and counts of misses and wrong keys this game. The scene owns the game's progress, since it needs the level and never reads the store: it runs the scoring logic, and its events carry the results (the score after a hit; lives and level after a miss; the new level; the final score). A wrong key carries nothing and only adds to its count. The slice mirrors them rather than running the rules a second time. Actions that don't fit the status, such as a hit while paused, change nothing.
 - `records`: best score per mode, updated at game over. Persisted.
 
@@ -52,6 +56,8 @@ Use the current RTK conventions: `createSlice`, a typed store, typed hooks via `
 - The adapter leaves `targetChanged` on the bus; the keyboard hint listens there.
 - The scene also emits `sound` with the cue's name each time it plays a sound effect, for the debug event log. Nothing else listens to it, and with sound off it never comes.
 - The voice (`src/audio/speech.ts`, outside the scene) listens for `hit` and says the letter's name, and emits `speak` with the text, the language and the voice chosen each time it is asked to say something, for the debug event log.
+- **(v2)** In tap mode the keyboard hint sends `keyTapped` with the letter when a key is tapped. The scene treats it exactly as a key press of that letter: a hit, or a wrong key. It is the only new way in; nothing else about the scene's input changes.
+- **(v2)** The scene emits `cheer` with the phrase's key on every 10th hit of a game, `fancyHit` with the effect's name when a caught letter gets a fancy effect, and `weather` with the cloud count and whether it's raining whenever either changes (see Rewards). React's cheer banner listens for `cheer` on the bus, as the keyboard hint does for `targetChanged`; the other two are for the debug event log and the analytics.
 
 ### Pure logic (no Phaser or React imports, fully unit-tested)
 
@@ -62,12 +68,15 @@ Use the current RTK conventions: `createSlice`, a typed store, typed hooks via `
 - Normalizing key input (see Input below).
 - Building letter sets, including "my name".
 - Letter-name tables for speech, Spanish and English.
+- **(v2)** Rewards: when a hit is a cheer, which phrase and which fancy effect come next, and the weather's cloud count (`src/logic/rewards.ts`, `src/logic/weather.ts`).
+- **(v2)** Whether tap mode is on, from the setting, the pointer and whether a physical key has been pressed.
+- **(v2)** Building an analytics row from a game or a session, and checking it.
 
 ## Screens
 
-1. **Title:** "Chiqui Teclas", with "Press Space to play" in the current language. The voice says it too, with a picture of the Space bar, because the player can't read yet. It says it each time the Title appears; on a page that hasn't had a key press or click yet, which the browser wouldn't let speak, it says it just after the first one that doesn't start the game. Leaving the Title stops it. A gear button opens Setup. A big Play button also starts the game with a tap, for iPads where a key press may not unlock sound.
-2. **Setup** (for the parent): mode, letter set (with the "Keyboard has Ñ" toggle), language, uppercase or lowercase, when the voice speaks, keyboard hint on/off, and sound on/off.
-3. **Play:** falling letters, with the score and lives (hearts) in a corner, and the keyboard hint along the bottom. The score and hearts draw over the letters on a see-through dark backing, so they stay readable when a letter falls behind them and the letter still shows.
+1. **Title:** "Chiqui Teclas", with "Press Space to play" in the current language. The voice says it too, with a picture of the Space bar, because the player can't read yet. It says it each time the Title appears; on a page that hasn't had a key press or click yet, which the browser wouldn't let speak, it says it just after the first one that doesn't start the game. Leaving the Title stops it. A gear button opens Setup. A big Play button also starts the game with a tap, for iPads where a key press may not unlock sound. **(v2)** In tap mode the prompt is "Toca para jugar" / "Tap to play", on screen and in the voice, and the Space bar picture is left out.
+2. **Setup** (for the parent): mode, letter set (with the "Keyboard has Ñ" toggle), language, uppercase or lowercase, when the voice speaks, keyboard hint on/off, sound on/off, and (v2) tap mode (Automatic, On or Off) and usage stats on/off.
+3. **Play:** falling letters, with the score and lives (hearts) in a corner, and the keyboard hint along the bottom. The score and hearts draw over the letters on a see-through dark backing, so they stay readable when a letter falls behind them and the letter still shows. **(v2)** The weather's clouds replace the hearts (see Rewards); the HUD keeps the score, and keeps the lives for screen readers. In tap mode the HUD also has a pause button, since there's no Esc to press.
 4. **Pause:** shown automatically when the window loses focus or the tab is hidden. Space resumes, and so does a Keep playing button, for a tap. Esc pauses too. The pause screen has a button back to the title screen, which is how a parent leaves Relajado.
 5. **Game over** (Challenge mode only): score, best score, and "Space to play again", with buttons to play again and to go back to the title screen.
 
@@ -81,9 +90,9 @@ All on-screen text comes in Spanish and English and follows the language setting
 - **Falling:** each letter falls at the level's base speed plus or minus a random amount (a fraction of the base speed, set in the config), but never faster than the fall-speed cap. Speed is in screen heights per second, so it's the same on any screen size.
 - **Screen size:** the game fills the window at any size or shape, with no letterboxing. The scene stores each letter's position as a fraction of the play area, so resizing the window or rotating an iPad mid-game redraws everything in place. Letter size follows the shorter side of the screen, and the bottom of the play area is the top of the keyboard hint: the space for the hint is kept at the bottom whenever the hint is on, and the play area takes the whole height when it's off. The page uses the dynamic viewport height (`dvh`) so iPad Safari's toolbars don't cut it off, and the game draws at the device's pixel ratio so text stays sharp. Phaser's resize scale mode draws one pixel per CSS pixel, which a Retina screen or an iPad blurs, so the game sizes its canvas itself, in device pixels, whenever the window or the pixel ratio changes.
 - **Look:** large bold letters in the Andika font. Each letter gets a random bright color from a palette chosen to stand out on a sky-blue background, like the original game, never a color another letter on screen already has. Each letter has a dark outline so light colors like yellow still read clearly, and a soft shadow. Uppercase by default, with lowercase available in Setup. The React screens use Andika too, and the title is drawn in the letters' colors.
-- **Keyboard hint:** a picture of the keyboard along the bottom of the screen, with the key for the lowest letter lit up, so the child learns where to look. It shows only the letter keys, in QWERTY rows staggered like a real keyboard, labeled in the letter case from Setup. The other keys are quiet, a little lighter than the sky; the lit key takes the falling letter's color and the letters' dark outline, sits a little raised, and glows and gently pulses (it holds still if the device asks for reduced motion). It's a Setup option, on by default, and shows the Spanish layout, with Ñ right after L, when the "Keyboard has Ñ" toggle is on. It's shown while a game is playing or paused. React draws it from the scene's `targetChanged` event, in the space kept for it at the bottom. The tap mode on the roadmap can reuse it as its on-screen keyboard.
+- **Keyboard hint:** a picture of the keyboard along the bottom of the screen, with the key for the lowest letter lit up, so the child learns where to look. It shows only the letter keys, in QWERTY rows staggered like a real keyboard, labeled in the letter case from Setup. The other keys are quiet, a little lighter than the sky; the lit key takes the falling letter's color and the letters' dark outline, sits a little raised, and glows and gently pulses (it holds still if the device asks for reduced motion). It's a Setup option, on by default, and shows the Spanish layout, with Ñ right after L, when the "Keyboard has Ñ" toggle is on. It's shown while a game is playing or paused. React draws it from the scene's `targetChanged` event, in the space kept for it at the bottom. **(v2)** In tap mode it is also the keyboard the child plays on (see Input).
 - **Hit:** a correct key clears the letter that matches it, with a pop (scale up and fade out), a pop sound, and +1 point. A "+1" appears where the letter was, floats up a little and fades out over about half a second.
-- **Miss:** when a letter reaches the bottom, it flashes there, just above the keyboard hint, a soft "bonk" plays, and in Challenge mode the player loses a life.
+- **Miss:** when a letter reaches the bottom, it flashes there, just above the keyboard hint, a soft "bonk" plays, and in Challenge mode the player loses a life. **(v2)** A cloud also comes in (see Rewards, Weather).
 - **Wrong key:** a gentle, neutral "boop" plays so the child knows the key press registered. There's no penalty. Avoid harsh buzzer sounds.
 - **Leveling up:** every 10 hits, play a chime. Fall speed goes up about 10%, the time between letters goes down about 10%, and the most letters allowed on screen goes up by 1, each up to a cap. In Relajado, leveling stops at a low cap and steps back down a level after 3 misses in a row, so it stays relaxed. A hit ends a run of misses, and whenever the level changes, the count of hits toward the next level starts over.
 - **Pausing:** the scene's clock stops while the game is paused or the tab is hidden, so letters don't pour in all at once on resume.
@@ -125,6 +134,17 @@ Numbers, punctuation and a custom letter picker come later (see the roadmap).
 - Call `preventDefault()` on keys the game handles, such as Space so the page doesn't scroll.
 - Esc pauses the game (see Screens).
 
+### Tap mode (v2)
+
+For an iPad with no keyboard. The keyboard hint becomes the keyboard: tapping a key counts as pressing it.
+
+- **When it's on:** the Setup option is Automatic (the default), On or Off. Automatic turns tap mode on when the device's main pointer is a finger (`(pointer: coarse)`), and off for the rest of the page once a physical letter key is pressed, so an iPad with a keyboard plays as in v1. The decision is pure logic.
+- **The keyboard:** in tap mode the hint shows even if Setup turned it off, and it grows so each key is at least 56 CSS pixels tall and as wide as the screen allows, in portrait and landscape. The play area gets the rest of the height, as it does now. The lit key still glows on the lowest letter, so the child can always find the next key to tap.
+- **Tapping:** a key counts on `pointerdown`, not on release, for the same instant feel as keydown. Each finger's touch counts once; holding a key down does nothing more, as with `event.repeat`. Several fingers at once count as several key presses. The tapped key shows a quick press (it sinks a little, then comes back). The hint sends `keyTapped` on the bus, and the scene handles it as that letter's key press: a hit, or a wrong key with its boop.
+- **No browser gestures:** the hint blocks double-tap zoom, text selection, the long-press callout and scrolling (`touch-action: none`, `user-select: none`, `-webkit-touch-callout: none`).
+- **Space and Esc by touch:** the Title's Play button starts a game, a pause button in the HUD pauses it, and the Pause and Game over screens already have buttons.
+- **Sound:** a tap is a user gesture, so it unlocks sound and speech like a key press does.
+
 ## Audio
 
 ### Sound effects
@@ -146,10 +166,38 @@ The first key press, click or tap unlocks audio, as browsers require. On iPad Sa
 - Voice timing: off, or when a letter is caught (the default). Speaking each letter as it appears gets noisy at higher levels, so v1 doesn't offer it. Off silences the voice everywhere, including the Title's "Press Space to play".
 - **The sound setting doesn't silence the voice.** Sound turns off the sound effects only; the voice timing setting alone controls speech. A parent may want letter names without the pops, or the reverse, and each choice sits on its own line in Setup.
 - Choose the best voice installed for the language. If there isn't one, speak nothing and say so in Setup, under the voice setting. Voices load after the page does (the `voiceschanged` event), so wait for them, up to a few seconds, before deciding there isn't one; something asked to be said while they load is said once they come.
-- Don't let speech pile up: cancel speech that hasn't played yet when a new letter needs to be spoken.
+- Don't let speech pile up: cancel speech that hasn't played yet when a new letter needs to be spoken. **(v2)** A cheer waits behind the letter name it follows instead (see Rewards).
 - Browsers speak only after a user gesture, and iPad Safari only once something has been said inside one, so the shared audio unlock says nothing, silently, on each gesture until the page has had one.
 
 No background music in v1.
+
+## Rewards (v2)
+
+Small, frequent rewards for catching letters, and a gentle sign for missing them. Every number here (how often, how long, how many) lives in `src/config.ts`. Choices that look random (which phrase, which effect) come from a seeded stream of their own, made from the game's seed, so adding them doesn't change which letters fall for a given seed. With reduced motion asked for, the movement is toned down: no fancy effects, and the stars and clouds fade in rather than fly.
+
+### Cheer every 10 hits
+
+- On every 10th hit of a game (10, 20, 30…), the scene emits `cheer`. A cheer is pure logic: the game's hit count, not the hits toward the next level, so a level that drops doesn't delay it.
+- The scene bursts stars out from where the letter was caught. React shows the phrase big in the middle of the play area, in the letters' colors and outline, for about 1.5 seconds; it fades out and never blocks a tap or a key.
+- The voice says the phrase, after the caught letter's name rather than in place of it. The next letter's name cancels a cheer that hasn't started yet, as with letters now.
+- Phrases rotate through a short list in the string table, without repeating the last one: in Spanish "¡Muy bien!", "¡Fantástico!", "¡Eres una estrella!", "¡Qué rápido!", "¡Sigue así!"; in English "Great job!", "Fantastic!", "You're a star!", "So fast!", "Keep going!".
+- When the 10th hit also levels up, the chime plays and the cheer comes with it: one celebration, not two.
+- The cheer follows the voice timing for speech and the sound setting for its sound, like everything else; the stars and the banner always show.
+
+### Fancy hits
+
+- About 1 hit in 8, a caught letter does something fun in place of the normal pop. Never twice in a row, and never on a cheer's hit, which has its stars.
+- The effects, each about 1.5 seconds: **spin and bounce** (it spins and bounces off the play area's edges a few times, then fades); **balloon** (it floats up, swaying, and fades near the top); **fireworks** (it bursts into sparks in its own color); **jelly** (it swells and wobbles, then shrinks away).
+- The +1 and the pop sound are the same as for any hit. A fancy letter draws behind the falling letters and is a little see-through, so it never hides one, and it's gone from the game's letters the moment it's caught: it can't be caught again or missed.
+- It all happens in the scene; nothing per frame goes into Redux.
+
+### Weather
+
+- A sunny sky to start. Each miss brings in a cloud, which drifts in from the side and covers a little more of the sun, and the sky dims a little toward gray. The darkest sky still keeps every letter color easy to read with its outline, and the palette's contrast test covers it.
+- **Relajado:** clouds stop at 3, a light overcast. A run of 5 hits in a row blows the newest cloud away, and the sky brightens again, so the sun coming back is a reward in itself.
+- **Reto:** the clouds are the lives lost, so they replace the hearts: one cloud per miss, and they stay. On the fifth a gentle rain starts, and the game over screen comes up over it.
+- The weather is pure logic (`src/logic/weather.ts`), drawn by the scene behind the letters, and the scene emits `weather` when it changes.
+- A new game starts sunny.
 
 ## Kid mode
 
@@ -157,6 +205,22 @@ No background music in v1.
 - The button sits in the top-left corner of the title screen and the pause screen (a parent who held Esc to leave full screen lands on Pause), and it leaves full screen when pressed again. It's left out where the browser has no full-screen support, such as iPhone Safari.
 - iPad: Safari's full-screen support is limited. The README tells parents to use iPadOS **Guided Access** to keep the child in the game.
 - Cmd+Q and Cmd+W can never be blocked. That's expected.
+
+## Analytics (v2)
+
+Basic usage, for the family: when she plays, for how long, and how it went. Nothing that identifies a person.
+
+- **Where it goes:** a Google Sheet. A Google Apps Script web app, kept in the repo (`analytics/apps-script.js`, with setup steps in the README), receives each row in `doPost`, checks it, and appends it to the sheet. Its URL goes in `src/config.ts`; with no URL, nothing is sent.
+- **How it's sent:** each row is JSON sent with `navigator.sendBeacon` as plain text, which needs no CORS preflight and still goes out when the page is closing. The script answers with a redirect, which a beacon ignores. Nothing is retried, and the game never waits for it.
+- **Sessions:** a session is one stretch of the page being visible. It starts when the page loads or becomes visible again, and it ends when the page is hidden (`visibilitychange` to `hidden`, with `pagehide` as a fallback; never `unload` or `beforeunload`, which iOS Safari often skips). Each has a random ID.
+- **Rows:**
+  - `session_start`: the device (iPad, Mac, Chromebook or other, guessed from the user agent and the pointer), whether tap mode is on, the language, and whether the page is in full screen.
+  - `game_end`, at game over or when a parent quits to the title: the mode, the kind of letter set (never the letters of "My name"), the letter case, how long the game ran (paused time left out), hits, misses, wrong keys, the highest level, cheers and the most clouds.
+  - `session_end`: how long the session lasted, and how many games it had.
+  - Every row also has the event, the time, an anonymous visitor ID (a random UUID kept in `localStorage`), the session ID, and the site's build (the commit).
+- **The script checks every row:** a known event, known fields only, numbers in range and short strings. Anything else is dropped. The URL is public in the site, so this is what keeps junk out of the sheet.
+- **When it's off:** in dev builds, with `?debug=1` (each row is logged to the console as an `analytics` line instead, for agents), under automation (`navigator.webdriver`, which covers the smoke test), when the browser sends Global Privacy Control, and when Setup turns usage stats off.
+- **The one rule holds:** a listener reads discrete events (session actions, page visibility) and builds rows from them. Nothing per frame.
 
 ## Hosting and repo
 
@@ -169,7 +233,7 @@ No background music in v1.
 
 - Vitest covers all the pure logic and the Redux slices.
 - No automated tests for rendering in v1; the browser smoke test checks game state, not pixels.
-- The README has a parent guide (setup, kid mode, Guided Access on iPad) and a short manual checklist for each device: Mac Chrome, Mac Safari, a Chromebook, and an iPad with a keyboard. It's the one list for everything the smoke test can't check: sound and speech, the iPad's audio unlock and rotation, Andika and sharp letters on Retina and Safari, full screen, and the hidden-tab pause in a real browser.
+- The README has a parent guide (setup, kid mode, Guided Access on iPad) and a short manual checklist for each device: Mac Chrome, Mac Safari, a Chromebook, and an iPad with a keyboard. It's the one list for everything the smoke test can't check: sound and speech, the iPad's audio unlock and rotation, Andika and sharp letters on Retina and Safari, full screen, and the hidden-tab pause in a real browser. **(v2)** The list adds an iPad with no keyboard: tap mode in portrait and landscape, sound and the voice in Silent Mode, the rewards, and a row reaching the sheet when the app is closed or the screen locked.
 
 ## Built for AI agents
 
@@ -179,13 +243,22 @@ AI agents will write most of this code, so the repo is set up for them to work i
 - **Source of truth:** `SPEC.md` in the repo is the spec agents read. It was reviewed as a Claude Doc and copied here before the first task; from then on it's the only copy, and a PR that changes behavior updates `SPEC.md` in the same PR.
 - **One check command:** `npm run check` runs the typecheck, lint, unit tests, build and smoke test. CI runs the same command, and an agent's work is done when it passes. `npm run check:fast` (typecheck, lint, unit tests) is the quick version for hooks and tight loops.
 - **Repeatable games:** all randomness (letter, spot, color, speed) goes through one seeded random generator. `?seed=123` fixes it and `?speed=10` speeds up time, so any run can be replayed exactly. For that to hold on any machine, the scene advances game logic in fixed time steps from an accumulator, not by each frame's own delta. The game itself is a pure `Round` in `src/logic/round.ts` that the scene steps and draws, so it can be unit-tested with a seed.
-- **Debug hook:** `?debug=1`, in any build, turns on `window.__chiqui`. It exposes the letters on screen with their positions, the Redux state and the last bus events, and it can pause, step or spawn a given letter. Agents read the game there instead of from canvas pixels. Its API lives in `src/debug/`: `state()`, `letters()` (positions as fractions of the play area, and each letter's color), `events(n)`, `pause()`, `resume()`, `step(ms)` and `spawn(char, x?)`. `pause()` holds the scene's real-time clock rather than opening the pause screen, so keys still work. `step(ms)` then moves the game exactly that much game time at once, in the fixed steps, without waiting for frames, and returns the events it caused. That way a game plays the same in a page that draws few or no frames, such as a hidden preview pane. `spawn()` is a normal spawn with a chosen letter (and spot), so it replays too. `?speed=` scales real time only; `step(ms)` ignores it.
+- **Debug hook:** `?debug=1`, in any build, turns on `window.__chiqui`. It exposes the letters on screen with their positions, the Redux state and the last bus events, and it can pause, step or spawn a given letter. Agents read the game there instead of from canvas pixels. Its API lives in `src/debug/`: `state()`, `letters()` (positions as fractions of the play area, and each letter's color), `events(n)`, `pause()`, `resume()`, `step(ms)` and `spawn(char, x?)`. `pause()` holds the scene's real-time clock rather than opening the pause screen, so keys still work. `step(ms)` then moves the game exactly that much game time at once, in the fixed steps, without waiting for frames, and returns the events it caused. That way a game plays the same in a page that draws few or no frames, such as a hidden preview pane. `spawn()` is a normal spawn with a chosen letter (and spot), so it replays too. `?speed=` scales real time only; `step(ms)` ignores it. **(v2)** `tap(char)` taps that letter's key on the keyboard hint, as a finger would, and `weather()` returns the cloud count and whether it's raining.
 - **Event log:** with `?debug=1`, every bus event is logged to the console on one line (a `[chiqui]` prefix, then JSON with the event's number, name and payload), so an agent can follow a game from the console. The `start` line carries the seed and speed, which is all it takes to replay the game. Each sound effect played logs a `sound` line with its cue (`pop`, `bonk`, `boop`, `chime` or `gameOver`), and each thing the voice says logs a `speak` line with the text, the language, and the name and language tag of the voice chosen (null for both when the device has no voice for it, and then nothing is heard), so an agent can check the sounds and the voice without hearing them.
-- **Browser smoke test:** one Playwright test loads the built site from `vite preview` with a fixed seed, types the letters it reads from the debug hook, and checks a hit, a miss in Reto, and pausing when the tab is hidden, all in under 30 seconds. It also walks Title → Play → Pause → Title in Spanish and then in English, changing the language in Setup. For the keyboard hint, it plays a seeded Reto game with the Spanish layout in lowercase through several hits and misses and checks after every step and key that the lit key is the lowest letter in `letters()`, then checks that the hint has no Ñ by default and is gone when Setup turns it off. It plays Relajado past level 3 and checks that the level stops at 3, then lets three letters fall in a row and checks that the third miss drops it to 2. It checks that the HUD draws over a letter in its corner on a see-through backing, and that the full-screen button goes full screen, calls the keyboard lock, keeps Esc pausing, and leaves full screen again. Headless Chromium never hides a page, so the test hides it as the browser would: it sets the page's visibility to hidden and sends the `visibilitychange` event. It covers Chrome; Safari and the iPad stay on the manual checklist.
+- **Browser smoke test:** one Playwright test loads the built site from `vite preview` with a fixed seed, types the letters it reads from the debug hook, and checks a hit, a miss in Reto, and pausing when the tab is hidden, all in under 30 seconds. It also walks Title → Play → Pause → Title in Spanish and then in English, changing the language in Setup. For the keyboard hint, it plays a seeded Reto game with the Spanish layout in lowercase through several hits and misses and checks after every step and key that the lit key is the lowest letter in `letters()`, then checks that the hint has no Ñ by default and is gone when Setup turns it off. It plays Relajado past level 3 and checks that the level stops at 3, then lets three letters fall in a row and checks that the third miss drops it to 2. It checks that the HUD draws over a letter in its corner on a see-through backing, and that the full-screen button goes full screen, calls the keyboard lock, keeps Esc pausing, and leaves full screen again. Headless Chromium never hides a page, so the test hides it as the browser would: it sets the page's visibility to hidden and sends the `visibilitychange` event. **(v2)** In a touch-emulating page it plays a seeded game by tapping the hint's keys and checks hits and a wrong key, checks that a physical key press turns tap mode off, checks that the 10th hit brings a `cheer`, and plays Reto to game over, checking one cloud per miss and rain on the fifth. It covers Chrome; Safari and the iPad stay on the manual checklist.
 - **Repo templates:** an issue template (Goal, Spec, Done when, Out of scope, Manual check) and a PR template (what changed, how it was verified, a screenshot, whether a device check is needed).
 - **Claude Code setup:** `.claude/launch.json` starts the dev server for previews, and `.claude/settings.json` allows the npm scripts without permission prompts and denies risky commands. A Stop hook runs the quick checks when an agent finishes, and a `/play-check` project skill plays a seeded game in the preview and reports what it saw.
 
 ## Done when
+
+### v2
+
+- On an iPad with no keyboard, she can play a whole game by tapping, in portrait and landscape, with sound and the voice, Silent Mode or not.
+- The cheer, the fancy hits and the weather work in both modes, in both languages, and stay calm with reduced motion.
+- A day of her playing shows up in the sheet as sessions and games, with nothing that identifies her.
+- Everything in v1's list below still holds.
+
+### v1
 
 - The game is live on GitHub Pages and plays on all four devices in the manual checklist.
 - Relaxed mode never ends, and Challenge mode ends after 5 misses and shows the best score.
@@ -198,16 +271,20 @@ AI agents will write most of this code, so the repo is set up for them to work i
 - `npm run check` passes in CI, and an agent can play a seeded game through the debug hook.
 - Each v1 task was merged through a PR that passed CI.
 
-## Roadmap (not v1)
+## Roadmap (after v2)
 
-- **iPad with no keyboard:** a "tap mode" with an on-screen QWERTY keyboard drawn by the game, so it still teaches where the keys are.
+The [Later milestone](https://github.com/JorgeLGonzalez/chiqui-teclas/milestone/2) has an issue for each of: a coquí mascot, gold keys for letters she has mastered, a sticker book, letters that turn into things (A → abeja), and a parent sign-in with a profile for each child so progress is kept across devices. Not yet in an issue:
+
 - **Advanced levels:** numbers, then punctuation, then Spanish syllables (ma me mi mo mu) and short words.
 - **Recorded voices:** family members recording the letter names in place of TTS.
-- Background music, rewards and stickers, a mascot, and progress tracked over time.
-- A profile for each child, and a custom letter picker.
+- Background music, and a custom letter picker.
 - An installable web app (PWA) that works offline.
 
 ## Open questions
+
+- **(v2) Clouds in Reto:** should a run of hits blow a cloud away and give a life back, as in Relajado? v2 starts with no, so Reto's rules don't change. Decide after watching her play.
+- **(v2) Tuning:** a cheer every 10 hits, a fancy hit about 1 in 8, and 5 hits in a row to clear a cloud are first guesses.
+- **(v2) The voice in Silent Mode:** the audio session fix covers the sound effects. Whether the voice also follows Silent Mode is checked on the iPad.
 
 - **Ñ key:** do their computers have Spanish keyboards with an Ñ key? If so, turn the Ñ toggle on by default.
 - **Relajado cap:** is level 3 the right ceiling? Tune it after watching the player.

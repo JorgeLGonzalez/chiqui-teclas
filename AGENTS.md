@@ -2,7 +2,8 @@
 
 A browser typing game for a 5-year-old in a Spanish-first, bilingual Puerto Rican
 family. Letters fall; the child types each one before it reaches the bottom.
-Static site, no backend, deployed to GitHub Pages.
+Static site with no server of its own (v2 sends usage rows to a Google Sheet),
+deployed to GitHub Pages.
 
 `SPEC.md` is the source of truth for behavior. Read the sections your task names
 before you start. If your change alters behavior, update `SPEC.md` in the same PR.
