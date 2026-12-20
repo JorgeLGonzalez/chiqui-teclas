@@ -13,6 +13,7 @@ import { difficulty, letterFallSpeed } from './difficulty';
 import { matchLetter } from './input';
 import type { Letter } from './letters';
 import type { Random } from './random';
+import { rewardAfterHit, startRewards, type CheerPhrase, type Rewards } from './rewards';
 import { scoreHit, scoreMiss, startProgress, type Progress } from './scoring';
 import { nextLetter, pickColor, pickSpot } from './spawning';
 import { sameView, startWeather, weatherAfterHit, weatherAfterMiss, type Weather, type WeatherView } from './weather';
@@ -52,6 +53,12 @@ export type RoundEvent =
     }
   | { readonly type: 'wrongKey'; readonly key: Letter }
   | { readonly type: 'levelUp'; readonly level: number }
+  /**
+   * The hit just before it was a cheer (SPEC: Rewards, Cheer every 10 hits):
+   * its phrase, the game's hit count, and the letter caught, for the stars.
+   * It comes after the hit, and after the hit's level-up if there was one.
+   */
+  | { readonly type: 'cheer'; readonly phrase: CheerPhrase; readonly hits: number; readonly letter: FallingLetter }
   | { readonly type: 'gameOver'; readonly mode: Mode; readonly score: number }
   /** The weather changed: a cloud came or went, or the rain started (SPEC: Rewards, Weather). */
   | ({ readonly type: 'weather' } & WeatherView)
@@ -67,7 +74,10 @@ export class Round {
   readonly mode: Mode;
   readonly activeSet: readonly Letter[];
   readonly #random: Random;
+  /** The rewards' own stream, so a cheer never changes which letters fall. */
+  readonly #rewardsRandom: Random;
   #progress: Progress;
+  #rewards: Rewards = startRewards();
   #weather: Weather = startWeather();
   #letters: FallingLetter[] = [];
   #nextId = 1;
@@ -76,12 +86,18 @@ export class Round {
   /** The id of the lowest letter on screen, or null when there is none. */
   #targetId: number | null = null;
 
-  /** @param activeSet the letters this game uses; must not be empty */
-  constructor(random: Random, mode: Mode, activeSet: readonly Letter[]) {
+  /**
+   * @param random the letters' stream: which letter, spot, color and speed
+   * @param activeSet the letters this game uses; must not be empty
+   * @param rewardsRandom the rewards' own stream (`rewardsRandom()` from the
+   *   game's seed); which phrase a cheer says
+   */
+  constructor(random: Random, mode: Mode, activeSet: readonly Letter[], rewardsRandom: Random) {
     if (activeSet.length === 0) {
       throw new RangeError('A round needs a non-empty letter set');
     }
     this.#random = random;
+    this.#rewardsRandom = rewardsRandom;
     this.mode = mode;
     this.activeSet = activeSet;
     this.#progress = startProgress(mode);
@@ -156,6 +172,11 @@ export class Round {
     const events: RoundEvent[] = [{ type: 'hit', letter, score: this.#progress.score }];
     if (result.leveledUp) {
       events.push({ type: 'levelUp', level: this.#progress.level });
+    }
+    const reward = rewardAfterHit(this.#rewards, this.#rewardsRandom);
+    this.#rewards = reward.rewards;
+    if (reward.cheer !== null) {
+      events.push({ type: 'cheer', phrase: reward.cheer, hits: reward.rewards.hits, letter });
     }
     this.#changeWeather(weatherAfterHit(this.mode, this.#weather), events);
     this.#checkTarget(events);

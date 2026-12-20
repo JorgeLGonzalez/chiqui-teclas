@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type {} from '../src/debug/hook';
-import { LANGUAGE_NAMES, STRINGS } from '../src/ui/strings';
+import { cheerText, LANGUAGE_NAMES, STRINGS } from '../src/ui/strings';
 
 // One seeded game in Reto, and a walk through the screens in both languages,
 // read and driven through the ?debug=1 hook and the page's text, never from
@@ -324,6 +324,56 @@ test('Reto’s weather: a cloud per miss, rain on the fifth, and no hearts', asy
   await page.keyboard.press('Space');
   await expect.poll(async () => (await session(page))?.status).toBe('playing');
   expect(await page.evaluate(() => window.__chiqui?.weather())).toEqual({ clouds: 0, raining: false });
+});
+
+test('the 10th hit brings a cheer, after the hit and its level-up, with its banner', async ({ page }) => {
+  // Reto, where the 10th hit also levels up: one chime for both.
+  await startWithSettings(page, { mode: 'challenge' });
+
+  // Types the lowest letter as each comes, keeping every event, until 10 hits.
+  const played = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    let lastSeq = c.events(1).at(-1)?.seq ?? 0;
+    const events: ReturnType<typeof c.events> = [];
+    const collect = () => {
+      const fresh = c.events(200).filter((e) => e.seq > lastSeq);
+      events.push(...fresh);
+      lastSeq = fresh.at(-1)?.seq ?? lastSeq;
+    };
+    for (let t = 0; t < 120_000 && c.state().session.score < 10; t += 100) {
+      c.step(100);
+      collect();
+      const lowest = [...c.letters()].sort((a, b) => b.y - a.y)[0];
+      if (lowest !== undefined) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: lowest.letter }));
+        collect();
+      }
+    }
+    return { events, session: c.state().session };
+  });
+
+  expect(played.session).toMatchObject({ status: 'playing', score: 10, level: 2 });
+  const cheers = played.events.filter((e) => e.name === 'cheer');
+  expect(cheers.map((e) => e.payload)).toEqual([{ phrase: expect.any(String), hits: 10 }]);
+  // Each sound is logged just before its event: the 10th hit's pop, the
+  // level-up's chime, then the cheer, with no second chime.
+  const tenth = played.events.findIndex((e) => e.name === 'hit' && e.payload.score === 10);
+  const around = played.events
+    .slice(tenth - 1)
+    .filter((e) => ['hit', 'sound', 'levelUp', 'cheer'].includes(e.name))
+    .map((e) => (e.name === 'sound' ? `sound:${e.payload.cue}` : e.name));
+  expect(around).toEqual(['sound:pop', 'hit', 'sound:chime', 'levelUp', 'cheer']);
+
+  // The banner shows the phrase from the string table, and takes no taps.
+  const cheer = cheers[0];
+  if (cheer?.name !== 'cheer') throw new Error('No cheer');
+  const phrase = cheerText(cheer.payload.phrase, 'es');
+  const banner = page.locator('.cheer-banner');
+  await expect(banner).toContainText(phrase);
+  expect(await banner.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+  // It goes away after about 1.5 seconds.
+  await expect(banner).toHaveCount(0, { timeout: 5000 });
 });
 
 test('the HUD draws over the letters, on a see-through backing', async ({ page }) => {

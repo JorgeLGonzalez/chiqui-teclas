@@ -10,6 +10,7 @@ import type { Mode, SoundCue } from '../config';
 import type { KeyboardKind } from '../logic/layout';
 import type { Language } from '../logic/letterNames';
 import type { Letter } from '../logic/letters';
+import type { CheerPhrase } from '../logic/rewards';
 import type { Target } from '../logic/round';
 import type { WeatherView } from '../logic/weather';
 import type { LetterCase } from '../state/settingsSlice';
@@ -42,6 +43,12 @@ export interface SceneEvents {
   /** A letter key that matched nothing on screen. No penalty. */
   wrongKey: { readonly key: Letter };
   levelUp: { readonly level: number };
+  /**
+   * The hit just before it was a cheer, every 10th of the game (SPEC: Rewards,
+   * Cheer every 10 hits): the phrase's key and the game's hit count. React's
+   * banner shows the phrase and the voice says it.
+   */
+  cheer: { readonly phrase: CheerPhrase; readonly hits: number };
   gameOver: { readonly mode: Mode; readonly score: number };
   /** The lowest letter on screen and its color, for the keyboard hint; nulls when there is none. */
   targetChanged: Target;
@@ -52,8 +59,9 @@ export interface SceneEvents {
   weather: WeatherView;
   /**
    * A sound effect was played, with sound on: one for each hit, miss, wrong
-   * key, level-up and game over. Nothing listens but the debug event log, so
-   * agents can check sounds without hearing them.
+   * key, level-up, cheer (none when it shares its hit's level-up chime)
+   * and game over. Nothing listens but the debug event log, so agents can
+   * check sounds without hearing them.
    */
   sound: { readonly cue: SoundCue };
 }

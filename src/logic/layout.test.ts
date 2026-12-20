@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { KEYBOARD_HINT_KEYS, KEYBOARD_HINT_SPACE, LETTER_SIZE, TAP_KEYBOARD } from '../config';
+import { KEYBOARD_HINT_KEYS, KEYBOARD_HINT_SPACE, LETTER_SIZE, TAP_KEYBOARD, WEATHER } from '../config';
 import { keyboardRows } from './keyboard';
-import { keyboardKind, keySizes, playLayout } from './layout';
+import { cheerBand, keyboardKind, keySizes, playLayout, type KeyboardKind } from './layout';
+import { sunPlace } from './weather';
 
 describe('playLayout', () => {
   it('sizes letters from the shorter side, in landscape and portrait alike', () => {
@@ -128,5 +129,37 @@ describe('keySizes', () => {
     expect(keys.keyWidth).toBeCloseTo(keys.keyHeight);
     expect(keys.gapX).toBeCloseTo(keys.gapY);
     expect(keys.gapX).toBeCloseTo((keys.keyWidth + keys.gapX) * KEYBOARD_HINT_KEYS.gapShare);
+  });
+});
+
+describe('cheerBand', () => {
+  const screens: [number, number][] = [
+    [1024, 768],
+    [768, 1024],
+    [1440, 900],
+    [390, 844],
+  ];
+  const kinds: KeyboardKind[] = ['none', 'hint', 'tap'];
+
+  it('runs from below the sun’s glow to the bottom of the play area', () => {
+    for (const [width, height] of screens) {
+      for (const kind of kinds) {
+        const band = cheerBand(width, height, kind);
+        const sun = sunPlace(width, height);
+        const { playHeight } = playLayout(width, height, kind);
+        expect(band.bottom).toBe(playHeight);
+        expect(band.top).toBeGreaterThan(0);
+        expect(band.top).toBeLessThan(band.bottom);
+        if (band.top < playHeight / 2) {
+          expect(band.top).toBeCloseTo(sun.y + sun.radius * WEATHER.sun.glowScale);
+        }
+      }
+    }
+  });
+
+  it('starts at the play area’s middle when the glow reaches past it', () => {
+    const band = cheerBand(1000, 260, 'tap');
+    const { playHeight } = playLayout(1000, 260, 'tap');
+    expect(band).toEqual({ top: playHeight / 2, bottom: playHeight });
   });
 });
