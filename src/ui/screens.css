@@ -228,7 +228,7 @@
 
 /*
  * HUD. Letters can fall through its corner, behind it. The see-through navy
- * backing keeps the score and hearts readable over them, and still lets the
+ * backing keeps the score readable over them, and still lets the
  * letter show, so the child never loses sight of it.
  */
 
@@ -252,19 +252,6 @@
 
 .hud-label {
   font-size: 0.6em;
-}
-
-.hud-hearts {
-  letter-spacing: 0.08em;
-}
-
-.heart {
-  color: #ff4d6d;
-}
-
-.heart.lost {
-  color: #ffffff;
-  opacity: 0.45;
 }
 
 /* Setup */

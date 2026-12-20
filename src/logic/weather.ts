@@ -1,0 +1,64 @@
+/**
+ * The weather: misses bring clouds, and the sky dims (SPEC: Rewards,
+ * Weather). Pure: each function returns a new state. The play scene's
+ * `Round` keeps one and reports each change; the scene draws it.
+ *
+ * - A game starts sunny.
+ * - Each miss brings a cloud. Relajado stops at `WEATHER.relaxedMostClouds`,
+ *   and `WEATHER.hitsToClearCloud` hits in a row (no miss between; wrong
+ *   keys don't count either way) blow the newest cloud away.
+ * - In Reto the clouds are the lives lost: they stay, and it rains once they
+ *   reach the mode's lives.
+ */
+import { LOOK, MODES, WEATHER, type Mode } from '../config';
+import { mixColors } from './color';
+
+export interface Weather {
+  readonly clouds: number;
+  readonly raining: boolean;
+  /** Hits since the last miss or the last cloud blown away. */
+  readonly hitStreak: number;
+}
+
+/** What the scene draws and the bus carries: the weather without its hit count. */
+export interface WeatherView {
+  readonly clouds: number;
+  readonly raining: boolean;
+}
+
+export const SUNNY: Weather = { clouds: 0, raining: false, hitStreak: 0 };
+
+/** The weather at the start of a game: sunny. */
+export function startWeather(): Weather {
+  return SUNNY;
+}
+
+/** A miss: one more cloud, up to Relajado's limit; in Reto, rain once the clouds match the lives. */
+export function weatherAfterMiss(mode: Mode, weather: Weather): Weather {
+  const { lives } = MODES[mode];
+  const most = lives ?? WEATHER.relaxedMostClouds;
+  const clouds = Math.min(weather.clouds + 1, most);
+  return { clouds, raining: lives !== null && clouds >= lives, hitStreak: 0 };
+}
+
+/** A hit: in Relajado, a run of hits blows the newest cloud away. Nothing changes in Reto. */
+export function weatherAfterHit(mode: Mode, weather: Weather): Weather {
+  if (MODES[mode].lives !== null) {
+    return weather;
+  }
+  const hitStreak = weather.hitStreak + 1;
+  if (hitStreak < WEATHER.hitsToClearCloud) {
+    return { ...weather, hitStreak };
+  }
+  return { ...weather, clouds: Math.max(weather.clouds - 1, 0), hitStreak: 0 };
+}
+
+/** Whether the scene would draw these two the same. */
+export function sameView(a: WeatherView, b: WeatherView): boolean {
+  return a.clouds === b.clouds && a.raining === b.raining;
+}
+
+/** The sky's color under this many clouds: dimmer toward `WEATHER.darkestSky` with each one. */
+export function skyColor(clouds: number): string {
+  return mixColors(LOOK.sky, WEATHER.darkestSky, clouds / WEATHER.darkestAtClouds);
+}

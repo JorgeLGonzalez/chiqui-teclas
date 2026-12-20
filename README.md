@@ -86,8 +86,11 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
       `g`), sharp at the edges, not blurry.
 - [ ] Play a Relajado game for a minute: hits pop with a +1, misses flash at the
       bottom, a wrong key makes a soft boop, and the game never ends.
-- [ ] The score and hearts in the top-left corner stay readable when a letter
-      falls behind them.
+- [ ] The score in the top-left corner stays readable when a letter falls
+      behind it.
+- [ ] Misses bring clouds over the sun in the top-right corner and dim the sky;
+      in Relajado 5 hits in a row blow one away, and in Reto it rains on the
+      fifth, behind the game over screen.
 - [ ] The keyboard hint lights the key of the lowest letter.
 - [ ] Sound: the pop, bonk, boop, level-up chime and game-over sound all play,
       softly, with no harsh buzzer. Turning **Sonido** off silences them.

@@ -6,7 +6,9 @@ import { playLayout, type PlayLayout } from '../../logic/layout';
 import type { Letter } from '../../logic/letters';
 import { createRandom } from '../../logic/random';
 import { Round, type FallingLetter, type RoundEvent } from '../../logic/round';
+import { SUNNY } from '../../logic/weather';
 import type { EventBus, GameSetup } from '../bus';
+import { Sky } from '../sky';
 
 /**
  * The play scene (SPEC: Mechanics; Bridge between Phaser and React). It owns
@@ -21,6 +23,10 @@ import type { EventBus, GameSetup } from '../bus';
  * its own bright color with a dark outline; a hit pops the letter and floats
  * a "+1", and a miss flashes it. The effects run on real frames and change
  * nothing in the game, so they never affect a replay.
+ *
+ * The weather (SPEC: Rewards, Weather): the round's clouds, dimming sky and
+ * rain are drawn behind the letters by a `Sky`, and each change goes out on
+ * the bus as `weather`.
  *
  * Sound (SPEC: Audio, Sound effects): a pop, bonk, boop, chime or game-over
  * sound for each hit, miss, wrong key, level-up and game over, unless the
@@ -48,6 +54,8 @@ export class PlayScene extends Scene {
   readonly #texts = new Map<number, GameObjects.Text>();
   /** Popping, floating and flashing texts that are no longer letters in the game. */
   readonly #effects = new Set<GameObjects.Text>();
+  /** The weather behind the letters; null before `create()`. */
+  #sky: Sky | null = null;
 
   /** Stops listening to the bus. */
   readonly #stopBus: () => void;
@@ -103,7 +111,11 @@ export class PlayScene extends Scene {
     // holds key events until the next frame: a hit should feel instant.
     const onKeyDown = (event: KeyboardEvent) => this.#onKeyDown(event);
     window.addEventListener('keydown', onKeyDown);
-    const onResize = () => this.#layout();
+    this.#sky = new Sky(this, () => this.#playLayout().playHeight);
+    const onResize = () => {
+      this.#sky?.layout();
+      this.#layout();
+    };
     this.scale.on('resize', onResize);
     const detach = this.#link.attach(this.#debugHandle());
 
@@ -120,7 +132,9 @@ export class PlayScene extends Scene {
     this.events.once('destroy', cleanUp);
   }
 
-  update(_time: number, deltaMs: number) {
+  update(time: number, deltaMs: number) {
+    // The rain keeps falling behind the game over screen.
+    this.#sky?.update(time);
     const round = this.#round;
     if (round === null || round.over || this.#paused || this.#clockHeld || this.#retired) {
       return;
@@ -157,6 +171,7 @@ export class PlayScene extends Scene {
   #debugHandle(): DebuggableScene {
     return {
       letters: () => this.#round?.letters ?? [],
+      weather: () => this.#round?.weather ?? SUNNY,
       holdClock: (held) => {
         this.#clockHeld = held;
       },
@@ -180,6 +195,7 @@ export class PlayScene extends Scene {
 
   #start(setup: GameSetup) {
     this.#clearTexts();
+    this.#sky?.reset();
     this.#setup = setup;
     this.#round = new Round(createRandom(setup.seed), setup.mode, setup.letters);
     this.#paused = false;
@@ -225,6 +241,10 @@ export class PlayScene extends Scene {
           this.#clearTexts({ keepEffects: true });
           this.#play('gameOver');
           this.#bus.emit('gameOver', { mode: event.mode, score: event.score });
+          break;
+        case 'weather':
+          this.#sky?.show(event);
+          this.#bus.emit('weather', { clouds: event.clouds, raining: event.raining });
           break;
         case 'targetChanged':
           this.#bus.emit(
@@ -333,6 +353,7 @@ export class PlayScene extends Scene {
   /** Ends the round with no game over, as when a parent goes back to Title. */
   #quit() {
     this.#clearTexts();
+    this.#sky?.reset();
     this.#round = null;
     this.#paused = false;
     this.#accumulator = 0;

@@ -100,7 +100,10 @@ test('a seeded game: a hit scores, a miss in Reto costs a life, a hidden tab pau
   // Every bus event went to the console as one [chiqui] JSON line.
   const logged = logLines.map((line) => (JSON.parse(line.slice('[chiqui] '.length)) as { name: string }).name);
   expect(logged).toEqual(expect.arrayContaining(['start', 'hit', 'miss', 'pause']));
-  expect(logLines[0]).toContain(`"seed":${SEED}`);
+  // The start line carries the seed. It may not be the first line: Playwright's
+  // evaluate() counts as a gesture, so a Title whose effect runs after the
+  // pause() above says its prompt at once, before the game starts.
+  expect(logLines.find((line) => line.includes('"name":"start"'))).toContain(`"seed":${SEED}`);
 });
 
 test('Title → Play → Pause → Title, in Spanish and then in English', async ({ page }) => {
@@ -273,6 +276,51 @@ test('Relajado levels up to 3 and no further, and drops a level after 3 misses i
   // Two misses keep the level; the third in a row drops it to 2.
   expect(played.levelAfterMiss).toEqual([3, 3, 2]);
   expect(played.end).toMatchObject({ status: 'playing', level: 2, misses: 3, lives: null });
+});
+
+test('Reto’s weather: a cloud per miss, rain on the fifth, and no hearts', async ({ page }) => {
+  await startWithSettings(page, { mode: 'challenge' });
+  expect(await page.evaluate(() => window.__chiqui?.weather())).toEqual({ clouds: 0, raining: false });
+  // The lives are only for screen readers now; the clouds show them.
+  await expect(page.locator('.hud')).toContainText(`${STRINGS.es.lives}: 5`);
+  await expect(page.locator('.hud .heart')).toHaveCount(0);
+
+  // Lets every letter fall, noting the weather after each miss.
+  const played = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    const afterMiss: { lives: number | null; clouds: number; raining: boolean; event: unknown }[] = [];
+    const names: string[] = [];
+    for (let t = 0; t < 120_000 && c.state().session.status !== 'over'; t += 100) {
+      const events = c.step(100);
+      names.push(...events.map((e) => e.name).filter((n) => n === 'miss' || n === 'weather' || n === 'gameOver'));
+      for (const event of events) {
+        if (event.name === 'miss') {
+          const weather = events.find((e) => e.seq > event.seq && e.name === 'weather');
+          afterMiss.push({ lives: event.payload.lives, ...c.weather(), event: weather?.payload });
+        }
+      }
+    }
+    return { afterMiss, names, end: c.state().session, weather: c.weather() };
+  });
+
+  expect(played.afterMiss).toEqual(
+    [1, 2, 3, 4, 5].map((clouds) => ({
+      lives: 5 - clouds,
+      clouds,
+      raining: clouds === 5,
+      event: { clouds, raining: clouds === 5 },
+    })),
+  );
+  expect(played.names).toEqual([...Array.from({ length: 5 }, () => ['miss', 'weather']).flat(), 'gameOver']);
+  expect(played.end).toMatchObject({ status: 'over', lives: 0, misses: 5 });
+  expect(played.weather).toEqual({ clouds: 5, raining: true });
+  await expect(page.getByRole('heading', { name: STRINGS.es.gameOver })).toBeVisible();
+
+  // Playing again starts sunny.
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await session(page))?.status).toBe('playing');
+  expect(await page.evaluate(() => window.__chiqui?.weather())).toEqual({ clouds: 0, raining: false });
 });
 
 test('the HUD draws over the letters, on a see-through backing', async ({ page }) => {
