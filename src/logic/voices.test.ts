@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { parseLang, pickVoice, qualityRank, regionRank, type VoiceInfo } from './voices';
+import {
+  chooseVoice,
+  findChosenVoice,
+  parseLang,
+  pickVoice,
+  qualityRank,
+  rankVoices,
+  regionRank,
+  type VoiceInfo,
+} from './voices';
 
 function voice(name: string, lang: string, extra: Partial<VoiceInfo> = {}): VoiceInfo {
   return { name, lang, localService: true, default: false, ...extra };
@@ -119,5 +128,61 @@ describe('pickVoice', () => {
   it('reads underscore tags as Android writes them', () => {
     const us = voice('Android', 'es_US');
     expect(pickVoice([voice('Mónica', 'es-ES'), us], 'es')).toBe(us);
+  });
+});
+
+describe('rankVoices', () => {
+  it('lists the language’s voices best first, without other languages', () => {
+    const googleUs = voice('Google español de Estados Unidos', 'es-US', { localService: false });
+    const googleEs = voice('Google español', 'es-ES', { localService: false });
+    const paulina = voice('Paulina', 'es-MX');
+    const eddy = voice('Eddy (Spanish (Mexico))', 'es-MX');
+    const bubbles = voice('Bubbles', 'es-MX');
+    const samantha = voice('Samantha', 'en-US');
+    expect(rankVoices([bubbles, googleEs, samantha, eddy, paulina, googleUs], 'es')).toEqual([
+      googleUs,
+      paulina,
+      eddy,
+      googleEs,
+      bubbles,
+    ]);
+    expect(rankVoices([bubbles, googleEs, samantha], 'en')).toEqual([samantha]);
+    expect(rankVoices([], 'es')).toEqual([]);
+  });
+
+  it('puts the ranking’s pick first', () => {
+    const voices = [voice('Mónica', 'es-ES'), voice('Paulina', 'es-MX'), voice('Jorge', 'es-ES')];
+    expect(rankVoices(voices, 'es')[0]).toBe(pickVoice(voices, 'es'));
+  });
+});
+
+describe('chooseVoice', () => {
+  const googleUs = voice('Google español de Estados Unidos', 'es-US', { localService: false });
+  const googleEs = voice('Google español', 'es-ES', { localService: false });
+  const samantha = voice('Samantha', 'en-US');
+  const voices = [googleUs, googleEs, samantha];
+
+  it('uses the chosen voice when the device has it', () => {
+    expect(chooseVoice(voices, 'es', 'Google español')).toBe(googleEs);
+    expect(findChosenVoice(voices, 'es', 'Google español')).toBe(googleEs);
+  });
+
+  it('uses the ranking’s pick for Automático', () => {
+    expect(chooseVoice(voices, 'es', null)).toBe(googleUs);
+    expect(findChosenVoice(voices, 'es', null)).toBeNull();
+  });
+
+  it('falls back to the ranking’s pick when the chosen voice is missing on this device', () => {
+    expect(chooseVoice(voices, 'es', 'Paulina')).toBe(googleUs);
+    expect(findChosenVoice(voices, 'es', 'Paulina')).toBeNull();
+  });
+
+  it('never uses a chosen voice in another language', () => {
+    expect(chooseVoice(voices, 'es', 'Samantha')).toBe(googleUs);
+    expect(chooseVoice(voices, 'en', 'Google español')).toBe(samantha);
+  });
+
+  it('has nothing when the language has no voice', () => {
+    expect(chooseVoice([samantha], 'es', 'Google español')).toBeNull();
   });
 });

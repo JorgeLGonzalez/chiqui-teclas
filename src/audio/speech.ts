@@ -1,7 +1,8 @@
 /**
  * The voice (SPEC: Audio, Spoken letters; Screens, Title). Says a caught
  * letter's name and the Title's "Press Space to play" with the browser's own
- * speech (`speechSynthesis`), in the best voice installed for the language.
+ * speech (`speechSynthesis`), in the voice the parent chose in Setup when the
+ * device has it, otherwise the best voice installed for the language.
  *
  * - **Voices load late.** Chrome lists them a moment after the page loads and
  *   says so with `voiceschanged`. Until they come, or `SPEECH.voicesTimeoutMs`
@@ -23,7 +24,7 @@ import { SPEECH } from '../config';
 import { gameBus, type EventBus } from '../game/bus';
 import { letterName, type Language } from '../logic/letterNames';
 import type { Letter } from '../logic/letters';
-import { pickVoice, type VoiceInfo } from '../logic/voices';
+import { chooseVoice, pickVoice, rankVoices, type VoiceInfo } from '../logic/voices';
 import { audioUnlock, type AudioUnlock } from './unlock';
 
 /** Whether a language has a voice: still waiting for the list, yes, or no. */
@@ -54,9 +55,16 @@ export interface SpeechDeps<V extends VoiceInfo, U> {
   readonly schedule: (run: () => void, ms: number) => () => void;
 }
 
+/** The voice the parent chose for a language, by name, or null for Automático. */
+export type ChosenVoice = (language: Language) => string | null;
+
 export interface Speech {
-  /** Starts loading the voices and adds the unlock. Call once, when the page starts; later calls do nothing. */
-  start(): void;
+  /**
+   * Starts loading the voices and adds the unlock. Call once, when the page
+   * starts; later calls do nothing. `chosenVoice` is read each time something
+   * is said; without it, the ranking always picks.
+   */
+  start(chosenVoice?: ChosenVoice): void;
   /**
    * Says `text` in `language` now, or once the voices are in if they are
    * still loading. Returns a function that stops it if it is still waiting or
@@ -70,6 +78,8 @@ export interface Speech {
    */
   sayWhenAllowed(text: string, language: Language): () => void;
   status(language: Language): VoiceStatus;
+  /** The device's voices for `language`, best first. The same array until the voice list changes. */
+  voices(language: Language): readonly VoiceInfo[];
   /** Calls `listener` when any language's status may have changed. Returns a function that stops it. */
   subscribe(listener: () => void): () => void;
 }
@@ -86,13 +96,16 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
   let settled = synth === null;
   let waiting: { readonly text: string; readonly language: Language } | null = null;
   let current: U | null = null;
+  let chosenVoice: ChosenVoice = () => null;
+  /** `rankVoices` for each language, kept until the list changes, so `voices()` returns the same array. */
+  const ranked = new Map<Language, readonly V[]>();
 
   const notify = () => {
     for (const listener of [...listeners]) listener();
   };
 
   const speakNow = (text: string, language: Language): U | null => {
-    const voice = pickVoice(voices, language);
+    const voice = chooseVoice(voices, language, chosenVoice(language));
     deps.bus.emit('speak', { text, language, voice: voice?.name ?? null, voiceLang: voice?.lang ?? null });
     if (synth === null || voice === null) return null;
     // Cancelling also stops what is speaking now, but only when something is
@@ -112,6 +125,7 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
   /** Takes the browser's current list; says what was waiting once its language is decided. */
   const update = (done: boolean) => {
     if (synth !== null) voices = synth.getVoices();
+    ranked.clear();
     if (done || voices.length > 0) settled = true;
     if (waiting !== null && status(waiting.language) !== 'loading') {
       const { text, language } = waiting;
@@ -139,9 +153,10 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
   };
 
   return {
-    start() {
+    start(chosen) {
       if (started) return;
       started = true;
+      if (chosen !== undefined) chosenVoice = chosen;
       if (synth === null) return;
       synth.addEventListener('voiceschanged', () => update(false));
       update(false);
@@ -177,6 +192,14 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
       };
     },
     status,
+    voices(language) {
+      let list = ranked.get(language);
+      if (list === undefined) {
+        list = rankVoices(voices, language);
+        ranked.set(language, list);
+      }
+      return list;
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => {

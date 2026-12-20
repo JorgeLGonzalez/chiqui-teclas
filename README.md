@@ -40,6 +40,9 @@ Add `?seed=123` to replay the same game, `?speed=10` to speed it up, and
    - **Idioma** (Español or English) sets both the on-screen words and the voice.
    - Uppercase or lowercase, when the voice speaks, the keyboard hint at the
      bottom, and sound.
+   - **Qué voz:** voices differ by device. **Automático** picks a Latin
+     American one if it can; if the letters don't sound right, choose another
+     voice from the list and press **Probar** to hear a few letter names.
    - **Jugar tocando la pantalla** (tap mode): on an iPad with no keyboard, the
      keyboard hint grows into the keyboard your child taps. **Automático** turns
      it on for a touch screen until a letter is typed on a real keyboard; **Sí**
@@ -98,7 +101,7 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
 - [ ] The keyboard hint lights the key of the lowest letter.
 - [ ] Sound: the pop, bonk, boop, level-up chime and game-over sound all play,
       softly, with no harsh buzzer. Turning **Sonido** off silences them.
-- [ ] Voice in Español: caught letters are spoken by their names (*be*, *hache*,
+- [ ] Voice in Español: caught letters are spoken by their names (*bé*, *hache*,
       *doble u*), in a Latin American voice if the device has one.
 - [ ] Voice in English: the same, with English names (*bee*, *aitch*).
 - [ ] A Reto game ends after 5 misses and shows the best score.
@@ -117,6 +120,9 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
 - [ ] Kid mode: the full-screen button fills the screen; a quick Esc pauses the
       game without leaving full screen; holding Esc leaves it.
 - [ ] On a Retina screen, the letters and the keyboard hint are crisp.
+- [ ] **Qué voz:** choose "Google español" and press **Probar**: B sounds like
+      *bé*, not the English *bee*, and V like *ve*. Play a game: caught letters
+      use that voice.
 
 ### Mac Safari
 
@@ -138,6 +144,7 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
 - [ ] Audio unlock: does the first key press (Space) start sound and the voice?
       If not, does a tap on the big Play button? Note which one worked.
 - [ ] Sound effects and both voices, Español and English.
+- [ ] **Qué voz:** **Probar** with a couple of voices speaks in each one.
 - [ ] Rotate the iPad mid-game: the letters stay in place, the hint and HUD
       resize, and nothing hides under Safari's toolbars.
 - [ ] The letters are sharp, not blurry.

@@ -1,8 +1,10 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { Mode } from '../config';
-import type { Language } from '../logic/letterNames';
+import { speech } from '../audio/speech';
+import { voiceSample, type Language } from '../logic/letterNames';
 import { nameLetters, type FixedLetterSet } from '../logic/letters';
 import type { TapModeSetting } from '../logic/tapMode';
+import { findChosenVoice, type VoiceInfo } from '../logic/voices';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
 import {
   activeLetters,
@@ -15,6 +17,7 @@ import {
   nameChosen,
   soundChanged,
   tapModeChanged,
+  voiceChosen,
   voiceTimingChanged,
   type LetterCase,
   type LetterSetChoice,
@@ -22,7 +25,7 @@ import {
 } from '../state/settingsSlice';
 import { LANGUAGE_NAMES, type StringKey } from './strings';
 import { useText } from './useText';
-import { useVoiceStatus } from './useVoiceStatus';
+import { useVoices, useVoiceStatus } from './useVoiceStatus';
 
 const FIXED_SETS: readonly { readonly value: FixedLetterSet; readonly label: StringKey }[] = [
   { value: 'all', label: 'letterSetAll' },
@@ -160,7 +163,9 @@ export function Setup({ onDone }: { onDone: () => void }) {
             { value: 'onCatch', label: text.voiceOnCatch },
           ]}
           note={voiceStatus === 'none' ? text.voiceMissing : undefined}
-        />
+        >
+          <VoicePicker language={settings.language} chosen={settings.voice[settings.language]} />
+        </Choice>
 
         <Choice<TapModeSetting>
           legend={text.tapMode}
@@ -201,6 +206,7 @@ function Choice<T extends string>({
   options,
   onChange,
   note,
+  children,
 }: {
   legend: string;
   value: T;
@@ -208,6 +214,8 @@ function Choice<T extends string>({
   onChange: (value: T) => void;
   /** A warning under the choices, such as a missing voice. */
   note?: string;
+  /** More controls under the choices, such as the voice picker. */
+  children?: ReactNode;
 }) {
   const group = useId();
   const help = options.find((option) => option.value === value)?.help;
@@ -233,7 +241,55 @@ function Choice<T extends string>({
           {note}
         </p>
       )}
+      {children}
     </fieldset>
+  );
+}
+
+/** How a voice is named in the list: its name, and its language tag unless the name already says it, as Chrome's "Eddy (Spanish (Mexico))" does. */
+function voiceLabel(voice: VoiceInfo): string {
+  return voice.name.includes('(') ? voice.name : `${voice.name} (${voice.lang})`;
+}
+
+/**
+ * The voice for the current language (SPEC: Screens, Setup; Choosing the
+ * voice): Automático, the ranking's pick, first, then the device's voices best
+ * first. A saved voice this device doesn't have shows as Automático. "Probar"
+ * says a few letter names in the selected voice.
+ */
+function VoicePicker({ language, chosen }: { language: Language; chosen: string | null }) {
+  const text = useText();
+  const dispatch = useAppDispatch();
+  const voices = useVoices(language);
+  const selectId = useId();
+  if (voices.length === 0) return null;
+  const automatic = voices[0];
+  const selected = findChosenVoice(voices, language, chosen)?.name ?? '';
+  return (
+    <div className="voice-row">
+      <label htmlFor={selectId}>{text.voiceChoice}</label>
+      <select
+        id={selectId}
+        className="voice-select"
+        value={selected}
+        onChange={(event) => {
+          const voice = event.target.value === '' ? null : event.target.value;
+          dispatch(voiceChosen({ language, voice }));
+        }}
+      >
+        <option value="">
+          {automatic === undefined ? text.voiceAuto : `${text.voiceAuto}: ${voiceLabel(automatic)}`}
+        </option>
+        {voices.map((voice) => (
+          <option key={voice.name} value={voice.name}>
+            {voiceLabel(voice)}
+          </option>
+        ))}
+      </select>
+      <button type="button" className="try-voice-button" onClick={() => speech.say(voiceSample(language), language)}>
+        {text.voiceTry}
+      </button>
+    </div>
   );
 }
 

@@ -13,6 +13,13 @@ export type LetterCase = 'upper' | 'lower';
 /** When the voice speaks a letter's name: never, or when the letter is caught. */
 export type VoiceTiming = 'off' | 'onCatch';
 
+/**
+ * The voice chosen for each language, by its name, or null for Automático
+ * (the ranking's pick). A chosen voice this device doesn't have counts as
+ * Automático (SPEC: Choosing the voice).
+ */
+export type VoiceChoice = Readonly<Record<Language, string | null>>;
+
 /** A fixed letter set, or "My name" (the letters of `SettingsState.name`). */
 export type LetterSetChoice = FixedLetterSet | 'name';
 
@@ -29,6 +36,7 @@ export interface SettingsState {
   readonly hasEnye: boolean;
   readonly mode: Mode;
   readonly voiceTiming: VoiceTiming;
+  readonly voice: VoiceChoice;
   readonly sound: boolean;
   readonly keyboardHint: boolean;
   /** Tap mode: Automatic, On or Off (SPEC: Input, Tap mode). */
@@ -43,6 +51,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   hasEnye: false,
   mode: 'relaxed',
   voiceTiming: 'onCatch',
+  voice: { es: null, en: null },
   sound: true,
   keyboardHint: true,
   tapMode: 'auto',
@@ -99,6 +108,10 @@ export const settingsSlice = createSlice({
     voiceTimingChanged(state, action: PayloadAction<VoiceTiming>) {
       state.voiceTiming = action.payload;
     },
+    /** Picks a voice for a language by name, or Automático with null. */
+    voiceChosen(state, action: PayloadAction<{ language: Language; voice: string | null }>) {
+      state.voice[action.payload.language] = action.payload.voice;
+    },
     soundChanged(state, action: PayloadAction<boolean>) {
       state.sound = action.payload;
     },
@@ -119,6 +132,7 @@ export const {
   hasEnyeChanged,
   modeChanged,
   voiceTimingChanged,
+  voiceChosen,
   soundChanged,
   keyboardHintChanged,
   tapModeChanged,

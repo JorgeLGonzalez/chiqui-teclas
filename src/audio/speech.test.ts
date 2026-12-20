@@ -87,6 +87,45 @@ describe('createSpeech', () => {
     ]);
   });
 
+  it('says it in the chosen voice when the device has it, and logs that voice', () => {
+    const monica: VoiceInfo = { name: 'Mónica', lang: 'es-ES', localService: true, default: false };
+    const { speech, synth, said } = setup({ voices: [PAULINA, monica, SAMANTHA] });
+    const chosen: Record<'es' | 'en', string | null> = { es: 'Mónica', en: null };
+    speech.start((language) => chosen[language]);
+    speech.say('bé', 'es');
+    speech.say('bee', 'en');
+    chosen.es = null;
+    speech.say('ve', 'es');
+    expect(synth?.spoken.map((u) => [u.text, u.voice?.name])).toEqual([
+      ['bé', 'Mónica'],
+      ['bee', 'Samantha'],
+      ['ve', 'Paulina'],
+    ]);
+    expect(said[0]).toEqual({ text: 'bé', language: 'es', voice: 'Mónica', voiceLang: 'es-ES' });
+  });
+
+  it('uses the ranking’s pick when the chosen voice is missing on this device', () => {
+    const { speech, synth, said } = setup();
+    speech.start(() => 'Google español');
+    speech.say('bé', 'es');
+    expect(synth?.spoken.map((u) => u.voice?.name)).toEqual(['Paulina']);
+    expect(said[0]?.voice).toBe('Paulina');
+  });
+
+  it('lists the language’s voices best first, the same array until the list changes', () => {
+    const monica: VoiceInfo = { name: 'Mónica', lang: 'es-ES', localService: true, default: false };
+    const { speech, synth } = setup({ voices: [] });
+    speech.start();
+    expect(speech.voices('es')).toEqual([]);
+    synth?.load([monica, SAMANTHA, PAULINA]);
+    const list = speech.voices('es');
+    expect(list).toEqual([PAULINA, monica]);
+    expect(speech.voices('es')).toBe(list);
+    expect(speech.voices('en')).toEqual([SAMANTHA]);
+    synth?.load([monica]);
+    expect(speech.voices('es')).toEqual([monica]);
+  });
+
   it('cancels speech that has not started before saying something new', () => {
     const { speech, synth } = setup();
     speech.start();
