@@ -3,6 +3,7 @@ import { speech } from '../audio/speech';
 import { LOOK } from '../config';
 import { selectTapMode } from '../state/deviceSlice';
 import { useAppSelector } from '../state/hooks';
+import { BuildStamp } from './BuildStamp';
 import { FullScreenButton } from './FullScreenButton';
 import { SpaceBarPicture } from './SpaceBarPicture';
 import { useText } from './useText';
@@ -41,6 +42,7 @@ export function Title({ onPlay, onSetup }: { onPlay: () => void; onSetup: () => 
       <button type="button" className="big-button play-button" onClick={onPlay}>
         <span aria-hidden="true">▶</span> {text.play}
       </button>
+      <BuildStamp className="title-build-stamp" />
     </div>
   );
 }

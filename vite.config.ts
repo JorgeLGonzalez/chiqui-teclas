@@ -21,7 +21,10 @@ export default defineConfig(({ command, isPreview }) => ({
   // GitHub Pages serves the site from /chiqui-teclas/. The dev server stays at /.
   base: command === 'build' || isPreview ? '/chiqui-teclas/' : '/',
   plugins: [react()],
-  define: { __BUILD__: JSON.stringify(buildCommit()) },
+  define: {
+    __BUILD__: JSON.stringify(buildCommit()),
+    __BUILT_AT__: JSON.stringify(new Date().toISOString()),
+  },
   server: { port: port ?? 5173, strictPort: port !== undefined },
   preview: { port: port ?? 4173, strictPort: port !== undefined },
   // Phaser alone is about 1.7 MB minified, so the default 500 kB warning always fires.

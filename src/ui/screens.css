@@ -43,6 +43,24 @@
   background: #87ceeb;
 }
 
+/* Which build is running: small and quiet, for a parent checking a deploy. */
+.build-stamp {
+  margin: 0;
+  font-size: 14px;
+  color: #1f3a5f;
+  opacity: 0.6;
+}
+
+.title-build-stamp {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+.setup-build-stamp {
+  text-align: center;
+}
+
 .game-title {
   margin: 0;
   font-size: clamp(48px, 13vmin, 140px);
