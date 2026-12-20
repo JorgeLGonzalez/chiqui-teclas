@@ -15,7 +15,8 @@ export type Language = 'es' | 'en';
 export const LETTER_NAMES: Readonly<Record<Language, Readonly<Record<Letter, string>>>> = {
   es: {
     A: 'a',
-    B: 'be',
+    // The accent makes voices say the Spanish name, not the English "bee".
+    B: 'bé',
     C: 'ce',
     D: 'de',
     E: 'e',
@@ -76,4 +77,12 @@ export const LETTER_NAMES: Readonly<Record<Language, Readonly<Record<Letter, str
 /** The name the voice says for a letter in a language. */
 export function letterName(letter: Letter, language: Language): string {
   return LETTER_NAMES[language][letter];
+}
+
+/** The letters Setup's "Probar" says, chosen for the names voices get wrong most (B and V). */
+export const VOICE_SAMPLE_LETTERS: readonly Letter[] = ['A', 'B', 'C', 'Q', 'V'];
+
+/** What "Probar" says: a few letter names, such as "a, bé, ce, cu, ve". */
+export function voiceSample(language: Language): string {
+  return VOICE_SAMPLE_LETTERS.map((letter) => letterName(letter, language)).join(', ');
 }

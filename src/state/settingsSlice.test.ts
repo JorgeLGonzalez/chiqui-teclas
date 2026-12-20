@@ -12,6 +12,7 @@ import {
   nameChosen,
   settingsSlice,
   soundChanged,
+  voiceChosen,
   voiceTimingChanged,
   type SettingsState,
 } from './settingsSlice';
@@ -28,6 +29,7 @@ describe('settings slice', () => {
       hasEnye: false,
       mode: 'relaxed',
       voiceTiming: 'onCatch',
+      voice: { es: null, en: null },
       sound: true,
       keyboardHint: true,
       tapMode: 'auto',
@@ -89,6 +91,19 @@ describe('settings slice', () => {
 
   it('changes when the voice speaks', () => {
     expect(reduce(DEFAULT_SETTINGS, voiceTimingChanged('off')).voiceTiming).toBe('off');
+  });
+
+  it('chooses a voice for one language, and goes back to Automático', () => {
+    const chosen = reduce(DEFAULT_SETTINGS, voiceChosen({ language: 'es', voice: 'Google español' }));
+    expect(chosen.voice).toEqual({ es: 'Google español', en: null });
+    const both = reduce(chosen, voiceChosen({ language: 'en', voice: 'Samantha' }));
+    expect(both.voice).toEqual({ es: 'Google español', en: 'Samantha' });
+    expect(reduce(both, voiceChosen({ language: 'es', voice: null })).voice).toEqual({ es: null, en: 'Samantha' });
+  });
+
+  it('keeps each language’s voice when the language changes', () => {
+    const chosen = reduce(DEFAULT_SETTINGS, voiceChosen({ language: 'es', voice: 'Google español' }));
+    expect(reduce(chosen, languageChanged('en')).voice.es).toBe('Google español');
   });
 
   it('turns sound off', () => {

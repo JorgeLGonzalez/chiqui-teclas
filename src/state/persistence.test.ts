@@ -32,6 +32,7 @@ const SAVED: SettingsState = {
   hasEnye: true,
   mode: 'challenge',
   voiceTiming: 'off',
+  voice: { es: 'Google español', en: null },
   sound: false,
   keyboardHint: false,
   tapMode: 'on',
@@ -77,6 +78,25 @@ describe('loadSettings', () => {
       expect(loaded.name).toBe('');
     }
   });
+
+  it('keeps a saved voice name, or null for Automático, per language', () => {
+    const voice = { es: 'Google español', en: 'Samantha' };
+    expect(loadSettings(withSettings({ ...SAVED, voice })).voice).toEqual(voice);
+    expect(loadSettings(withSettings({ ...SAVED, voice: { es: null, en: null } })).voice).toEqual({ es: null, en: null });
+  });
+
+  it('keeps a saved voice this device may not have; speaking falls back to Automático', () => {
+    // Which voices the device has isn't known until they load: see chooseVoice.
+    const loaded = loadSettings(withSettings({ ...SAVED, voice: { es: 'A voice from another computer', en: null } }));
+    expect(loaded.voice.es).toBe('A voice from another computer');
+  });
+
+  it.each([undefined, 'Google español', ['x'], { es: 7, en: '' }, { es: true }])(
+    'uses Automático for a bad saved voice %j',
+    (voice) => {
+      expect(loadSettings(withSettings({ ...SAVED, voice })).voice).toEqual(DEFAULT_SETTINGS.voice);
+    },
+  );
 
   it('keeps a usable name with a fixed set', () => {
     const loaded = loadSettings(withSettings({ ...SAVED, letterSet: 'vowels' }));

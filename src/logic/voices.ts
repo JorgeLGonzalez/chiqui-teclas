@@ -11,6 +11,9 @@
  * Then a voice on the device beats one from a server, which answers sooner,
  * then the system's default voice, then the order the browser listed them in.
  *
+ * The parent can choose another voice in Setup; `chooseVoice` uses it when
+ * the device has it.
+ *
  * Pure: it sees only what `SpeechSynthesisVoice` tells about a voice.
  */
 import type { Language } from './letterNames';
@@ -125,9 +128,9 @@ export function qualityRank(name: string): number {
   return BETTER_VOICE.test(name) ? 0 : 1;
 }
 
-/** The best voice for the language, or null if there is none. */
-export function pickVoice<V extends VoiceInfo>(voices: readonly V[], language: Language): V | null {
-  let best: { voice: V; key: readonly number[] } | null = null;
+/** The language's voices, best first, by the ranking above. Voices in other languages are left out. */
+export function rankVoices<V extends VoiceInfo>(voices: readonly V[], language: Language): V[] {
+  const ranked: { voice: V; key: readonly number[] }[] = [];
   for (const [index, voice] of voices.entries()) {
     const region = regionRank(voice.lang, language);
     if (region === null) continue;
@@ -141,9 +144,36 @@ export function pickVoice<V extends VoiceInfo>(voices: readonly V[], language: L
       voice.default ? 0 : 1,
       index,
     ];
-    if (best === null || compareKeys(key, best.key) < 0) best = { voice, key };
+    ranked.push({ voice, key });
   }
-  return best === null ? null : best.voice;
+  return ranked.sort((a, b) => compareKeys(a.key, b.key)).map(({ voice }) => voice);
+}
+
+/** The best voice for the language, or null if there is none. */
+export function pickVoice<V extends VoiceInfo>(voices: readonly V[], language: Language): V | null {
+  return rankVoices(voices, language)[0] ?? null;
+}
+
+/**
+ * The language's voice named `chosen`, if this device has it; null for
+ * Automático, or for a chosen voice that isn't here (SPEC: Choosing the voice).
+ */
+export function findChosenVoice<V extends VoiceInfo>(
+  voices: readonly V[],
+  language: Language,
+  chosen: string | null,
+): V | null {
+  if (chosen === null) return null;
+  return voices.find((voice) => voice.name === chosen && regionRank(voice.lang, language) !== null) ?? null;
+}
+
+/** The voice that speaks: the parent's choice when this device has it, otherwise the ranking's pick. */
+export function chooseVoice<V extends VoiceInfo>(
+  voices: readonly V[],
+  language: Language,
+  chosen: string | null,
+): V | null {
+  return findChosenVoice(voices, language, chosen) ?? pickVoice(voices, language);
 }
 
 function compareKeys(a: readonly number[], b: readonly number[]): number {

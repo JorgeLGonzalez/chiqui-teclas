@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LETTER_NAMES, letterName, type Language } from './letterNames';
+import { LETTER_NAMES, letterName, voiceSample, type Language } from './letterNames';
 import { letterSet, nameLetters, type FixedLetterSet, type Letter } from './letters';
 
 const LANGUAGES: readonly Language[] = ['es', 'en'];
@@ -48,6 +48,7 @@ describe('letter names', () => {
   it('follows Puerto Rican usage in Spanish', () => {
     expect(letterName('W', 'es')).toBe('doble u');
     expect(letterName('Y', 'es')).toBe('i griega');
+    expect(letterName('B', 'es')).toBe('bé');
     expect(letterName('V', 'es')).toBe('ve');
     expect(letterName('Ñ', 'es')).toBe('eñe');
     expect(letterName('H', 'es')).toBe('hache');
@@ -58,5 +59,12 @@ describe('letter names', () => {
     expect(letterName('H', 'en')).toBe('aitch');
     expect(letterName('J', 'en')).toBe('jay');
     expect(letterName('B', 'en')).toBe('bee');
+  });
+});
+
+describe('voiceSample', () => {
+  it('says a few letter names, B and V among them', () => {
+    expect(voiceSample('es')).toBe('a, bé, ce, cu, ve');
+    expect(voiceSample('en')).toBe('ay, bee, see, cue, vee');
   });
 });

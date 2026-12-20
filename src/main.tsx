@@ -34,7 +34,7 @@ if (run.debug) {
 // Before any sound: play through the iPad's Silent Mode, as a video does.
 playThroughSilentMode(navigator);
 // The voice: its list loads now, and it says each caught letter's name.
-speech.start();
+speech.start((language) => store.getState().settings.voice[language]);
 speakCaughtLetters(gameBus, () => store.getState().settings, speech);
 
 // Andika first, so the title and the play scene draw their first text in it.

@@ -390,6 +390,38 @@
   font: inherit;
 }
 
+/* The voice picker, under the voice setting: a list of the device's voices and "Probar". */
+.voice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.voice-select {
+  min-height: 48px;
+  max-width: 100%;
+  padding: 0 14px;
+  border: 2px solid #1f3a5f;
+  border-radius: 12px;
+  background: #ffffff;
+  color: inherit;
+  font: inherit;
+}
+
+.try-voice-button {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 2px solid #1f3a5f;
+  border-radius: 999px;
+  background: #ffd23f;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .name-problem {
   color: #b3261e;
   font-weight: 700;

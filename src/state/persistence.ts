@@ -15,6 +15,7 @@ import {
   type LetterCase,
   type LetterSetChoice,
   type SettingsState,
+  type VoiceChoice,
   type VoiceTiming,
 } from './settingsSlice';
 
@@ -88,6 +89,17 @@ function bool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
 
+/** A saved voice name, or null for Automático. Whether this device has it is checked when it speaks. */
+function voiceName(value: unknown, fallback: string | null): string | null {
+  return value === null || (typeof value === 'string' && value !== '') ? value : fallback;
+}
+
+function voiceChoice(value: unknown): VoiceChoice {
+  const saved = asRecord(value);
+  const d = DEFAULT_SETTINGS.voice;
+  return { es: voiceName(saved.es, d.es), en: voiceName(saved.en, d.en) };
+}
+
 /** The saved settings, with each bad or missing field replaced by its default. */
 export function loadSettings(storage: KeyValueStorage | null): SettingsState {
   const saved = asRecord(readJson(storage, STORAGE_KEYS.settings));
@@ -109,6 +121,7 @@ export function loadSettings(storage: KeyValueStorage | null): SettingsState {
     hasEnye,
     mode: oneOf(MODES, saved.mode, d.mode),
     voiceTiming: oneOf(VOICE_TIMINGS, saved.voiceTiming, d.voiceTiming),
+    voice: voiceChoice(saved.voice),
     sound: bool(saved.sound, d.sound),
     keyboardHint: bool(saved.keyboardHint, d.keyboardHint),
     tapMode: oneOf(TAP_MODES, saved.tapMode, d.tapMode),
