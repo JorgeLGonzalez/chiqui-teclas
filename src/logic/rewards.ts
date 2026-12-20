@@ -20,7 +20,7 @@ import { REWARDS } from '../config';
 import { createRandom, type Random } from './random';
 
 /** The cheer phrases, by key; the string table has each one's words in both languages. */
-export const CHEER_PHRASES = ['great', 'fantastic', 'star', 'fast', 'keepGoing'] as const;
+export const CHEER_PHRASES = ['great', 'fantastic', 'star', 'fast', 'keepGoing', 'eso'] as const;
 export type CheerPhrase = (typeof CHEER_PHRASES)[number];
 
 /** What a fancy hit's letter does in place of the normal pop; the scene draws each. */
