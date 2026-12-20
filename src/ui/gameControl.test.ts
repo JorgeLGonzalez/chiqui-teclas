@@ -121,6 +121,17 @@ describe('game control', () => {
     expect(events.map((e) => e.name)).toEqual(['start', 'pause', 'resume']);
   });
 
+  it('resumes a game that paused itself because nobody was playing; Esc then does nothing more', () => {
+    const { bus, events, control, store } = setUp();
+    control.start();
+    bus.emit('idlePause');
+    control.pause();
+    expect(store.getState().session).toMatchObject({ status: 'paused', pauseReason: 'idle' });
+    control.resume();
+    expect(store.getState().session).toMatchObject({ status: 'playing', pauseReason: null });
+    expect(events.map((e) => e.name)).toEqual(['start', 'idlePause', 'resume']);
+  });
+
   it('quits a paused or finished game back to Title, and tells the scene', () => {
     const { bus, events, control, status } = setUp();
     control.start();

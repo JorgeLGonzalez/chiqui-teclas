@@ -2,7 +2,7 @@
  * Usage analytics, the browser side (SPEC: Analytics). It follows the
  * session actions (RTK listener middleware, through `addListener`), the
  * weather, cheers and calm downs on the bus and the page's visibility, and builds rows with
- * `src/logic/analytics.ts`. Discrete events only, never per frame.
+ * `src/logic/analytics.ts`. Idle pauses ("¿Sigues ahí?") come as the session's `idlePaused`. Discrete events only, never per frame.
  *
  * - A session is one stretch of the page being visible: it starts when the
  *   page loads visible or becomes visible again, and ends when it is hidden
@@ -26,6 +26,7 @@ import {
   sessionStartRow,
   startTally,
   tallyCalmDown,
+  tallyIdlePause,
   tallyCheer,
   tallyClouds,
   tallyHit,
@@ -47,6 +48,7 @@ import {
   backToTitle,
   gameOver,
   hit,
+  idlePaused,
   leveledUp,
   missed,
   paused,
@@ -165,7 +167,7 @@ export function startUsage(deps: UsageDeps): () => void {
 
   const stopListening = store.dispatch(
     addListener.withTypes<RootState, AppDispatch>()({
-      matcher: isAnyOf(started, hit, missed, wrongKey, leveledUp, paused, resumed, gameOver, backToTitle),
+      matcher: isAnyOf(started, hit, missed, wrongKey, leveledUp, paused, idlePaused, resumed, gameOver, backToTitle),
       effect: (action, api) => {
         const before = api.getOriginalState().session.status;
         const after = api.getState().session.status;
@@ -189,6 +191,9 @@ export function startUsage(deps: UsageDeps): () => void {
         if (tally === null) return;
         if (paused.match(action)) {
           tally = tallyPause(tally, deps.now());
+        } else if (idlePaused.match(action)) {
+          // Nobody was playing: the time it waits is left out, like any pause, and it's counted.
+          if (before === 'playing') tally = tallyIdlePause(tallyPause(tally, deps.now()));
         } else if (resumed.match(action)) {
           tally = tallyResume(tally, deps.now());
         } else if (before !== 'playing') {

@@ -10,6 +10,7 @@ import {
   sessionStartRow,
   startTally,
   tallyCalmDown,
+  tallyIdlePause,
   tallyCheer,
   tallyClouds,
   tallyHit,
@@ -88,6 +89,7 @@ describe('rows', () => {
       level: 2,
       cheers: 0,
       clouds: 2,
+      idlePauses: 0,
     });
     expect(checkRow(row)).toBe(true);
   });
@@ -104,9 +106,9 @@ describe('rows', () => {
     expect(text).not.toMatch(/Ana/);
   });
 
-  it('counts cheers and calm downs', () => {
-    const tally = tallyCalmDown(tallyCheer(tallyCheer(startTally(START))));
-    expect(gameEndRow(at(T0), tally, 'over')).toMatchObject({ cheers: 2, calmDowns: 1 });
+  it('counts cheers, calm downs and idle pauses', () => {
+    const tally = tallyIdlePause(tallyCalmDown(tallyCheer(tallyCheer(startTally(START)))));
+    expect(gameEndRow(at(T0), tally, 'over')).toMatchObject({ cheers: 2, calmDowns: 1, idlePauses: 1 });
   });
 
   it('continues a game from an earlier session at its level and clouds', () => {

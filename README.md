@@ -189,6 +189,10 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
 - [ ] Switching to another tab or app pauses the game, and the letters haven't
       moved when you come back. Space resumes.
 - [ ] Esc pauses, and the pause screen goes back to the start.
+- [ ] Start a game and leave it alone: within about 20 seconds (sooner in
+      Reto, on the third letter to fall) **¿Sigues ahí?** comes up and the
+      voice asks it. **¡Sigo aquí!**, Space or a click goes on; its other
+      button goes back to the start.
 - [ ] Resizing the window (or rotating the iPad) mid-game keeps the letters in
       place and nothing is cut off.
 
@@ -246,6 +250,8 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
 - [ ] A hand flat on the keys brings the calm down: the whoop, *¡Despacio!*
       and the dimmed keyboard, and taps do nothing for about 2 seconds.
 - [ ] The pause button in the top-right corner pauses, and **Seguir** resumes.
+- [ ] Put the iPad down mid-game: **¿Sigues ahí?** comes up and the voice asks
+      it. A tap anywhere, even on the keyboard, goes on without typing a key.
 - [ ] Rotate mid-game: the keyboard resizes and the letters stay in place.
 - [ ] Usage rows reach the sheet: a `session_start` when the game opens, a
       `game_end` after quitting a game, and a `session_end` when the app is

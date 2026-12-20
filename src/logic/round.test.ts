@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOCK, LEVEL_UP, LOOK, MASHING, MODES, type Mode } from '../config';
+import { CLOCK, IDLE, LEVEL_UP, LOOK, MASHING, MODES, type Mode } from '../config';
 import { difficulty } from './difficulty';
 import type { Letter } from './letters';
 import { createRandom, type Random } from './random';
@@ -449,6 +449,98 @@ describe('Round', () => {
       const first = play();
       expect(types(first)).toContain('calmDown');
       expect(play()).toEqual(first);
+    });
+  });
+
+  describe('nobody playing', () => {
+    const idleSteps = Math.round(IDLE.seconds / CLOCK.stepSeconds);
+    /** Steps until the round says nobody is playing, up to `limit` steps; how many steps it took, and the events. */
+    function untilIdle(r: Round, limit = 4000, each: (step: number) => RoundEvent[] = () => []) {
+      const events: RoundEvent[] = [];
+      for (let i = 1; i <= limit; i += 1) {
+        const step = r.step(CLOCK.stepSeconds, WIDTH);
+        events.push(...step, ...each(i));
+        if (step.some((e) => e.type === 'idle')) return { steps: i, events, last: step };
+      }
+      return { steps: null, events, last: [] };
+    }
+    const count = (events: readonly RoundEvent[], type: RoundEvent['type']) => events.filter((e) => e.type === type).length;
+
+    it('Reto: 3 letters in a row reaching the bottom untouched, before the lives run out', () => {
+      for (const seed of [1, 2, 3]) {
+        const { steps, events, last } = untilIdle(round('challenge', VOWELS, seed));
+        expect(steps).not.toBeNull();
+        expect(steps ?? Infinity).toBeLessThan(idleSteps);
+        expect(count(events, 'miss')).toBe(IDLE.missesInARow);
+        expect(types(last)).toContain('miss');
+        // The step's last event, after the miss and everything it brought.
+        expect(last.at(-1)).toEqual({ type: 'idle' });
+        expect(types(events)).not.toContain('gameOver');
+        expect(events.filter((e) => e.type === 'miss').at(-1)).toMatchObject({ lives: (MODES.challenge.lives ?? 0) - 3 });
+      }
+    });
+
+    it('Relajado: 20 seconds of game time with no key or tap, when fewer than 3 letters fell', () => {
+      for (const seed of [1, 2, 3]) {
+        const { steps, events } = untilIdle(round('relaxed', VOWELS, seed));
+        expect(steps).toBe(idleSteps);
+        expect(count(events, 'miss')).toBeLessThan(IDLE.missesInARow);
+      }
+    });
+
+    it('a key, right or wrong, starts it over: the time and the misses', () => {
+      // A wrong key every 5 seconds: two minutes of letters falling, and nobody-playing never comes.
+      const r = round('relaxed', VOWELS, 1);
+      const { steps, events } = untilIdle(r, Math.round(120 / CLOCK.stepSeconds), (i) => (i % 300 === 0 ? r.type('Z') : []));
+      expect(steps).toBeNull();
+      expect(count(events, 'miss')).toBeGreaterThan(IDLE.missesInARow);
+      // A hit does too: catch a letter at 15 s, and it comes 20 s after that.
+      const caught = round('relaxed', VOWELS, 1);
+      const first = untilIdle(caught, 900);
+      expect(first.steps).toBeNull();
+      expect(types(typeLowest(caught))).toContain('hit');
+      expect(untilIdle(caught).steps).toBe(idleSteps);
+    });
+
+    it('waits while the round isn’t stepped (a pause), and a resume starts it over', () => {
+      const r = round('relaxed', VOWELS, 2);
+      expect(untilIdle(r, idleSteps - 60).steps).toBeNull();
+      // Paused: no steps, however long. Then the last second.
+      expect(untilIdle(r, 60).steps).toBe(60);
+      // A resume (`playerSeen`) gives the full 20 seconds again.
+      const resumed = round('relaxed', VOWELS, 2);
+      untilIdle(resumed, idleSteps - 60);
+      resumed.playerSeen();
+      expect(untilIdle(resumed).steps).toBe(idleSteps);
+    });
+
+    it('starts watching again after it comes', () => {
+      const r = round('relaxed', VOWELS, 1);
+      expect(untilIdle(r).steps).toBe(idleSteps);
+      const again = untilIdle(r);
+      expect(again.steps).not.toBeNull();
+      expect(again.steps ?? Infinity).toBeLessThanOrEqual(idleSteps);
+    });
+
+    it('a calm down isn’t nobody playing: letters missed during one don’t count, and the wait starts at its end', () => {
+      // Seed 6: A, E and I all reach the bottom between 9.5 and 9.9 seconds.
+      const r = round('relaxed', VOWELS, 6);
+      r.spawn('A', WIDTH, 0.1);
+      r.spawn('E', WIDTH, 0.5);
+      r.spawn('I', WIDTH, 0.9);
+      expect(untilIdle(r, Math.round(9.4 / CLOCK.stepSeconds)).steps).toBeNull();
+      expect(types([...r.type('B'), ...r.type('B'), ...r.type('B')])).toContain('calmDown');
+      const calm = untilIdle(r, Math.round(MASHING.calmDownSeconds / CLOCK.stepSeconds));
+      expect(calm.steps).toBeNull();
+      expect(count(calm.events, 'miss')).toBe(3);
+      expect(types(calm.events)).toContain('calmOver');
+      // The calm down ended on its last step; 20 seconds from then.
+      expect(untilIdle(r).steps).toBe(idleSteps);
+    });
+
+    it('replays exactly from the same seed', () => {
+      const play = () => untilIdle(round('challenge', VOWELS, 4)).events;
+      expect(play()).toEqual(play());
     });
   });
 
