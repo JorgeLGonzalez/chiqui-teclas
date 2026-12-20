@@ -515,6 +515,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: opacity 250ms ease-out;
+}
+
+/* A calm down from key mashing: the keyboard dims and the lit key holds still until it's over. */
+.keyboard-hint.calm {
+  opacity: 0.35;
+}
+
+.keyboard-hint.calm .key.lit {
+  animation-play-state: paused;
 }
 
 .keyboard-keys {

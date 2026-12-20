@@ -31,6 +31,13 @@ describe('bus adapter', () => {
     expect(store.getState().session.wrongKeys).toBe(1);
   });
 
+  it('counts calm downs, and nothing for their end', () => {
+    const { bus, store } = setUp();
+    bus.emit('calmDown');
+    bus.emit('calmOver');
+    expect(store.getState().session).toMatchObject({ calmDowns: 1, status: 'playing' });
+  });
+
   it('copies a level-up', () => {
     const { bus, store } = setUp();
     bus.emit('levelUp', { level: 2 });

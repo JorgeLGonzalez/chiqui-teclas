@@ -12,6 +12,7 @@ import { LOOK, type Mode } from '../config';
 import { difficulty, letterFallSpeed } from './difficulty';
 import { matchLetter } from './input';
 import type { Letter } from './letters';
+import { calming, keyPressed, NOT_MASHING, timePassed, type Mashing } from './mashing';
 import type { Random } from './random';
 import { rewardAfterHit, startRewards, type CheerPhrase, type FancyEffect, type Rewards } from './rewards';
 import { scoreHit, scoreMiss, startProgress, type Progress } from './scoring';
@@ -66,6 +67,14 @@ export type RoundEvent =
    */
   | { readonly type: 'cheer'; readonly phrase: CheerPhrase; readonly hits: number; readonly letter: FallingLetter }
   | { readonly type: 'gameOver'; readonly mode: Mode; readonly score: number }
+  /**
+   * Key mashing was noticed and a calm down started (SPEC: Mechanics, Key
+   * mashing): keys do nothing until `calmOver`. The key that was noticed
+   * as mashing did nothing either.
+   */
+  | { readonly type: 'calmDown' }
+  /** The calm down is over: keys work again. Also just before a game over that comes during one. */
+  | { readonly type: 'calmOver' }
   /** The weather changed: a cloud came or went, or the rain started (SPEC: Rewards, Weather). */
   | ({ readonly type: 'weather' } & WeatherView)
   /** The lowest letter on screen changed (with its color, for the keyboard hint), or there is none. */
@@ -91,6 +100,9 @@ export class Round {
   #sinceSpawn = Number.POSITIVE_INFINITY;
   /** The id of the lowest letter on screen, or null when there is none. */
   #targetId: number | null = null;
+  /** Game seconds stepped so far: the clock key mashing is measured on. */
+  #clock = 0;
+  #mashing: Mashing = NOT_MASHING;
 
   /**
    * @param random the letters' stream: which letter, spot, color and speed
@@ -127,6 +139,11 @@ export class Round {
     return this.#progress.over;
   }
 
+  /** Whether a calm down from key mashing is on, when keys do nothing. */
+  get calming(): boolean {
+    return calming(this.#mashing);
+  }
+
   /**
    * Advances the round by `seconds`: letters fall, those that reach the
    * bottom are misses, and a new letter spawns when the level allows one.
@@ -140,6 +157,12 @@ export class Round {
       return [];
     }
     const events: RoundEvent[] = [];
+    this.#clock += seconds;
+    const passed = timePassed(this.#mashing, this.#clock);
+    this.#mashing = passed.mashing;
+    if (passed.calmOver) {
+      events.push({ type: 'calmOver' });
+    }
     this.#letters = this.#letters.map((letter) => ({ ...letter, y: letter.y + letter.speed * seconds }));
 
     for (const letter of this.#letters.filter((l) => l.y >= 1)) {
@@ -150,6 +173,11 @@ export class Round {
       this.#changeWeather(weatherAfterMiss(this.mode, this.#weather), events);
       if (result.gameOver) {
         this.#letters = [];
+        if (this.calming) {
+          // Nothing is left to calm down from; the keyboard hint stops dimming.
+          this.#mashing = NOT_MASHING;
+          events.push({ type: 'calmOver' });
+        }
         events.push({ type: 'gameOver', mode: this.mode, score: this.#progress.score });
         this.#checkTarget(events);
         return events;
@@ -162,14 +190,24 @@ export class Round {
     return events;
   }
 
-  /** A typed letter: a hit if it's falling now, otherwise a wrong key. Nothing once the round is over. */
+  /**
+   * A typed letter: a hit if it's falling now, otherwise a wrong key. Nothing
+   * once the round is over, or during a calm down. A key that makes it key
+   * mashing (SPEC: Mechanics, Key mashing) starts a calm down instead.
+   */
   type(key: Letter): RoundEvent[] {
-    if (this.over) {
+    if (this.over || this.calming) {
       return [];
     }
     const onScreen = this.#letters.map((l) => l.letter);
     const letter = this.#letters.find((l) => l.letter === key);
-    if (matchLetter(key, this.activeSet, onScreen) === 'wrongKey' || letter === undefined) {
+    const wrong = matchLetter(key, this.activeSet, onScreen) === 'wrongKey' || letter === undefined;
+    const pressed = keyPressed(this.#mashing, this.#clock, wrong);
+    this.#mashing = pressed.mashing;
+    if (pressed.calmDown) {
+      return [{ type: 'calmDown' }];
+    }
+    if (wrong || letter === undefined) {
       return [{ type: 'wrongKey', key }];
     }
     this.#remove(letter.id);

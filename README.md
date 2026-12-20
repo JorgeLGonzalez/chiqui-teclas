@@ -182,6 +182,10 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
       **El teclado tiene Ñ** on, Ñ falls and the hint shows it after L.
 - [ ] Key mashing, holding a key down, Caps Lock, and the accent key followed by
       a vowel (á) don't break anything.
+- [ ] Mashing the keys (or a palm on the keyboard) catches nothing: a soft
+      falling whoop plays, the voice says *¡Despacio!* (*Slow down!* in
+      English), the keyboard hint dims, and keys do nothing for about 2
+      seconds. Then they work again. No points or lives are lost.
 - [ ] Switching to another tab or app pauses the game, and the letters haven't
       moved when you come back. Space resumes.
 - [ ] Esc pauses, and the pause screen goes back to the start.
@@ -239,6 +243,8 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
       scroll, select text or open a callout.
 - [ ] The pop and boop play on taps, and the voice says caught letters, with
       the ring/silent switch on and off.
+- [ ] A hand flat on the keys brings the calm down: the whoop, *¡Despacio!*
+      and the dimmed keyboard, and taps do nothing for about 2 seconds.
 - [ ] The pause button in the top-right corner pauses, and **Seguir** resumes.
 - [ ] Rotate mid-game: the keyboard resizes and the letters stay in place.
 - [ ] Usage rows reach the sheet: a `session_start` when the game opens, a

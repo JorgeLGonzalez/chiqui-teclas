@@ -30,6 +30,27 @@ function useTarget(bus: EventBus): Target {
   return target;
 }
 
+/**
+ * Whether a calm down from key mashing is on (SPEC: Mechanics, Key mashing),
+ * from the scene's `calmDown` and `calmOver`. Cleared when a game starts or
+ * is quit, which ends a calm down without a `calmOver`.
+ */
+function useCalm(bus: EventBus): boolean {
+  const [calm, setCalm] = useState(false);
+  useEffect(() => {
+    const stops = [
+      bus.on('calmDown', () => setCalm(true)),
+      bus.on('calmOver', () => setCalm(false)),
+      bus.on('start', () => setCalm(false)),
+      bus.on('quit', () => setCalm(false)),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [bus]);
+  return calm;
+}
+
 /** A key's quick press: it sinks a little and comes back. Separate from the lit key's own movement. */
 function pressKey(key: HTMLElement) {
   const { pressMs, pressSink, pressScale } = TAP_KEYBOARD;
@@ -57,11 +78,15 @@ function pressKey(key: HTMLElement) {
  * tap mode is decided when it starts, so the keyboard stays the same to the
  * end of the game.
  *
+ * During a calm down from key mashing it dims, and a tapped key doesn't
+ * press; the scene ignores the tap.
+ *
  * Always mounted, so it hears every `targetChanged`, even one sent before a
  * game's first render.
  */
 export function KeyboardHint({ bus }: { bus: EventBus }) {
   const target = useTarget(bus);
+  const calm = useCalm(bus);
   const layer = useRef<HTMLDivElement>(null);
   const size = useSize(layer);
   const status = useAppSelector((state) => state.session.status);
@@ -79,7 +104,7 @@ export function KeyboardHint({ bus }: { bus: EventBus }) {
     const key = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-key]') : null;
     const letter = toLetter(key?.dataset.key ?? '');
     if (key === null || letter === null) return;
-    pressKey(key);
+    if (!calm) pressKey(key);
     bus.emit('keyTapped', { key: letter });
   };
 
@@ -93,9 +118,10 @@ export function KeyboardHint({ bus }: { bus: EventBus }) {
     const tap = kind === 'tap';
     return (
       <div
-        className={tap ? 'keyboard-hint tap' : 'keyboard-hint'}
+        className={['keyboard-hint', tap && 'tap', calm && 'calm'].filter(Boolean).join(' ')}
         data-layout={hasEnye ? 'es' : 'us'}
         data-tap={tap ? '' : undefined}
+        data-calm={calm ? '' : undefined}
         style={{ width: hintWidth, height: hintHeight }}
         onPointerDown={tap ? onPointerDown : undefined}
         onContextMenu={tap ? (event) => event.preventDefault() : undefined}

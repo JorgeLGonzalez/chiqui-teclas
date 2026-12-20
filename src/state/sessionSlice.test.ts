@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MODES } from '../config';
 import {
   backToTitle,
+  calmedDown,
   gameOver,
   hit,
   leveledUp,
@@ -31,6 +32,7 @@ describe('session slice', () => {
       level: 1,
       misses: 0,
       wrongKeys: 0,
+      calmDowns: 0,
       tapMode: false,
     });
   });
@@ -45,6 +47,7 @@ describe('session slice', () => {
         level: 1,
         misses: 0,
         wrongKeys: 0,
+        calmDowns: 0,
         tapMode: false,
       });
       expect(playing('relaxed').lives).toBeNull();
@@ -127,6 +130,24 @@ describe('session slice', () => {
     });
   });
 
+  describe('calmedDown', () => {
+    it('counts calm downs and changes nothing else', () => {
+      const start = playing();
+      expect(reduce(reduce(start, calmedDown()), calmedDown())).toEqual({ ...start, calmDowns: 2 });
+    });
+
+    it('does nothing unless playing', () => {
+      const onHold = reduce(playing(), paused());
+      expect(reduce(onHold, calmedDown())).toBe(onHold);
+      expect(reduce(idle, calmedDown())).toBe(idle);
+    });
+
+    it('starts over with a new game', () => {
+      const over = reduce(reduce(playing(), calmedDown()), gameOver({ mode: 'challenge', score: 0 }));
+      expect(reduce(over, started('challenge')).calmDowns).toBe(0);
+    });
+  });
+
   describe('leveledUp', () => {
     it('takes the new level from the scene', () => {
       expect(reduce(playing(), leveledUp({ level: 2 })).level).toBe(2);
@@ -178,6 +199,7 @@ describe('session slice', () => {
         level: 1,
         misses: 0,
         wrongKeys: 0,
+        calmDowns: 0,
         tapMode: false,
       });
     });

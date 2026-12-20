@@ -120,6 +120,8 @@ describe('usage analytics', () => {
     playSome(t);
     t.bus.emit('levelUp', { level: 2 });
     t.bus.emit('cheer', { phrase: CHEER, hits: 10 });
+    t.bus.emit('calmDown');
+    t.bus.emit('calmOver');
     t.wait(42_000);
     t.bus.emit('gameOver', { mode: 'challenge', score: 2 });
     expect(t.sent[1]).toMatchObject({
@@ -137,7 +139,7 @@ describe('usage analytics', () => {
       level: 2,
       clouds: 1,
       cheers: 1,
-      calmDowns: 0,
+      calmDowns: 1,
     });
     // Going back to the title after game over sends nothing more.
     t.store.dispatch(backToTitle());

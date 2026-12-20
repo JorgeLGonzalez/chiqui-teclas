@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SPEECH } from '../config';
 import { createEventBus, type BusEvents } from '../game/bus';
 import type { VoiceInfo } from '../logic/voices';
-import { createSpeech, speakCaughtLetters, speakCheers, type SpeechDeps, type SynthLike } from './speech';
+import { createSpeech, speakCalmDowns, speakCaughtLetters, speakCheers, type SpeechDeps, type SynthLike } from './speech';
 import { createAudioUnlock } from './unlock';
 
 interface FakeUtterance {
@@ -401,5 +401,40 @@ describe('speakCheers', () => {
     stop();
     bus.emit('cheer', { phrase: 'fast', hits: 20 });
     expect(sayNext).not.toHaveBeenCalled();
+  });
+});
+
+describe('speakCalmDowns', () => {
+  const slowDown = (language: string) => `${language}:slowDown`;
+
+  it('says it in place of what is being said, in the language chosen', () => {
+    const bus = createEventBus();
+    const said: [string, string][] = [];
+    const say = (text: string, language: string) => {
+      said.push([text, language]);
+      return () => undefined;
+    };
+    const settings = { language: 'es' as 'es' | 'en', voiceTiming: 'onCatch' as 'off' | 'onCatch' };
+    speakCalmDowns(bus, () => settings, { say }, slowDown);
+    bus.emit('calmDown');
+    settings.language = 'en';
+    bus.emit('calmDown');
+    expect(said).toEqual([
+      ['es:slowDown', 'es'],
+      ['en:slowDown', 'en'],
+    ]);
+  });
+
+  it('says nothing with the voice off, for the calm down’s end, or once stopped', () => {
+    const bus = createEventBus();
+    const say = vi.fn(() => () => undefined);
+    const settings = { language: 'es' as const, voiceTiming: 'off' as 'off' | 'onCatch' };
+    const stop = speakCalmDowns(bus, () => settings, { say }, slowDown);
+    bus.emit('calmDown');
+    settings.voiceTiming = 'onCatch';
+    bus.emit('calmOver');
+    stop();
+    bus.emit('calmDown');
+    expect(say).not.toHaveBeenCalled();
   });
 });

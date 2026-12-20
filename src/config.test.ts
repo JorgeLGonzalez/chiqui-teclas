@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import spec from '../SPEC.md?raw';
-import { LEVEL_UP, MODES, REWARDS, WEATHER } from './config';
+import { LEVEL_UP, MASHING, MODES, REWARDS, WEATHER } from './config';
 
 /** The text of a `###` section of SPEC.md, up to the next heading. */
 function section(heading: string): string {
@@ -152,6 +152,27 @@ describe('config matches the cheer in SPEC.md', () => {
   it('shows the banner for about the spec’s 1.5 seconds', () => {
     const cheer = section('Cheer every 10 hits');
     expect(REWARDS.bannerMs / 1000).toBe(capture(/for about (\d+(?:\.\d+)?) seconds/, cheer));
+  });
+});
+
+describe('config matches key mashing in SPEC.md', () => {
+  // Empty if the bullets are gone, which makes every test below fail.
+  const lines = spec.split('\n');
+  const mashing = lines.find((line) => line.startsWith('- **Key mashing:**')) ?? '';
+  const calmDown = lines.find((line) => line.includes('Mashing starts a **calm down**')) ?? '';
+
+  it('calls the spec’s wrong keys in a second mashing', () => {
+    expect(MASHING.wrongKeys).toBe(capture(/when (\d+) wrong keys come/, mashing));
+    expect(MASHING.wrongKeysSeconds).toBe(capture(/wrong keys come within (\d+(?:\.\d+)?) second/, mashing));
+  });
+
+  it('calls the spec’s fast keys mashing', () => {
+    expect(MASHING.fastKeys).toBe(capture(/or any (\d+) keys within/, mashing));
+    expect(MASHING.fastKeysSeconds).toBe(capture(/keys within (\d+(?:\.\d+)?) seconds/, mashing));
+  });
+
+  it('calms down for the spec’s seconds', () => {
+    expect(MASHING.calmDownSeconds).toBe(capture(/calm down\*\* of (\d+) seconds/, calmDown));
   });
 });
 

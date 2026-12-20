@@ -246,6 +246,26 @@ export function speakCaughtLetters(bus: EventBus, settings: () => VoiceSettings,
 }
 
 /**
+ * Says "¡Despacio!" / "Slow down!" (`slowDown` in the string table) when key
+ * mashing starts a calm down (SPEC: Mechanics, Key mashing), unless the voice
+ * timing is off. It says it in place of whatever is being said, such as the
+ * name of a letter caught just before the mashing was noticed. Returns a
+ * function that stops it.
+ */
+export function speakCalmDowns(
+  bus: EventBus,
+  settings: () => VoiceSettings,
+  speech: Pick<Speech, 'say'>,
+  slowDownText: (language: Language) => string,
+): () => void {
+  return bus.onAny((event) => {
+    if (event.name !== 'calmDown') return;
+    const { language, voiceTiming } = settings();
+    if (voiceTiming === 'onCatch') speech.say(slowDownText(language), language);
+  });
+}
+
+/**
  * Says each cheer's phrase, from the string table, after the caught letter's
  * name (SPEC: Rewards, Cheer every 10 hits), unless the voice timing is off.
  * The scene emits `cheer` just after the hit, so the name is already said or

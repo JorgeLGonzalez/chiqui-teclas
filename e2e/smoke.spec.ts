@@ -376,6 +376,75 @@ test('the 10th hit brings a cheer, after the hit and its level-up, with its bann
   await expect(banner).toHaveCount(0, { timeout: 5000 });
 });
 
+test('key mashing brings a calm down: keys do nothing during it, and work again after', async ({ page }) => {
+  await startWithSettings(page, {});
+
+  // Mash: three keys at the same moment, none of them a falling letter.
+  const mashed = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    for (let ms = 0; ms < 10_000 && c.letters().length === 0; ms += 100) c.step(100);
+    const falling = c.letters().map((l) => l.letter as string);
+    const lastSeq = c.events(1).at(-1)?.seq ?? 0;
+    for (const key of [...'QZXJWK'].filter((k) => !falling.includes(k)).slice(0, 3)) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    }
+    return c.events(50).filter((e) => e.seq > lastSeq);
+  });
+  // Two wrong keys, then the third is noticed as mashing: no boop for it,
+  // the whoop, and the voice says "¡Despacio!".
+  const heard = mashed.filter((e) => e.name !== 'speak');
+  expect(heard.map((e) => (e.name === 'sound' ? `sound:${e.payload.cue}` : e.name))).toEqual([
+    'sound:boop',
+    'wrongKey',
+    'sound:boop',
+    'wrongKey',
+    'sound:whoop',
+    'calmDown',
+  ]);
+  // The voice speaks once its list is in, which may take a moment.
+  await expect
+    .poll(() => page.evaluate(() => window.__chiqui?.events(100).filter((e) => e.name === 'speak').map((e) => e.payload)))
+    .toContainEqual(expect.objectContaining({ text: STRINGS.es.slowDown, language: 'es' }));
+  await expect.poll(() => session(page)).toMatchObject({ calmDowns: 1, wrongKeys: 2, score: 0 });
+  await expect(page.locator('.keyboard-hint[data-calm]')).toBeVisible();
+  // It fades down to dim.
+  await expect
+    .poll(() => page.locator('.keyboard-hint').evaluate((el) => Number(getComputedStyle(el).opacity)))
+    .toBeLessThan(0.5);
+
+  // During the calm down, a falling letter's key does nothing, and letters keep falling.
+  const during = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    c.step(500);
+    const lowest = [...c.letters()].sort((a, b) => b.y - a.y)[0];
+    if (lowest === undefined) throw new Error('No letter falling');
+    const lastSeq = c.events(1).at(-1)?.seq ?? 0;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: lowest.letter }));
+    const caused = c.events(50).filter((e) => e.seq > lastSeq);
+    return { caused, stillThere: c.letters().some((l) => l.id === lowest.id) };
+  });
+  expect(during).toEqual({ caused: [], stillThere: true });
+  expect(await session(page)).toMatchObject({ score: 0, wrongKeys: 2, calmDowns: 1 });
+
+  // Two seconds after it started, it's over: the hint brightens and keys work again.
+  const over = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    const calmOver = c.step(1600).filter((e) => e.name === 'calmOver');
+    const lowest = [...c.letters()].sort((a, b) => b.y - a.y)[0];
+    if (lowest === undefined) throw new Error('No letter falling');
+    const lastSeq = c.events(1).at(-1)?.seq ?? 0;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: lowest.letter }));
+    return { calmOver: calmOver.length, after: c.events(50).filter((e) => e.seq > lastSeq).map((e) => e.name) };
+  });
+  expect(over.calmOver).toBe(1);
+  expect(over.after).toContain('hit');
+  await expect(page.locator('.keyboard-hint[data-calm]')).toHaveCount(0);
+  await expect.poll(() => session(page)).toMatchObject({ score: 1, calmDowns: 1 });
+});
+
 test('the HUD draws over the letters, on a see-through backing', async ({ page }) => {
   await startWithSettings(page, {});
   // A letter right in the HUD's corner, where the score is.

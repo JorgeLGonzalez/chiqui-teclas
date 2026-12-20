@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOCK, LEVEL_UP, LOOK, MODES, type Mode } from '../config';
+import { CLOCK, LEVEL_UP, LOOK, MASHING, MODES, type Mode } from '../config';
 import { difficulty } from './difficulty';
 import type { Letter } from './letters';
 import { createRandom, type Random } from './random';
@@ -302,6 +302,153 @@ describe('Round', () => {
       const r = round('relaxed');
       run(r, CLOCK.stepSeconds);
       expect(types(typeLowest(r))).not.toContain('weather');
+    });
+  });
+
+  describe('key mashing', () => {
+    /** Steps exactly `steps` fixed steps, collecting every event. */
+    function steps(r: Round, count: number): RoundEvent[] {
+      const events: RoundEvent[] = [];
+      for (let i = 0; i < count; i += 1) events.push(...r.step(CLOCK.stepSeconds, WIDTH));
+      return events;
+    }
+    const calmSteps = Math.round(MASHING.calmDownSeconds / CLOCK.stepSeconds);
+    /** A round with A, E and I on screen, and no regular spawns for a while (seed 3). */
+    function withLetters(): Round {
+      const r = round('relaxed', VOWELS, 3);
+      r.spawn('A', WIDTH, 0.1);
+      r.spawn('E', WIDTH, 0.5);
+      r.spawn('I', WIDTH, 0.9);
+      return r;
+    }
+
+    it('4 wrong keys within a second start a calm down, on the 4th, which does nothing else', () => {
+      const r = withLetters();
+      const events: RoundEvent[] = [];
+      for (let i = 0; i < 4; i += 1) {
+        events.push(...r.type('B'));
+        events.push(...steps(r, 15));
+      }
+      expect(types(events).filter((t) => t === 'wrongKey' || t === 'calmDown')).toEqual([
+        'wrongKey',
+        'wrongKey',
+        'wrongKey',
+        'calmDown',
+      ]);
+      expect(r.calming).toBe(true);
+    });
+
+    it('3 keys within 0.1 seconds start a calm down: the 3rd catches nothing, and a hit just before still counts', () => {
+      const r = withLetters();
+      const first = r.type('A');
+      steps(r, 2);
+      const second = r.type('B');
+      steps(r, 2);
+      const third = r.type('E');
+      expect(types(first)).toContain('hit');
+      expect(types(second)).toEqual(['wrongKey']);
+      expect(third).toEqual([{ type: 'calmDown' }]);
+      expect(r.progress.score).toBe(1);
+      expect(r.letters.map((l) => l.letter)).toEqual(['E', 'I']);
+    });
+
+    it('a hand flat on the keys (3 at the same moment) starts one too', () => {
+      const r = withLetters();
+      expect([...r.type('A'), ...r.type('E'), ...r.type('I')].map((e) => e.type)).toEqual([
+        'hit',
+        'targetChanged',
+        'hit',
+        'targetChanged',
+        'calmDown',
+      ]);
+      expect(r.letters.map((l) => l.letter)).toEqual(['I']);
+    });
+
+    it('lets ordinary typing go: a key every 0.2 seconds, half of them wrong', () => {
+      const r = round('relaxed', VOWELS, 3);
+      const events: RoundEvent[] = [];
+      for (let i = 0; i < 40; i += 1) {
+        events.push(...steps(r, 12));
+        events.push(...(i % 2 === 0 ? r.type('Z') : typeLowest(r)));
+      }
+      expect(types(events)).not.toContain('calmDown');
+      expect(r.progress.score).toBeGreaterThan(0);
+    });
+
+    it('during a calm down, keys do nothing and don’t make it longer; it ends after 2 seconds', () => {
+      const r = withLetters();
+      r.type('B');
+      r.type('B');
+      r.type('B');
+      const score = r.progress.score;
+      const during: RoundEvent[] = [];
+      for (let i = 0; i < calmSteps - 1; i += 1) {
+        during.push(...r.type('A'), ...r.type('B'), ...r.type('C'));
+        during.push(...r.step(CLOCK.stepSeconds, WIDTH));
+      }
+      expect(types(during).filter((t) => t !== 'spawned' && t !== 'targetChanged')).toEqual([]);
+      expect(r.progress.score).toBe(score);
+      expect(r.calming).toBe(true);
+      expect(types(steps(r, 1))).toContain('calmOver');
+      expect(r.calming).toBe(false);
+      expect(types(r.type('A'))).toContain('hit');
+    });
+
+    it('keeps the letters falling during a calm down', () => {
+      const r = withLetters();
+      r.type('B');
+      r.type('B');
+      r.type('B');
+      const before = r.letters.map((l) => l.y);
+      steps(r, 30);
+      r.letters.slice(0, 3).forEach((letter, i) => expect(letter.y).toBeGreaterThan(before[i] ?? 1));
+    });
+
+    it('starts counting from nothing after a calm down', () => {
+      const r = withLetters();
+      for (let i = 0; i < 4; i += 1) r.type('B');
+      // The 4th was mashing; wrong keys from before don't count toward the next.
+      steps(r, calmSteps);
+      expect(r.calming).toBe(false);
+      expect(types([...r.type('B'), ...r.type('B')])).toEqual(['wrongKey', 'wrongKey']);
+      steps(r, 12);
+      expect(types(r.type('B'))).toEqual(['wrongKey']);
+      steps(r, 12);
+      expect(types(r.type('B'))).toEqual(['calmDown']);
+    });
+
+    it('ends the calm down just before a game over that comes during one', () => {
+      const r = round('challenge');
+      // Mash all the time, so the calm down is on when the last life goes.
+      let end: RoundEvent[] = [];
+      let calmingBefore = false;
+      for (let i = 0; i < 6000 && !r.over; i += 1) {
+        if (!r.calming) {
+          for (let k = 0; k < 3; k += 1) r.type('Z');
+        }
+        calmingBefore = r.calming;
+        end = r.step(CLOCK.stepSeconds, WIDTH);
+      }
+      expect(r.over).toBe(true);
+      expect(calmingBefore).toBe(true);
+      expect(types(end).filter((t) => t === 'calmOver' || t === 'gameOver')).toEqual(['calmOver', 'gameOver']);
+      expect(r.calming).toBe(false);
+    });
+
+    it('replays exactly: the same keys at the same steps bring the same calm downs', () => {
+      const play = () => {
+        const r = round('challenge', VOWELS, 9);
+        const events: RoundEvent[] = [];
+        for (let i = 0; i < 200; i += 1) {
+          events.push(...r.step(CLOCK.stepSeconds, WIDTH));
+          if (i % 7 === 0) events.push(...r.type('Z'));
+          if (i % 50 === 0) events.push(...typeLowest(r), ...typeLowest(r), ...typeLowest(r));
+        }
+        return events;
+      };
+      const first = play();
+      expect(types(first)).toContain('calmDown');
+      expect(play()).toEqual(first);
     });
   });
 
