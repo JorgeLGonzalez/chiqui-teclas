@@ -1,12 +1,13 @@
 /**
  * The typed event bus between the play scene and React (SPEC: Bridge between
  * Phaser and React). The scene emits what happened in the game; React sends
- * start, pause, resume and quit. Only discrete events go through it, a few per
+ * start, pause, resume and quit; the speech module says what the voice says. Only discrete events go through it, a few per
  * second at most.
  *
  * No Phaser import, so the bus and the adapter can be unit-tested in Node.
  */
 import type { Mode, SoundCue } from '../config';
+import type { Language } from '../logic/letterNames';
 import type { Letter } from '../logic/letters';
 import type { Target } from '../logic/round';
 import type { LetterCase } from '../state/settingsSlice';
@@ -47,6 +48,22 @@ export interface SceneEvents {
   sound: { readonly cue: SoundCue };
 }
 
+/** What the voice says, for the debug event log. Emitted by `src/audio/speech.ts`, not the scene. */
+export interface SpeechEvents {
+  /**
+   * One for each thing the voice is asked to say (a caught letter's name, the
+   * Title's "Press Space to play"). `voice` and `voiceLang` are the voice
+   * chosen for `language`; both null when the device has none, and then
+   * nothing is heard. Nothing listens but the debug event log.
+   */
+  speak: {
+    readonly text: string;
+    readonly language: Language;
+    readonly voice: string | null;
+    readonly voiceLang: string | null;
+  };
+}
+
 /**
  * Events React sends to the scene. The scene listens from the moment it is
  * made, so a `start` sent before it has finished loading still takes effect.
@@ -59,7 +76,7 @@ export interface ControlEvents {
   quit: undefined;
 }
 
-export type BusEvents = SceneEvents & ControlEvents;
+export type BusEvents = SceneEvents & SpeechEvents & ControlEvents;
 export type BusEventName = keyof BusEvents;
 
 /** The arguments `emit` takes after the name: none for an event without a payload. */

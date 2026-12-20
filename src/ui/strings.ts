@@ -42,6 +42,7 @@ const es = {
   voice: 'Voz',
   voiceOff: 'Apagada',
   voiceOnCatch: 'Al atrapar una letra',
+  voiceMissing: 'Este aparato no tiene una voz en español, así que no se dirán las letras.',
   keyboardHint: 'Mostrar el teclado de ayuda',
   sound: 'Sonido',
 
@@ -97,6 +98,7 @@ const en: Strings = {
   voice: 'Voice',
   voiceOff: 'Off',
   voiceOnCatch: 'When a letter is caught',
+  voiceMissing: 'This device has no English voice, so the letters won’t be spoken.',
   keyboardHint: 'Show the keyboard hint',
   sound: 'Sound',
 

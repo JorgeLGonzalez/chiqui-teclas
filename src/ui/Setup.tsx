@@ -20,6 +20,7 @@ import {
 } from '../state/settingsSlice';
 import { LANGUAGE_NAMES, type StringKey } from './strings';
 import { useText } from './useText';
+import { useVoiceStatus } from './useVoiceStatus';
 
 const FIXED_SETS: readonly { readonly value: FixedLetterSet; readonly label: StringKey }[] = [
   { value: 'all', label: 'letterSetAll' },
@@ -42,6 +43,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
   // "My name" was picked, even if the name typed so far can't be used yet.
   const [wantsName, setWantsName] = useState(settings.letterSet === 'name');
   const nameInputId = useId();
+  const voiceStatus = useVoiceStatus(settings.language);
 
   const draftLetters = nameLetters(nameDraft, settings.hasEnye);
   const nameProblem =
@@ -155,6 +157,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
             { value: 'off', label: text.voiceOff },
             { value: 'onCatch', label: text.voiceOnCatch },
           ]}
+          note={voiceStatus === 'none' ? text.voiceMissing : undefined}
         />
 
         <div className="setting toggles">
@@ -184,11 +187,14 @@ function Choice<T extends string>({
   value,
   options,
   onChange,
+  note,
 }: {
   legend: string;
   value: T;
   options: readonly ChoiceOption<T>[];
   onChange: (value: T) => void;
+  /** A warning under the choices, such as a missing voice. */
+  note?: string;
 }) {
   const group = useId();
   const help = options.find((option) => option.value === value)?.help;
@@ -209,6 +215,11 @@ function Choice<T extends string>({
         ))}
       </div>
       {help !== undefined && <p className="setting-help">{help}</p>}
+      {note !== undefined && (
+        <p className="setting-note" role="status">
+          {note}
+        </p>
+      )}
     </fieldset>
   );
 }

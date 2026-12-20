@@ -196,6 +196,20 @@ export const SOUND_EFFECTS = {
 
 export type SoundCue = keyof typeof SOUND_EFFECTS;
 
+/** The voice that says the letters' names (SPEC: Audio, Spoken letters). Not in the spec; tunable. */
+export const SPEECH = {
+  /**
+   * How long to wait for the browser's voices (`voiceschanged`) before saying
+   * there is none for a language. Chrome lists them a moment after the page loads.
+   */
+  voicesTimeoutMs: 3000,
+  /** Speaking speed: 1 is the voice's normal pace. A little slower for a young child. */
+  rate: 0.9,
+  pitch: 1,
+  /** Out of 1. */
+  volume: 1,
+} as const;
+
 /**
  * Run settings from the page's URL (SPEC: Built for AI agents, Repeatable
  * games). `?seed=` and `?speed=` replace the defaults, so any run can be
