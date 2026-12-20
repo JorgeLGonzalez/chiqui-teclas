@@ -4,8 +4,9 @@
  * (the scene uses device pixels, React CSS pixels); the results come back in
  * the same unit.
  */
-import { KEYBOARD_HINT_KEYS, KEYBOARD_HINT_SPACE, LETTER_SIZE, TAP_KEYBOARD } from '../config';
+import { KEYBOARD_HINT_KEYS, KEYBOARD_HINT_SPACE, LETTER_SIZE, TAP_KEYBOARD, WEATHER } from '../config';
 import { keyboardRows, keyboardWidth, type KeyRow } from './keyboard';
+import { sunPlace } from './weather';
 
 /**
  * What sits at the bottom of the screen: nothing, the keyboard hint, or the
@@ -120,4 +121,23 @@ export function keySizes(
   const keyWidth = pitchX * (1 - gapShare);
   const keyHeight = pitchY * (1 - gapShare);
   return { keyWidth, keyHeight, gapX: pitchX - keyWidth, gapY: pitchY - keyHeight, pitchX };
+}
+
+/** A band across the screen, from `top` down to `bottom`. */
+export interface Band {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/**
+ * Where the cheer's banner goes (SPEC: Rewards, Cheer every 10 hits): the
+ * play area below the sun's glow, so the banner, centered in it, never covers
+ * the sun or tap mode's pause button above it. On a screen so short that the
+ * glow reaches past the play area's middle, the band starts at the middle.
+ */
+export function cheerBand(width: number, height: number, keyboard: KeyboardKind): Band {
+  const { playHeight } = playLayout(width, height, keyboard);
+  const sun = sunPlace(width, height);
+  const glowBottom = sun.y + sun.radius * WEATHER.sun.glowScale;
+  return { top: Math.min(glowBottom, playHeight / 2), bottom: playHeight };
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { LANGUAGE_NAMES, STRINGS } from './strings';
+import spec from '../../SPEC.md?raw';
+import { CHEER_PHRASES } from '../logic/rewards';
+import { CHEER_KEYS, cheerText, LANGUAGE_NAMES, STRINGS } from './strings';
 
 describe('string table', () => {
   const spanishKeys = Object.keys(STRINGS.es).sort();
@@ -18,5 +20,19 @@ describe('string table', () => {
 
   it('names each language in that language', () => {
     expect(LANGUAGE_NAMES).toEqual({ es: 'Español', en: 'English' });
+  });
+
+  it('has the spec’s cheer phrases, in its order, in both languages', () => {
+    const bullet = spec.split('\n').find((line) => line.startsWith('- Phrases rotate through')) ?? '';
+    const quoted = (part: string) => [...part.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+    const [spanish = '', english = ''] = bullet.split('in English');
+    expect(CHEER_PHRASES.map((phrase) => cheerText(phrase, 'es'))).toEqual(quoted(spanish));
+    // The table uses a typographic apostrophe; the spec a plain one.
+    expect(CHEER_PHRASES.map((phrase) => cheerText(phrase, 'en').replace('’', "'"))).toEqual(quoted(english));
+  });
+
+  it('keys each cheer phrase to its own string', () => {
+    const keys = CHEER_PHRASES.map((phrase) => CHEER_KEYS[phrase]);
+    expect(new Set(keys).size).toBe(CHEER_PHRASES.length);
   });
 });

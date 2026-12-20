@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { KEYBOARD_HINT_KEYS, TAP_KEYBOARD } from '../config';
 import type { EventBus } from '../game/bus';
 import { keyboardRows } from '../logic/keyboard';
@@ -6,6 +6,7 @@ import { keyboardKind, keySizes, playLayout } from '../logic/layout';
 import { toLetter, type Letter } from '../logic/letters';
 import type { Target } from '../logic/round';
 import { useAppSelector } from '../state/hooks';
+import { useSize } from './useSize';
 
 const NO_TARGET: Target = { letter: null, color: null };
 
@@ -27,24 +28,6 @@ function useTarget(bus: EventBus): Target {
     };
   }, [bus]);
   return target;
-}
-
-/** The size of an element, in CSS pixels, kept up to date; null until measured. */
-function useSize(ref: RefObject<HTMLElement | null>): { width: number; height: number } | null {
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-  useEffect(() => {
-    const element = ref.current;
-    if (element === null) return;
-    const measure = () => {
-      const { width, height } = element.getBoundingClientRect();
-      setSize((old) => (old?.width === width && old.height === height ? old : { width, height }));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-  return size;
 }
 
 /** A key's quick press: it sinks a little and comes back. Separate from the lit key's own movement. */

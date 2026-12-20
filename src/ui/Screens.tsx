@@ -3,6 +3,7 @@ import type { EventBus } from '../game/bus';
 import { normalizeKey } from '../logic/input';
 import type { RunParams } from '../logic/runParams';
 import { useAppSelector, useAppStore } from '../state/hooks';
+import { CheerBanner } from './CheerBanner';
 import { createGameControl } from './gameControl';
 import { GameOver } from './GameOver';
 import { Hud } from './Hud';
@@ -79,6 +80,7 @@ export function Screens({ bus, run }: { bus: EventBus; run: RunParams }) {
   return (
     <div className="screens">
       <KeyboardHint bus={bus} />
+      <CheerBanner bus={bus} />
       {(status === 'playing' || status === 'paused') && <Hud onPause={control.pause} />}
       {status === 'idle' &&
         (inSetup ? (

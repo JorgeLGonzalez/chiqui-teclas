@@ -10,7 +10,9 @@
  *   then waits for them. After that, a language without a voice is `none`:
  *   nothing is spoken, and Setup says so.
  * - **No pile-up.** Speech that hasn't started yet is cancelled when something
- *   new is said, so fast typing never leaves a queue of letters behind.
+ *   new is said, so fast typing never leaves a queue of letters behind. A
+ *   cheer is the one exception: `sayNext` waits behind the caught letter's
+ *   name instead, and the next letter's name cancels it if it hasn't started.
  * - **Unlock.** iPad Safari speaks only once something has been said inside a
  *   user gesture, so the shared audio unlock says nothing, silently, on each
  *   gesture until the page has had one.
@@ -24,6 +26,7 @@ import { SPEECH } from '../config';
 import { gameBus, type EventBus } from '../game/bus';
 import { letterName, type Language } from '../logic/letterNames';
 import type { Letter } from '../logic/letters';
+import type { CheerPhrase } from '../logic/rewards';
 import { chooseVoice, pickVoice, rankVoices, type VoiceInfo } from '../logic/voices';
 import { audioUnlock, type AudioUnlock } from './unlock';
 
@@ -72,6 +75,12 @@ export interface Speech {
    */
   say(text: string, language: Language): () => void;
   /**
+   * Like `say`, but after what is being said or waiting to be said rather
+   * than in place of it (a cheer after the caught letter's name). Whatever
+   * `say` says next cancels it if it hasn't started.
+   */
+  sayNext(text: string, language: Language): () => void;
+  /**
    * Like `say`, but on a page that hasn't had a user gesture yet, where the
    * browser wouldn't let it speak, it waits for the first key press or click,
    * and speaks just after it, unless the returned function was called first.
@@ -94,7 +103,8 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
   let voices: readonly V[] = [];
   /** The voice list has come, or the wait for it is over. */
   let settled = synth === null;
-  let waiting: { readonly text: string; readonly language: Language } | null = null;
+  /** What was asked to be said while the voices load, in order; `say` replaces it all, `sayNext` adds to it. */
+  let waiting: { readonly text: string; readonly language: Language }[] = [];
   let current: U | null = null;
   let chosenVoice: ChosenVoice = () => null;
   /** `rankVoices` for each language, kept until the list changes, so `voices()` returns the same array. */
@@ -104,13 +114,14 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
     for (const listener of [...listeners]) listener();
   };
 
-  const speakNow = (text: string, language: Language): U | null => {
+  /** Says `text` now; `queue` keeps what is already queued and goes after it. */
+  const speakNow = (text: string, language: Language, queue = false): U | null => {
     const voice = chooseVoice(voices, language, chosenVoice(language));
     deps.bus.emit('speak', { text, language, voice: voice?.name ?? null, voiceLang: voice?.lang ?? null });
     if (synth === null || voice === null) return null;
     // Cancelling also stops what is speaking now, but only when something is
     // queued behind it: that queue is what must not pile up.
-    if (synth.pending) synth.cancel();
+    if (!queue && synth.pending) synth.cancel();
     const utterance = deps.utterance(text, voice, SPEECH.volume);
     current = utterance;
     synth.speak(utterance);
@@ -127,23 +138,23 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
     if (synth !== null) voices = synth.getVoices();
     ranked.clear();
     if (done || voices.length > 0) settled = true;
-    if (waiting !== null && status(waiting.language) !== 'loading') {
-      const { text, language } = waiting;
-      waiting = null;
-      speakNow(text, language);
+    const ready = waiting.filter((request) => status(request.language) !== 'loading');
+    if (ready.length > 0) {
+      waiting = waiting.filter((request) => !ready.includes(request));
+      ready.forEach(({ text, language }, i) => speakNow(text, language, i > 0));
     }
     notify();
   };
 
-  const say = (text: string, language: Language): (() => void) => {
+  const say = (text: string, language: Language, queue = false): (() => void) => {
     if (status(language) === 'loading') {
       const request = { text, language };
-      waiting = request;
+      waiting = queue ? [...waiting, request] : [request];
       return () => {
-        if (waiting === request) waiting = null;
+        waiting = waiting.filter((r) => r !== request);
       };
     }
-    const utterance = speakNow(text, language);
+    const utterance = speakNow(text, language, queue);
     return () => {
       if (utterance !== null && current === utterance && synth !== null) {
         synth.cancel();
@@ -166,7 +177,8 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
         return deps.isActivated();
       });
     },
-    say,
+    say: (text, language) => say(text, language),
+    sayNext: (text, language) => say(text, language, true),
     sayWhenAllowed(text, language) {
       if (deps.isActivated()) return say(text, language);
       const target = deps.gestures();
@@ -230,6 +242,26 @@ export function speakCaughtLetters(bus: EventBus, settings: () => VoiceSettings,
     const letter: Letter = event.payload.letter;
     const { language, voiceTiming } = settings();
     if (voiceTiming === 'onCatch') speech.say(letterName(letter, language), language);
+  });
+}
+
+/**
+ * Says each cheer's phrase, from the string table, after the caught letter's
+ * name (SPEC: Rewards, Cheer every 10 hits), unless the voice timing is off.
+ * The scene emits `cheer` just after the hit, so the name is already said or
+ * waiting; the phrase goes behind it, and the next letter's name cancels the
+ * phrase if it hasn't started. Returns a function that stops it.
+ */
+export function speakCheers(
+  bus: EventBus,
+  settings: () => VoiceSettings,
+  speech: Pick<Speech, 'sayNext'>,
+  phraseText: (phrase: CheerPhrase, language: Language) => string,
+): () => void {
+  return bus.onAny((event) => {
+    if (event.name !== 'cheer') return;
+    const { language, voiceTiming } = settings();
+    if (voiceTiming === 'onCatch') speech.sayNext(phraseText(event.payload.phrase, language), language);
   });
 }
 

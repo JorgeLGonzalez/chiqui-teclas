@@ -261,6 +261,50 @@
   touch-action: manipulation;
 }
 
+/*
+ * The cheer's banner: over the play area, below the sun, taking no taps or
+ * clicks. Its letters are like the title's: bright colors, the navy outline
+ * and a soft shadow. CheerBanner.tsx sizes and animates it.
+ */
+.cheer-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cheer-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.cheer-banner {
+  margin: 0;
+  max-width: 90%;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cheer-word {
+  white-space: nowrap;
+}
+
+.cheer-letter {
+  display: inline-block;
+  -webkit-text-stroke: 0.1em #1f3a5f;
+  paint-order: stroke fill;
+  text-shadow: 0 0.06em 0 rgb(31 58 95 / 35%);
+}
+
 /* Setup */
 
 .setup-screen {

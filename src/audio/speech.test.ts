@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SPEECH } from '../config';
 import { createEventBus, type BusEvents } from '../game/bus';
 import type { VoiceInfo } from '../logic/voices';
-import { createSpeech, speakCaughtLetters, type SpeechDeps, type SynthLike } from './speech';
+import { createSpeech, speakCaughtLetters, speakCheers, type SpeechDeps, type SynthLike } from './speech';
 import { createAudioUnlock } from './unlock';
 
 interface FakeUtterance {
@@ -135,6 +135,50 @@ describe('createSpeech', () => {
     speech.say('be', 'es');
     expect(synth?.cancels).toBe(1);
     expect(synth?.spoken.map((u) => u.text)).toEqual(['a', 'be']);
+  });
+
+  describe('sayNext', () => {
+    it('goes after what is queued instead of cancelling it', () => {
+      const { speech, synth } = setup();
+      speech.start();
+      speech.say('a', 'es');
+      if (synth) synth.pending = true;
+      speech.sayNext('¡Muy bien!', 'es');
+      expect(synth?.cancels).toBe(0);
+      expect(synth?.spoken.map((u) => u.text)).toEqual(['a', '¡Muy bien!']);
+    });
+
+    it('is cancelled by the next say if it has not started', () => {
+      const { speech, synth } = setup();
+      speech.start();
+      speech.say('a', 'es');
+      if (synth) synth.pending = true;
+      speech.sayNext('¡Muy bien!', 'es');
+      speech.say('be', 'es');
+      expect(synth?.cancels).toBe(1);
+      expect(synth?.spoken.map((u) => u.text)).toEqual(['a', '¡Muy bien!', 'be']);
+    });
+
+    it('waits behind a request still waiting for voices, and both are said in order', () => {
+      const { speech, synth } = setup({ voices: [] });
+      speech.start();
+      speech.say('a', 'es');
+      speech.sayNext('¡Muy bien!', 'es');
+      synth?.load([PAULINA]);
+      expect(synth?.spoken.map((u) => u.text)).toEqual(['a', '¡Muy bien!']);
+      // The second goes behind the first, not in place of it.
+      expect(synth?.cancels).toBe(0);
+    });
+
+    it('is dropped from the wait by the next say', () => {
+      const { speech, synth } = setup({ voices: [] });
+      speech.start();
+      speech.say('a', 'es');
+      speech.sayNext('¡Muy bien!', 'es');
+      speech.say('be', 'es');
+      synth?.load([PAULINA]);
+      expect(synth?.spoken.map((u) => u.text)).toEqual(['be']);
+    });
   });
 
   it('waits for voiceschanged before speaking, then says the latest request', () => {
@@ -318,5 +362,44 @@ describe('speakCaughtLetters', () => {
     stop();
     bus.emit('hit', { letter: 'A', score: 2 });
     expect(say).not.toHaveBeenCalled();
+  });
+});
+
+describe('speakCheers', () => {
+  const phraseText = (phrase: string, language: string) => `${language}:${phrase}`;
+
+  it('says the cheer’s phrase after the letter’s name, in the language chosen', () => {
+    const bus = createEventBus();
+    const calls: string[] = [];
+    const say = vi.fn((text: string) => {
+      calls.push(`say ${text}`);
+      return () => undefined;
+    });
+    const sayNext = vi.fn((text: string) => {
+      calls.push(`sayNext ${text}`);
+      return () => undefined;
+    });
+    const settings = { language: 'es' as 'es' | 'en', voiceTiming: 'onCatch' as 'off' | 'onCatch' };
+    speakCaughtLetters(bus, () => settings, { say });
+    speakCheers(bus, () => settings, { sayNext }, phraseText);
+    bus.emit('hit', { letter: 'A', score: 10 });
+    bus.emit('cheer', { phrase: 'great', hits: 10 });
+    settings.language = 'en';
+    bus.emit('cheer', { phrase: 'star', hits: 20 });
+    expect(calls).toEqual(['say a', 'sayNext es:great', 'sayNext en:star']);
+  });
+
+  it('says nothing with the voice off, or for other events, or once stopped', () => {
+    const bus = createEventBus();
+    const sayNext = vi.fn(() => () => undefined);
+    const settings = { language: 'es' as const, voiceTiming: 'off' as 'off' | 'onCatch' };
+    const stop = speakCheers(bus, () => settings, { sayNext }, phraseText);
+    bus.emit('cheer', { phrase: 'great', hits: 10 });
+    settings.voiceTiming = 'onCatch';
+    bus.emit('hit', { letter: 'A', score: 11 });
+    bus.emit('levelUp', { level: 2 });
+    stop();
+    bus.emit('cheer', { phrase: 'fast', hits: 20 });
+    expect(sayNext).not.toHaveBeenCalled();
   });
 });

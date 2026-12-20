@@ -5,6 +5,7 @@
  * Puerto Rican family.
  */
 import type { Language } from '../logic/letterNames';
+import type { CheerPhrase } from '../logic/rewards';
 
 const es = {
   title: 'Chiqui Teclas',
@@ -75,6 +76,13 @@ const es = {
   bestScore: 'Mejor puntuación',
   pressSpaceToPlayAgain: 'Presiona Espacio para jugar otra vez',
   playAgain: 'Jugar otra vez',
+
+  // Cheers, every 10 hits: shown in the banner and said by the voice
+  cheerGreat: '¡Muy bien!',
+  cheerFantastic: '¡Fantástico!',
+  cheerStar: '¡Eres una estrella!',
+  cheerFast: '¡Qué rápido!',
+  cheerKeepGoing: '¡Sigue así!',
 } as const;
 
 export type StringKey = keyof typeof es;
@@ -145,9 +153,29 @@ const en: Strings = {
   bestScore: 'Best score',
   pressSpaceToPlayAgain: 'Press Space to play again',
   playAgain: 'Play again',
+
+  cheerGreat: 'Great job!',
+  cheerFantastic: 'Fantastic!',
+  cheerStar: 'You’re a star!',
+  cheerFast: 'So fast!',
+  cheerKeepGoing: 'Keep going!',
 };
 
 export const STRINGS: Readonly<Record<Language, Strings>> = { es, en };
+
+/** Each cheer phrase's key in the string table. */
+export const CHEER_KEYS: Readonly<Record<CheerPhrase, StringKey>> = {
+  great: 'cheerGreat',
+  fantastic: 'cheerFantastic',
+  star: 'cheerStar',
+  fast: 'cheerFast',
+  keepGoing: 'cheerKeepGoing',
+};
+
+/** A cheer phrase's words in a language, for the banner and the voice. */
+export function cheerText(phrase: CheerPhrase, language: Language): string {
+  return STRINGS[language][CHEER_KEYS[phrase]];
+}
 
 /** Each language's name in that language, for the language picker in Setup. */
 export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = { es: 'Español', en: 'English' };

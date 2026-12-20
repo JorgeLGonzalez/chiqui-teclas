@@ -172,6 +172,11 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
 - [ ] Voice in Español: caught letters are spoken by their names (*bé*, *hache*,
       *doble u*), in a Latin American voice if the device has one.
 - [ ] Voice in English: the same, with English names (*bee*, *aitch*).
+- [ ] Every 10th hit is a cheer: stars burst from the letter, a big colorful
+      phrase shows below the sun for about 1.5 seconds, and the voice says it
+      *after* the letter's name (*¡Muy bien!*, *Great job!*), in Español and
+      English. In Reto the 10th hit also levels up: one chime, not two. Keys
+      and taps under the phrase still work.
 - [ ] A Reto game ends after 5 misses and shows the best score.
 - [ ] **Mi nombre** with an accented name (José) drops the accent; with
       **El teclado tiene Ñ** on, Ñ falls and the hint shows it after L.

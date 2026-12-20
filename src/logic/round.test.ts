@@ -2,14 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { CLOCK, LEVEL_UP, LOOK, MODES, type Mode } from '../config';
 import { difficulty } from './difficulty';
 import type { Letter } from './letters';
-import { createRandom } from './random';
+import { createRandom, type Random } from './random';
+import { CHEER_PHRASES, rewardsRandom } from './rewards';
 import { Round, type RoundEvent } from './round';
 
 const WIDTH = 0.1;
 const VOWELS: readonly Letter[] = ['A', 'E', 'I', 'O', 'U'];
 
-function round(mode: Mode = 'challenge', letters: readonly Letter[] = VOWELS, seed = 1): Round {
-  return new Round(createRandom(seed), mode, letters);
+function round(
+  mode: Mode = 'challenge',
+  letters: readonly Letter[] = VOWELS,
+  seed = 1,
+  rewards: Random = rewardsRandom(seed),
+): Round {
+  return new Round(createRandom(seed), mode, letters, rewards);
 }
 
 /** Steps on the fixed clock for `seconds`, collecting every event. */
@@ -119,6 +125,71 @@ describe('Round', () => {
         events.push(...typeLowest(r));
       }
       expect(events.filter((e) => e.type === 'levelUp')).toEqual([{ type: 'levelUp', level: 2 }]);
+    });
+  });
+
+  describe('cheers', () => {
+    /** Types the lowest letter as each comes, until `hits` hits; returns every event. */
+    function catchUntil(r: Round, hits: number): RoundEvent[] {
+      const events: RoundEvent[] = [];
+      while (r.progress.score < hits) {
+        run(r, CLOCK.stepSeconds);
+        events.push(...typeLowest(r));
+      }
+      return events;
+    }
+
+    it('cheers on hits 10, 20 and 30, right after the hit', () => {
+      const r = round('relaxed');
+      const events = catchUntil(r, 30);
+      const cheers = events.flatMap((e) => (e.type === 'cheer' ? [e] : []));
+      expect(cheers.map((c) => c.hits)).toEqual([10, 20, 30]);
+      for (const cheer of cheers) {
+        expect(CHEER_PHRASES).toContain(cheer.phrase);
+        const at = events.indexOf(cheer);
+        // Its hit is just before it, or just before the level-up that comes with it.
+        const hitAt = types(events.slice(0, at)).lastIndexOf('hit');
+        const hit = events[hitAt];
+        expect(hit?.type === 'hit' && hit.score).toBe(cheer.hits);
+        expect(hit?.type === 'hit' && hit.letter).toEqual(cheer.letter);
+        expect(types(events.slice(hitAt + 1, at)).every((t) => t === 'levelUp')).toBe(true);
+      }
+      expect(cheers[1]?.phrase).not.toBe(cheers[0]?.phrase);
+      expect(cheers[2]?.phrase).not.toBe(cheers[1]?.phrase);
+    });
+
+    it('comes with the level-up when the 10th hit also levels up: hit, levelUp, cheer', () => {
+      const events = catchUntil(round('challenge'), 10);
+      const tail = types(events).filter((t) => t === 'hit' || t === 'levelUp' || t === 'cheer');
+      expect(tail.slice(-3)).toEqual(['hit', 'levelUp', 'cheer']);
+    });
+
+    it('counts the game’s hits, so a level that drops doesn’t delay it', () => {
+      const r = round('relaxed');
+      catchUntil(r, 13);
+      expect(r.progress.level).toBe(2);
+      // Three misses in a row drop the level, and the hits toward the next one start over.
+      const missed = run(r, 60);
+      expect(missed.filter((e) => e.type === 'miss').length).toBeGreaterThanOrEqual(3);
+      expect(r.progress.level).toBe(1);
+      const events = catchUntil(r, 20);
+      expect(events.flatMap((e) => (e.type === 'cheer' ? [e.hits] : []))).toEqual([20]);
+      expect(events.filter((e) => e.type === 'levelUp')).toEqual([]);
+    });
+
+    it('doesn’t change which letters fall: the rewards draw from their own stream', () => {
+      /** The letters spawned while catching the first 35. */
+      const spawned = (rewards: Random) => {
+        const r = round('relaxed', VOWELS, 9, rewards);
+        return catchUntil(r, 35).flatMap((e) => (e.type === 'spawned' ? [`${e.letter.letter}${e.letter.x}`] : []));
+      };
+      expect(spawned(rewardsRandom(9))).toEqual(spawned(rewardsRandom(123)));
+    });
+
+    it('replays the same phrases from the same seed', () => {
+      const phrases = () =>
+        catchUntil(round('relaxed', VOWELS, 4), 50).flatMap((e) => (e.type === 'cheer' ? [e.phrase] : []));
+      expect(phrases()).toEqual(phrases());
     });
   });
 
@@ -246,7 +317,7 @@ describe('Round', () => {
 
 describe('Round colors', () => {
   it('gives each letter a palette color that no other letter on screen has', () => {
-    const r = new Round(createRandom(5), 'challenge', [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'] as Letter[]);
+    const r = round('challenge', [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'] as Letter[], 5);
     let most = 0;
     for (let t = 0; t < 120; t += CLOCK.stepSeconds) {
       r.step(CLOCK.stepSeconds, WIDTH);
