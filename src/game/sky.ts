@@ -1,7 +1,8 @@
 import type { GameObjects, Scene, Tweens } from 'phaser';
 import { LOOK, WEATHER } from '../config';
 import { mixColors } from '../logic/color';
-import type { WeatherView } from '../logic/weather';
+import type { KeepOut } from '../logic/starBurst';
+import { sunPlace, type WeatherView } from '../logic/weather';
 
 /** Draw order, all behind the letters (depth 0): the sun, then the rain, then the clouds. */
 const DEPTH = { sun: -30, rain: -25, clouds: -20 } as const;
@@ -97,6 +98,12 @@ export class Sky {
       .fillStyle(sun.color, 1)
       .fillCircle(x, y, radius);
     for (const cloud of [...this.#clouds, ...this.#leaving]) this.#drawCloud(cloud);
+  }
+
+  /** The sun and its glow, in device pixels, for effects that keep clear of it. */
+  sunArea(): KeepOut {
+    const { x, y, radius } = this.#sunPlace();
+    return { x, y, radius: radius * WEATHER.sun.glowScale };
   }
 
   /** Moves the rain along; call it every frame. `timeMs` is real time. */
@@ -212,13 +219,8 @@ export class Sky {
    */
   #sunPlace() {
     const { width, height, zoom } = this.#scene.scale;
-    const shorter = Math.min(width, height);
-    const { sun } = WEATHER;
-    const radius = sun.radiusOfShorterSide * shorter;
     // The canvas is in device pixels, shown at a zoom of one over the pixel ratio.
-    const cssPixel = zoom > 0 ? 1 / zoom : 1;
-    const fromRight = Math.max(sun.fromRight * shorter, sun.clearOfRightCss * cssPixel + sun.glowScale * radius);
-    return { x: width - fromRight, y: sun.fromTop * shorter, radius };
+    return sunPlace(width, height, zoom > 0 ? 1 / zoom : 1);
   }
 
   #paintSky() {
@@ -227,7 +229,7 @@ export class Sky {
 }
 
 /** Whether the device asks for reduced motion (SPEC: Rewards). */
-function reducedMotion(): boolean {
+export function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 

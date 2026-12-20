@@ -1,14 +1,16 @@
 import { Scene, Sound, type GameObjects } from 'phaser';
-import { CLOCK, EFFECTS, LOOK, SOUND_EFFECTS, type SoundCue } from '../../config';
+import { CLOCK, EFFECTS, LOOK, REWARDS, SOUND_EFFECTS, type SoundCue } from '../../config';
 import type { DebuggableScene, SceneLink } from '../../debug/sceneLink';
 import { normalizeKey } from '../../logic/input';
 import { playLayout, type PlayLayout } from '../../logic/layout';
 import type { Letter } from '../../logic/letters';
 import { createRandom } from '../../logic/random';
+import { rewardsRandom } from '../../logic/rewards';
+import { burstCenter, type KeepOut } from '../../logic/starBurst';
 import { Round, type FallingLetter, type RoundEvent } from '../../logic/round';
 import { SUNNY } from '../../logic/weather';
 import type { EventBus, GameSetup } from '../bus';
-import { Sky } from '../sky';
+import { reducedMotion, Sky } from '../sky';
 
 /**
  * The play scene (SPEC: Mechanics; Bridge between Phaser and React). It owns
@@ -25,14 +27,19 @@ import { Sky } from '../sky';
  * a "+1", and a miss flashes it. The effects run on real frames and change
  * nothing in the game, so they never affect a replay.
  *
+ * The cheer (SPEC: Rewards, Cheer every 10 hits): on the round's every 10th
+ * hit, stars burst out from where the letter was caught, the chime plays
+ * (once, when the hit also leveled up), and `cheer` goes out on the bus for
+ * React's banner and the voice.
+ *
  * The weather (SPEC: Rewards, Weather): the round's clouds, dimming sky and
  * rain are drawn behind the letters by a `Sky`, and each change goes out on
  * the bus as `weather`.
  *
  * Sound (SPEC: Audio, Sound effects): a pop, bonk, boop, chime or game-over
- * sound for each hit, miss, wrong key, level-up and game over, unless the
- * setup turns sound off. Each cue is also sent on the bus as `sound`, for the
- * debug event log. `createGame` unlocks the audio on the first gesture.
+ * sound for each hit, miss, wrong key, level-up (or cheer) and game over,
+ * unless the setup turns sound off. Each cue is also sent on the bus as
+ * `sound`, for the debug event log. `createGame` unlocks the audio on the first gesture.
  *
  * Game time runs at `setup.speed` times real time (`?speed=`). It also
  * attaches a handle to the scene link for the `?debug=1` hook, which can hold
@@ -53,8 +60,8 @@ export class PlayScene extends Scene {
   /** Undoes what `create()` set up; null before `create()` or after it ran. */
   #cleanUp: (() => void) | null = null;
   readonly #texts = new Map<number, GameObjects.Text>();
-  /** Popping, floating and flashing texts that are no longer letters in the game. */
-  readonly #effects = new Set<GameObjects.Text>();
+  /** Popping, floating and flashing texts that are no longer letters in the game, and a cheer's stars. */
+  readonly #effects = new Set<Effect>();
   /** The weather behind the letters; null before `create()`. */
   #sky: Sky | null = null;
 
@@ -200,7 +207,7 @@ export class PlayScene extends Scene {
     this.#clearTexts();
     this.#sky?.reset();
     this.#setup = setup;
-    this.#round = new Round(createRandom(setup.seed), setup.mode, setup.letters);
+    this.#round = new Round(createRandom(setup.seed), setup.mode, setup.letters, rewardsRandom(setup.seed));
     this.#paused = false;
     this.#accumulator = 0;
   }
@@ -224,6 +231,8 @@ export class PlayScene extends Scene {
 
   /** Draws the round's events and passes them on to the bus. */
   #handle(events: readonly RoundEvent[]) {
+    // A cheer on a hit that also leveled up shares the level-up's chime: one celebration, not two.
+    let chimed = false;
     for (const event of events) {
       switch (event.type) {
         case 'spawned':
@@ -245,7 +254,14 @@ export class PlayScene extends Scene {
           break;
         case 'levelUp':
           this.#play('chime');
+          chimed = true;
           this.#bus.emit('levelUp', { level: event.level });
+          break;
+        case 'cheer':
+          this.#burstStars(event.letter);
+          if (!chimed) this.#play('chime');
+          chimed = true;
+          this.#bus.emit('cheer', { phrase: event.phrase, hits: event.hits });
           break;
         case 'gameOver':
           this.#clearTexts({ keepEffects: true });
@@ -309,6 +325,83 @@ export class PlayScene extends Scene {
     });
   }
 
+  /**
+   * Cheer: stars in the letters' colors and outline burst out from where the
+   * letter was caught, spinning, and fade. With reduced motion they fade in
+   * and out in a ring around it instead of flying.
+   */
+  #burstStars(letter: FallingLetter) {
+    const { stars } = REWARDS;
+    const { width } = this.scale;
+    const { playHeight, fontSize } = this.#playLayout();
+    const outer = fontSize * stars.sizeOfFontSize;
+    const outline = Math.max(2, Math.round(outer * stars.outlineOfSize));
+    const still = reducedMotion();
+    const reach = fontSize * (still ? stars.stillReachOfFontSize : stars.reachOfFontSize);
+    const { x, y } = burstCenter(
+      { x: letter.x * width, y: letter.y * playHeight },
+      reach + outer + outline,
+      width,
+      playHeight,
+      this.#keepOut(),
+    );
+    for (let i = 0; i < stars.count; i += 1) {
+      // Evenly round the circle, from the top, each in the next letter color.
+      const angle = (i / stars.count) * Math.PI * 2 - Math.PI / 2;
+      const color = LOOK.letterColors[i % LOOK.letterColors.length] ?? LOOK.outline;
+      const star = this.add
+        .star(x, y, 5, outer * stars.innerOfOuter, outer, hexColor(color))
+        .setStrokeStyle(outline, hexColor(LOOK.outline))
+        .setDepth(STAR_DEPTH);
+      this.#effects.add(star);
+      const endX = x + Math.cos(angle) * reach;
+      const endY = y + Math.sin(angle) * reach;
+      if (still) {
+        star.setPosition(endX, endY).setAlpha(0);
+        this.tweens.chain({
+          targets: star,
+          tweens: [
+            { alpha: 1, duration: stars.stillMs / 3 },
+            { alpha: 1, duration: stars.stillMs / 3 },
+            { alpha: 0, duration: stars.stillMs / 3 },
+          ],
+          onComplete: () => this.#endEffect(star),
+        });
+        continue;
+      }
+      star.setScale(0.4);
+      this.tweens.add({
+        targets: star,
+        x: endX,
+        y: endY,
+        scale: 1,
+        angle: 360 * stars.spinTurns * (i % 2 === 0 ? 1 : -1),
+        duration: stars.flyMs,
+        ease: 'Cubic.easeOut',
+      });
+      this.tweens.add({
+        targets: star,
+        alpha: 0,
+        delay: stars.flyMs - stars.fadeMs,
+        duration: stars.fadeMs,
+        onComplete: () => this.#endEffect(star),
+      });
+    }
+  }
+
+  /** What a cheer's stars keep clear of, in device pixels: the sun, and the pause button's corner. */
+  #keepOut(): KeepOut[] {
+    const { inset, size } = REWARDS.stars.cornerButtonCss;
+    const cssPixel = this.scale.zoom > 0 ? 1 / this.scale.zoom : 1;
+    const half = (size / 2) * cssPixel;
+    const corner: KeepOut = {
+      x: this.scale.width - inset * cssPixel - half,
+      y: inset * cssPixel + half,
+      radius: half * Math.SQRT2,
+    };
+    return this.#sky === null ? [corner] : [this.#sky.sunArea(), corner];
+  }
+
   /** Miss: the letter blinks where it landed, at the top of the keyboard hint, then fades. */
   #flash(letter: FallingLetter) {
     const text = this.#takeText(letter.id);
@@ -354,10 +447,10 @@ export class PlayScene extends Scene {
     return text;
   }
 
-  #endEffect(text: GameObjects.Text) {
-    this.#effects.delete(text);
-    this.tweens.killTweensOf(text);
-    text.destroy();
+  #endEffect(effect: Effect) {
+    this.#effects.delete(effect);
+    this.tweens.killTweensOf(effect);
+    effect.destroy();
   }
 
   /** Ends the round with no game over, as when a parent goes back to Title. */
@@ -403,6 +496,17 @@ export class PlayScene extends Scene {
       text.setPosition(letter.x * width, letter.y * playHeight);
     }
   }
+}
+
+/** Something drawn for an effect only, after its letter left the game. */
+type Effect = GameObjects.Text | GameObjects.Star;
+
+/** A cheer's stars draw over the letters, which are at depth 0. */
+const STAR_DEPTH = 10;
+
+/** A `#rrggbb` color as the number Phaser's shapes take. */
+function hexColor(color: string): number {
+  return Number.parseInt(color.slice(1), 16);
 }
 
 /** Sizes a text and its outline and shadow, which grow with it. Does nothing if the size is the same. */

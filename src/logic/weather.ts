@@ -62,3 +62,23 @@ export function sameView(a: WeatherView, b: WeatherView): boolean {
 export function skyColor(clouds: number): string {
   return mixColors(LOOK.sky, WEATHER.darkestSky, clouds / WEATHER.darkestAtClouds);
 }
+
+/** Where the sun sits: its center and radius, in the unit of the size given. */
+export interface SunPlace {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+}
+
+/**
+ * The sun's center and radius on a screen `width` by `height`, near the
+ * top-right corner, with its glow clear of tap mode's pause button. `cssPixel`
+ * is one CSS pixel in the unit used (the device's pixel ratio for device pixels).
+ */
+export function sunPlace(width: number, height: number, cssPixel = 1): SunPlace {
+  const shorter = Math.min(width, height);
+  const { sun } = WEATHER;
+  const radius = sun.radiusOfShorterSide * shorter;
+  const fromRight = Math.max(sun.fromRight * shorter, sun.clearOfRightCss * cssPixel + sun.glowScale * radius);
+  return { x: width - fromRight, y: sun.fromTop * shorter, radius };
+}

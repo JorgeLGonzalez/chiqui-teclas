@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { App } from './App.tsx';
 import { playThroughSilentMode } from './audio/session.ts';
-import { speakCaughtLetters, speech } from './audio/speech.ts';
+import { speakCaughtLetters, speakCheers, speech } from './audio/speech.ts';
 import { LOOK } from './config.ts';
 import { installDebugHook } from './debug/install.ts';
 import { gameBus } from './game/bus.ts';
@@ -12,6 +12,7 @@ import { connectBusToStore } from './state/busAdapter.ts';
 import { createAppStore } from './state/store.ts';
 import { watchDevice } from './ui/deviceWatch.ts';
 import { loadFonts } from './ui/loadFonts.ts';
+import { cheerText } from './ui/strings.ts';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -33,9 +34,10 @@ if (run.debug) {
 }
 // Before any sound: play through the iPad's Silent Mode, as a video does.
 playThroughSilentMode(navigator);
-// The voice: its list loads now, and it says each caught letter's name.
+// The voice: its list loads now, and it says each caught letter's name, then a cheer's phrase after it.
 speech.start((language) => store.getState().settings.voice[language]);
 speakCaughtLetters(gameBus, () => store.getState().settings, speech);
+speakCheers(gameBus, () => store.getState().settings, speech, cheerText);
 
 // Andika first, so the title and the play scene draw their first text in it.
 void loadFonts(LOOK.fontLoadTimeoutMs).then(() => {

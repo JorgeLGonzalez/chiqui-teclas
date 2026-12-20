@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import spec from '../SPEC.md?raw';
-import { LEVEL_UP, MODES, WEATHER } from './config';
+import { LEVEL_UP, MODES, REWARDS, WEATHER } from './config';
 
 /** The text of a `###` section of SPEC.md, up to the next heading. */
 function section(heading: string): string {
@@ -139,6 +139,19 @@ describe('config matches the weather in SPEC.md', () => {
     expect(WEATHER.cloudSpots.length).toBeGreaterThanOrEqual(lives);
     expect(WEATHER.cloudColors.length).toBeGreaterThanOrEqual(lives);
     expect(WEATHER.darkestAtClouds).toBe(lives);
+  });
+});
+
+describe('config matches the cheer in SPEC.md', () => {
+  it('cheers on the spec’s every nth hit', () => {
+    const cheer = section('Cheer every 10 hits');
+    expect(REWARDS.hitsPerCheer).toBe(capture(/On every (\d+)th hit of a game/, cheer));
+    expect(REWARDS.hitsPerCheer).toBe(capture(/^\n### Cheer every (\d+) hits/, cheer));
+  });
+
+  it('shows the banner for about the spec’s 1.5 seconds', () => {
+    const cheer = section('Cheer every 10 hits');
+    expect(REWARDS.bannerMs / 1000).toBe(capture(/for about (\d+(?:\.\d+)?) seconds/, cheer));
   });
 });
 

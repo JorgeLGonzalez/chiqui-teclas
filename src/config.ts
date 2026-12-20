@@ -289,6 +289,56 @@ export const WEATHER = {
 } as const;
 
 /**
+ * The cheer (SPEC: Rewards, Cheer every 10 hits). `hitsPerCheer` is in the
+ * spec, and `config.test.ts` checks it against it. The look is not in the
+ * spec; tunable.
+ */
+export const REWARDS = {
+  /** Every this many hits of a game is a cheer. */
+  hitsPerCheer: 10,
+  /** The banner shows for this long in all, popping in over `bannerInMs` and fading out over the last `bannerFadeMs`. */
+  bannerMs: 1500,
+  bannerInMs: 220,
+  bannerFadeMs: 400,
+  /**
+   * The banner's font size, in CSS pixels: a share of the screen's shorter
+   * side, but no more than a share of the band it sits in (two lines must
+   * fit), and never past `bannerMostPx`.
+   */
+  bannerOfShorterSide: 0.12,
+  bannerOfBand: 0.36,
+  bannerMostPx: 120,
+  /** At its pop-in, the banner starts this big and overshoots to `bannerOvershoot`. */
+  bannerStartScale: 0.6,
+  bannerOvershoot: 1.08,
+  /** The stars that burst out from a cheer's letter. */
+  stars: {
+    count: 10,
+    /** Each star's outer radius, as a share of the letter's font size; the inner one is `innerOfOuter` of it. */
+    sizeOfFontSize: 0.22,
+    innerOfOuter: 0.45,
+    /** The outline's width, as a share of a star's outer radius. */
+    outlineOfSize: 0.25,
+    /** How far they fly out, as a multiple of the letter's font size. */
+    reachOfFontSize: 1.9,
+    /** They fly out over this long, spinning, then fade over the last `fadeMs`. */
+    flyMs: 900,
+    fadeMs: 400,
+    /** Turns each star makes as it flies. */
+    spinTurns: 0.75,
+    /** With reduced motion they fade in and out in place, around the letter, over this long. */
+    stillMs: 900,
+    /** With reduced motion, how far out they sit, as a multiple of the font size. */
+    stillReachOfFontSize: 1.1,
+    /**
+     * They keep clear of the sun and of the top-right corner, where tap
+     * mode's pause button sits (`.corner-button`: 16px in, 72px across).
+     */
+    cornerButtonCss: { inset: 16, size: 72 },
+  },
+} as const;
+
+/**
  * The sound effects (SPEC: Audio, Sound effects), one for each cue. The files
  * in `public/sounds/` are made by `scripts/sounds.ts` (`npm run sounds`).
  * `volume` is how loud each plays, out of 1. Not in the spec; tunable.

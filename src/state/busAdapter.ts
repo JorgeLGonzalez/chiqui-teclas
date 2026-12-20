@@ -3,7 +3,8 @@
  * Phaser and React). The scene runs the scoring rules, so each action only
  * carries its results for the slices to copy.
  *
- * `targetChanged` is not mirrored: the keyboard hint listens to the bus.
+ * `targetChanged` and `cheer` are not mirrored: the keyboard hint and the
+ * cheer banner listen to the bus.
  * Nor are `sound`, `speak` and `weather`, which are only for the debug event
  * log; the scene draws the weather itself.
  */

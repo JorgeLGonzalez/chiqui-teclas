@@ -1,0 +1,83 @@
+/**
+ * Rewards for catching letters (SPEC: Rewards; Cheer every 10 hits). Pure:
+ * each function returns a new state. The play scene's `Round` keeps one and
+ * reports a cheer as an event; the scene, React and the voice show and say it.
+ *
+ * - A cheer comes on every `REWARDS.hitsPerCheer`th hit of the game: the
+ *   game's hit count, not the hits toward the next level, so a level that
+ *   drops doesn't delay it.
+ * - Its phrase rotates through `CHEER_PHRASES` without repeating the last one.
+ *
+ * Choices that look random (which phrase) come from a seeded stream of their
+ * own, made from the game's seed by `rewardsRandom()`, so they never take a
+ * draw from the letters' stream: a given seed drops the same letters with or
+ * without rewards. Fancy hits (Task 16) will draw from the same stream.
+ */
+import { REWARDS } from '../config';
+import { createRandom, type Random } from './random';
+
+/** The cheer phrases, by key; the string table has each one's words in both languages. */
+export const CHEER_PHRASES = ['great', 'fantastic', 'star', 'fast', 'keepGoing'] as const;
+export type CheerPhrase = (typeof CHEER_PHRASES)[number];
+
+export interface Rewards {
+  /** Hits this game. */
+  readonly hits: number;
+  /** The last cheer's phrase, or null before the first. */
+  readonly lastPhrase: CheerPhrase | null;
+}
+
+export interface HitReward {
+  readonly rewards: Rewards;
+  /** The phrase when this hit is a cheer, otherwise null. */
+  readonly cheer: CheerPhrase | null;
+}
+
+/** The rewards at the start of a game: no hits, no cheer yet. */
+export function startRewards(): Rewards {
+  return { hits: 0, lastPhrase: null };
+}
+
+/**
+ * Mixes the game's seed into the seed of the rewards' own stream. The mix
+ * (a fixed salt, then a 32-bit hash finalizer) keeps it from simply running
+ * alongside the letters' stream a few draws apart.
+ */
+export function rewardsSeed(gameSeed: number): number {
+  if (!Number.isInteger(gameSeed)) {
+    throw new RangeError(`Seed must be an integer, got ${gameSeed}`);
+  }
+  let h = (gameSeed ^ 0x5bd1e995) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** The rewards' own random stream for a game, made from the game's seed. */
+export function rewardsRandom(gameSeed: number): Random {
+  return createRandom(rewardsSeed(gameSeed));
+}
+
+/** Whether the game's `hits`th hit is a cheer: hits 10, 20, 30… */
+export function isCheerHit(hits: number): boolean {
+  return hits > 0 && hits % REWARDS.hitsPerCheer === 0;
+}
+
+/** The next cheer's phrase: any one but `last`, each equally likely. */
+export function nextPhrase(random: Random, last: CheerPhrase | null): CheerPhrase {
+  return random.pick(CHEER_PHRASES.filter((phrase) => phrase !== last));
+}
+
+/**
+ * A hit: one more for the game's count, and a cheer with a new phrase when
+ * the count reaches the next multiple of `REWARDS.hitsPerCheer`. Draws from
+ * `random` only on a cheer.
+ */
+export function rewardAfterHit(rewards: Rewards, random: Random): HitReward {
+  const hits = rewards.hits + 1;
+  if (!isCheerHit(hits)) {
+    return { rewards: { ...rewards, hits }, cheer: null };
+  }
+  const cheer = nextPhrase(random, rewards.lastPhrase);
+  return { rewards: { hits, lastPhrase: cheer }, cheer };
+}
