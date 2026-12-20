@@ -109,7 +109,27 @@ export const LETTER_SIZE = {
 } as const;
 
 /**
- * The seed every game uses until `?seed=` arrives (task 6). Each game is the
- * same sequence for the same key presses at the same times.
+ * Run settings from the page's URL (SPEC: Built for AI agents, Repeatable
+ * games). `?seed=` and `?speed=` replace the defaults, so any run can be
+ * replayed exactly.
  */
-export const FIXED_SEED = 20261220;
+export const RUN = {
+  /**
+   * The seed a game uses when the URL has no `?seed=`. Each game is the same
+   * sequence for the same key presses at the same times.
+   */
+  defaultSeed: 20261220,
+  /** How fast the scene's clock runs against real time, without `?speed=`. */
+  defaultSpeed: 1,
+  /** `?speed=` is kept between these. Not in the spec; tunable. */
+  slowestSpeed: 0.1,
+  fastestSpeed: 50,
+} as const;
+
+/** The `?debug=1` hook (SPEC: Built for AI agents, Debug hook and Event log). */
+export const DEBUG = {
+  /** Bus events the hook keeps for `events(n)`; older ones are dropped. */
+  eventsKept: 500,
+  /** How many events `events()` returns when no count is given. */
+  defaultEventCount: 20,
+} as const;

@@ -142,4 +142,48 @@ describe('Round', () => {
       expect(r.progress.lives).toBeNull();
     });
   });
+
+  describe('spawning a given letter (debug hook)', () => {
+    it('puts the letter at the top, where asked, and it can be typed', () => {
+      const r = round('challenge');
+      const events = r.spawn('E', WIDTH, 0.5);
+      expect(types(events)).toEqual(['spawned', 'targetChanged']);
+      expect(r.letters).toEqual([expect.objectContaining({ letter: 'E', x: 0.5, y: 0 })]);
+      expect(types(r.type('E'))).toEqual(['hit', 'targetChanged']);
+    });
+
+    it('moves a spot that would stick out back inside', () => {
+      const r = round('challenge');
+      r.spawn('A', WIDTH, 0);
+      r.spawn('U', WIDTH, 1);
+      expect(r.letters.map((l) => l.x)).toEqual([WIDTH / 2, 1 - WIDTH / 2]);
+    });
+
+    it('picks a free spot when no x is given', () => {
+      const r = round('challenge');
+      r.spawn('A', WIDTH);
+      const [letter] = r.letters;
+      expect(letter?.x).toBeGreaterThanOrEqual(WIDTH / 2);
+      expect(letter?.x).toBeLessThanOrEqual(1 - WIDTH / 2);
+    });
+
+    it('refuses a letter outside the set, one already on screen, or a spot off the screen', () => {
+      const r = round('challenge');
+      expect(() => r.spawn('B', WIDTH)).toThrow(/not in this game/);
+      r.spawn('A', WIDTH);
+      expect(() => r.spawn('A', WIDTH)).toThrow(/already on screen/);
+      expect(() => r.spawn('E', WIDTH, 1.5)).toThrow(/from 0 to 1/);
+    });
+
+    it('replays exactly with the same spawns at the same steps', () => {
+      const play = () => {
+        const r = round('challenge', VOWELS, 7);
+        const events = run(r, 1);
+        events.push(...r.spawn('O', WIDTH));
+        events.push(...run(r, 5));
+        return events;
+      };
+      expect(play()).toEqual(play());
+    });
+  });
 });

@@ -16,8 +16,10 @@ export interface GameSetup {
   /** The active letter set; never empty. */
   readonly letters: readonly Letter[];
   readonly letterCase: LetterCase;
-  /** Seeds the game's random generator. */
+  /** Seeds the game's random generator (`?seed=`). */
   readonly seed: number;
+  /** Game seconds per real second (`?speed=`); 1 is normal time. */
+  readonly speed: number;
 }
 
 /** Events the scene emits. */
@@ -49,14 +51,20 @@ type PayloadArgs<K extends BusEventName> = BusEvents[K] extends undefined ? [] :
 
 type Handler<K extends BusEventName> = (payload: BusEvents[K]) => void;
 
+/** Any one event with its name, for listeners that hear every event (the debug log). */
+export type AnyBusEvent = { [K in BusEventName]: { readonly name: K; readonly payload: BusEvents[K] } }[BusEventName];
+
 export interface EventBus {
   /** Listens for an event. Returns a function that stops listening. */
   on<K extends BusEventName>(name: K, handler: Handler<K>): () => void;
+  /** Listens for every event, after the listeners for that event. Returns a function that stops listening. */
+  onAny(handler: (event: AnyBusEvent) => void): () => void;
   emit<K extends BusEventName>(name: K, ...args: PayloadArgs<K>): void;
 }
 
 export function createEventBus(): EventBus {
   const handlers = new Map<BusEventName, Set<(payload: unknown) => void>>();
+  const anyHandlers = new Set<(event: AnyBusEvent) => void>();
   return {
     on(name, handler) {
       const set = handlers.get(name) ?? new Set();
@@ -67,10 +75,23 @@ export function createEventBus(): EventBus {
         set.delete(listener);
       };
     },
+    onAny(handler) {
+      anyHandlers.add(handler);
+      return () => {
+        anyHandlers.delete(handler);
+      };
+    },
     emit(name, ...args) {
       // Copy first, so a handler that stops listening doesn't skip another.
       for (const handler of [...(handlers.get(name) ?? [])]) {
         handler(args[0]);
+      }
+      if (anyHandlers.size > 0) {
+        // The name and the payload's type go together, as `emit`'s signature makes sure.
+        const event = { name, payload: args[0] } as AnyBusEvent;
+        for (const handler of [...anyHandlers]) {
+          handler(event);
+        }
       }
     },
   };

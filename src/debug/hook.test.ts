@@ -1,0 +1,115 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createEventBus } from '../game/bus';
+import type { Letter } from '../logic/letters';
+import type { FallingLetter } from '../logic/round';
+import { createAppStore } from '../state/store';
+import { createDebugHook } from './hook';
+import { createSceneLink, type DebuggableScene } from './sceneLink';
+
+/** A scene stand-in that records what the hook asks of it. */
+function fakeScene(onAdvance: (seconds: number) => void = () => {}) {
+  const onScreen: FallingLetter[] = [{ id: 1, letter: 'A', x: 0.5, y: 0.25, speed: 0.2 }];
+  const held: boolean[] = [];
+  const scene: DebuggableScene = {
+    letters: () => onScreen,
+    holdClock: (value) => held.push(value),
+    advance: onAdvance,
+    spawn: (letter: Letter, x = 0.3) => {
+      const spawned = { id: 2, letter, x, y: 0, speed: 0.2 };
+      onScreen.push(spawned);
+      return spawned;
+    },
+  };
+  return { scene, held, onScreen };
+}
+
+function setUp() {
+  const bus = createEventBus();
+  const store = createAppStore({ storage: null });
+  const link = createSceneLink();
+  const lines: string[] = [];
+  const hook = createDebugHook({ bus, store, link, write: (line) => lines.push(line) });
+  return { bus, store, link, lines, hook };
+}
+
+describe('debug hook', () => {
+  it('reads the Redux state', () => {
+    const { hook, store } = setUp();
+    expect(hook.state()).toBe(store.getState());
+  });
+
+  it('logs every bus event as one [chiqui] JSON line, numbered', () => {
+    const { bus, lines } = setUp();
+    bus.emit('hit', { letter: 'A', score: 1 });
+    bus.emit('pause');
+    expect(lines).toEqual([
+      '[chiqui] {"seq":1,"name":"hit","payload":{"letter":"A","score":1}}',
+      '[chiqui] {"seq":2,"name":"pause"}',
+    ]);
+  });
+
+  it('returns the last n events, oldest first, 20 by default', () => {
+    const { bus, hook } = setUp();
+    for (let score = 1; score <= 30; score += 1) {
+      bus.emit('hit', { letter: 'A', score });
+    }
+    expect(hook.events(2).map((e) => e.seq)).toEqual([29, 30]);
+    expect(hook.events()).toHaveLength(20);
+    expect(hook.events(0)).toEqual([]);
+  });
+
+  it('gives no letters before the scene starts, then copies of the scene’s', () => {
+    const { hook, link } = setUp();
+    expect(hook.letters()).toEqual([]);
+    const { scene, onScreen } = fakeScene();
+    link.attach(scene);
+    expect(hook.letters()).toEqual(onScreen);
+    expect(hook.letters()[0]).not.toBe(onScreen[0]);
+  });
+
+  it('holds the clock, even for a scene that starts later', () => {
+    const { hook, link } = setUp();
+    hook.pause();
+    const { scene, held } = fakeScene();
+    link.attach(scene);
+    hook.resume();
+    expect(held).toEqual([true, false]);
+  });
+
+  it('steps in game seconds and returns the events the step caused', () => {
+    const { bus, hook, link } = setUp();
+    bus.emit('pause');
+    const advance = vi.fn((seconds: number) => {
+      if (seconds > 1) bus.emit('miss', { letter: 'A', lives: 4, level: 1 });
+    });
+    link.attach(fakeScene(advance).scene);
+    expect(hook.step(250)).toEqual([]);
+    expect(hook.step(1500)).toEqual([{ seq: 2, name: 'miss', payload: { letter: 'A', lives: 4, level: 1 } }]);
+    expect(advance.mock.calls).toEqual([[0.25], [1.5]]);
+  });
+
+  it('refuses to step without a scene or by a bad amount', () => {
+    const { hook, link } = setUp();
+    expect(() => hook.step(100)).toThrow(/not started/);
+    link.attach(fakeScene().scene);
+    expect(() => hook.step(-1)).toThrow(RangeError);
+    expect(() => hook.step(Number.NaN)).toThrow(RangeError);
+  });
+
+  it('spawns a letter typed in any case, and refuses what isn’t a letter', () => {
+    const { hook, link } = setUp();
+    link.attach(fakeScene().scene);
+    expect(hook.spawn('e', 0.7)).toEqual({ id: 2, letter: 'E', x: 0.7, y: 0, speed: 0.2 });
+    expect(hook.spawn('ñ').letter).toBe('Ñ');
+    expect(() => hook.spawn('7')).toThrow(/one letter/);
+    expect(() => hook.spawn('AB')).toThrow(/one letter/);
+  });
+
+  it('forgets a scene once it detaches, but not a newer one', () => {
+    const { hook, link } = setUp();
+    const detachFirst = link.attach(fakeScene().scene);
+    link.attach(fakeScene().scene);
+    detachFirst();
+    expect(hook.letters()).toHaveLength(1);
+  });
+});

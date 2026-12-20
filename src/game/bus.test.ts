@@ -46,4 +46,23 @@ describe('event bus', () => {
     bus.emit('resume');
     expect(second).toHaveBeenCalledOnce();
   });
+
+  it('tells onAny listeners about every event, by name, after the named listeners', () => {
+    const bus = createEventBus();
+    const order: string[] = [];
+    bus.on('hit', () => order.push('hit listener'));
+    bus.onAny((event) => order.push(`any ${event.name} ${JSON.stringify(event.payload)}`));
+    bus.emit('hit', { letter: 'A', score: 1 });
+    bus.emit('pause');
+    expect(order).toEqual(['hit listener', 'any hit {"letter":"A","score":1}', 'any pause undefined']);
+  });
+
+  it('stops telling an onAny listener once it stops', () => {
+    const bus = createEventBus();
+    const any = vi.fn();
+    const stop = bus.onAny(any);
+    stop();
+    bus.emit('resume');
+    expect(any).not.toHaveBeenCalled();
+  });
 });
