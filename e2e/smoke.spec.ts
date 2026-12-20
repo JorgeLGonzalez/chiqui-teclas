@@ -153,13 +153,16 @@ test('Title → Play → Pause → Title, in Spanish and then in English', async
   expect(JSON.parse(saved ?? '{}')).toMatchObject({ language: 'en' });
 });
 
-/** Loads the page with these saved settings, holds the clock and starts a game with Space. */
+/**
+ * Loads the page with these saved settings, holds the clock and starts a game
+ * with Space. Space is a key press, but not a letter's, so tap mode stays as it was.
+ */
 async function startWithSettings(page: Page, settings: Record<string, unknown>) {
   await page.addInitScript((saved) => {
     localStorage.setItem('chiqui-teclas:settings', JSON.stringify(saved));
   }, settings);
   await page.goto(`?debug=1&seed=${SEED}`);
-  await expect(page.getByText(STRINGS.es.pressSpaceToPlay)).toBeVisible();
+  await expect(page.locator('.title-screen')).toBeVisible();
   await page.evaluate(() => window.__chiqui?.pause());
   await page.keyboard.press('Space');
   await expect.poll(async () => (await session(page))?.status).toBe('playing');
@@ -351,4 +354,104 @@ test('kid mode: the full-screen button goes full screen and locks the keyboard, 
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
   expect(await lockCalls()).toContain('unlock');
   await expect(page.getByRole('button', { name: STRINGS.es.fullScreen, exact: true })).toBeVisible();
+});
+
+test.describe('tap mode, on a touch screen the size of an iPad', () => {
+  // A touch screen: Chromium then reports a finger as the main pointer, so
+  // Automatic turns tap mode on. Taps are real touches, through `tap()`,
+  // which waits for a key to hold still: reduced motion stops the lit key's
+  // pulse.
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 768 }, reducedMotion: 'reduce' });
+
+  test('plays by tapping the hint’s keys, and a physical key press turns tap mode off', async ({ page }) => {
+    await page.goto(`?debug=1&seed=${SEED}`);
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+
+    // Title: "Toca para jugar", on screen and in the voice, with no Space bar.
+    await expect(page.getByText(STRINGS.es.tapToPlay)).toBeVisible();
+    await expect(page.getByText(STRINGS.es.pressSpaceToPlay)).toHaveCount(0);
+    await expect(page.locator('.space-bar')).toHaveCount(0);
+    // The voice waits for a first gesture that doesn't start a game: a tap on the title.
+    await page.getByRole('heading', { name: STRINGS.es.title }).tap();
+    await expect
+      .poll(() => page.evaluate(() => window.__chiqui?.events(100).filter((e) => e.name === 'speak').map((e) => e.payload)))
+      .toContainEqual(expect.objectContaining({ text: STRINGS.es.tapToPlay }));
+    await page.evaluate(() => window.__chiqui?.pause());
+    await page.getByRole('button', { name: STRINGS.es.play }).tap();
+    await expect.poll(() => session(page)).toMatchObject({ status: 'playing', tapMode: true });
+    await waitForScene(page);
+
+    // The hint shows, as the keyboard to tap, with keys at least 56 px tall.
+    const hint = page.locator('.keyboard-hint[data-tap]');
+    await expect(hint).toBeVisible();
+    const keyHeights = await page
+      .locator('.keyboard-hint .key')
+      .evaluateAll((keys) => keys.map((key) => key.getBoundingClientRect().height));
+    expect(keyHeights).toHaveLength(26);
+    expect(Math.min(...keyHeights)).toBeGreaterThanOrEqual(56);
+    expect(await hint.evaluate((element) => getComputedStyle(element).touchAction)).toBe('none');
+    expect(await hint.evaluate((element) => getComputedStyle(element).userSelect)).toBe('none');
+
+    // Taps for hits: each letter as it comes, by a real touch on its key.
+    for (let hits = 1; hits <= 3; hits++) {
+      const letter = await page.evaluate(() => {
+        for (let ms = 0; ms < 10_000 && (window.__chiqui?.letters().length ?? 0) === 0; ms += 100) {
+          window.__chiqui?.step(100);
+        }
+        return window.__chiqui?.letters()[0]?.letter;
+      });
+      expect(letter).toBeDefined();
+      await page.locator(`.keyboard-hint [data-key="${letter ?? ''}"]`).tap();
+      await expect.poll(() => session(page)).toMatchObject({ score: hits, wrongKeys: 0 });
+    }
+    const tapped = await page.evaluate(() => window.__chiqui?.events(40).filter((e) => e.name === 'keyTapped'));
+    expect(tapped).toHaveLength(3);
+
+    // A wrong key: a letter that isn't falling, which boops and costs nothing.
+    const wrong = await page.evaluate(() => {
+      const c = window.__chiqui;
+      c?.step(100);
+      const falling: string[] = c?.letters().map((l) => l.letter) ?? [];
+      return [...'ZQXJWK'].find((key) => !falling.includes(key)) ?? 'Z';
+    });
+    await page.locator(`.keyboard-hint [data-key="${wrong}"]`).tap();
+    await expect.poll(() => session(page)).toMatchObject({ score: 3, wrongKeys: 1 });
+
+    // The debug hook taps too, and returns what the tap caused.
+    const hookTap = await page.evaluate(() => {
+      const c = window.__chiqui;
+      if (!c) throw new Error('No debug hook');
+      c.spawn('M', 0.5);
+      return c.tap('m').map((e) => e.name);
+    });
+    expect(hookTap).toEqual(expect.arrayContaining(['keyTapped', 'hit']));
+
+    // The HUD's pause button pauses; the Pause screen's button resumes.
+    await page.getByRole('button', { name: STRINGS.es.pause }).tap();
+    await expect(page.getByRole('heading', { name: STRINGS.es.paused })).toBeVisible();
+    await page.getByRole('button', { name: STRINGS.es.resume }).tap();
+    await expect.poll(async () => (await session(page))?.status).toBe('playing');
+
+    // A physical letter key: tap mode is off for the rest of the page. This
+    // game keeps its keyboard; the Title and the next game go back to keys.
+    await page.keyboard.press('q');
+    expect(await page.evaluate(() => window.__chiqui?.state().device.letterKeyPressed)).toBe(true);
+    await expect(hint).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: STRINGS.es.backToTitle }).tap();
+    await expect(page.getByText(STRINGS.es.pressSpaceToPlay)).toBeVisible();
+    await expect(page.locator('.space-bar')).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect.poll(() => session(page)).toMatchObject({ status: 'playing', tapMode: false });
+    await page.evaluate(() => window.__chiqui?.step(500));
+    await expect(page.locator('.keyboard-hint')).toBeVisible();
+    await expect(page.locator('.keyboard-hint[data-tap]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: STRINGS.es.pause })).toHaveCount(0);
+  });
+
+  test('tap mode shows the keyboard even when Setup turned the hint off', async ({ page }) => {
+    await startWithSettings(page, { keyboardHint: false, tapMode: 'on' });
+    await page.evaluate(() => window.__chiqui?.step(500));
+    await expect(page.locator('.keyboard-hint[data-tap] .key')).toHaveCount(26);
+  });
 });

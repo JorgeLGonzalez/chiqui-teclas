@@ -4,6 +4,7 @@
  * whenever it changes.
  */
 import { combineReducers, configureStore, createListenerMiddleware } from '@reduxjs/toolkit';
+import { deviceSlice } from './deviceSlice';
 import { browserStorage, loadRecords, loadSettings, STORAGE_KEYS, writeJson, type KeyValueStorage } from './persistence';
 import { recordsSlice } from './recordsSlice';
 import { sessionSlice } from './sessionSlice';
@@ -13,6 +14,7 @@ const rootReducer = combineReducers({
   settings: settingsSlice.reducer,
   session: sessionSlice.reducer,
   records: recordsSlice.reducer,
+  device: deviceSlice.reducer,
 });
 
 export type RootState = ReturnType<typeof rootReducer>;

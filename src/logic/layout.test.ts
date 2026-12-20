@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { KEYBOARD_HINT_SPACE, LETTER_SIZE } from '../config';
-import { playLayout } from './layout';
+import { KEYBOARD_HINT_KEYS, KEYBOARD_HINT_SPACE, LETTER_SIZE, TAP_KEYBOARD } from '../config';
+import { keyboardRows } from './keyboard';
+import { keyboardKind, keySizes, playLayout } from './layout';
 
 describe('playLayout', () => {
   it('sizes letters from the shorter side, in landscape and portrait alike', () => {
-    expect(playLayout(1024, 768, true).fontSize).toBeCloseTo(768 * LETTER_SIZE.ofShorterSide);
-    expect(playLayout(768, 1024, true).fontSize).toBeCloseTo(768 * LETTER_SIZE.ofShorterSide);
+    expect(playLayout(1024, 768, 'hint').fontSize).toBeCloseTo(768 * LETTER_SIZE.ofShorterSide);
+    expect(playLayout(768, 1024, 'hint').fontSize).toBeCloseTo(768 * LETTER_SIZE.ofShorterSide);
   });
 
   it('gives the whole height to play when the hint is off', () => {
-    expect(playLayout(1024, 768, false)).toMatchObject({ playHeight: 768, hintHeight: 0, hintWidth: 0 });
+    expect(playLayout(1024, 768, 'none')).toMatchObject({ playHeight: 768, hintHeight: 0, hintWidth: 0 });
   });
 
   it('ends the play area at the top of the hint', () => {
@@ -19,7 +20,7 @@ describe('playLayout', () => {
       [1366, 1024],
       [390, 844],
     ] as const) {
-      const layout = playLayout(w, h, true);
+      const layout = playLayout(w, h, 'hint');
       expect(layout.playHeight + layout.hintHeight).toBeCloseTo(h);
       expect(layout.hintHeight).toBeGreaterThan(0);
       expect(layout.hintHeight).toBeLessThanOrEqual(h * KEYBOARD_HINT_SPACE.mostHeightShare + 1e-9);
@@ -31,22 +32,101 @@ describe('playLayout', () => {
   });
 
   it('keeps the hint short on a wide, short screen', () => {
-    expect(playLayout(1600, 600, true).hintHeight).toBeCloseTo(600 * KEYBOARD_HINT_SPACE.mostHeightShare);
+    expect(playLayout(1600, 600, 'hint').hintHeight).toBeCloseTo(600 * KEYBOARD_HINT_SPACE.mostHeightShare);
   });
 
   it('is the same in any unit', () => {
-    const css = playLayout(1024, 768, true);
-    const device = playLayout(2048, 1536, true);
+    const css = playLayout(1024, 768, 'hint');
+    const device = playLayout(2048, 1536, 'hint');
     expect(device.playHeight).toBeCloseTo(css.playHeight * 2);
     expect(device.fontSize).toBeCloseTo(css.fontSize * 2);
     expect(device.letterWidth).toBeCloseTo(css.letterWidth);
   });
 
   it('keeps a letter no wider than the screen', () => {
-    expect(playLayout(20, 1000, false).letterWidth).toBeLessThanOrEqual(1);
+    expect(playLayout(20, 1000, 'none').letterWidth).toBeLessThanOrEqual(1);
   });
 
   it('needs a positive size', () => {
-    expect(() => playLayout(0, 768, true)).toThrow(RangeError);
+    expect(() => playLayout(0, 768, 'hint')).toThrow(RangeError);
+  });
+});
+
+describe('keyboardKind', () => {
+  it('is the tap keyboard in tap mode, even with the hint off', () => {
+    expect(keyboardKind(true, true)).toBe('tap');
+    expect(keyboardKind(false, true)).toBe('tap');
+  });
+
+  it('follows the hint setting out of tap mode', () => {
+    expect(keyboardKind(true, false)).toBe('hint');
+    expect(keyboardKind(false, false)).toBe('none');
+  });
+});
+
+describe('the tap keyboard', () => {
+  // iPads in CSS pixels, portrait and landscape: mini, 10.2", Air, 12.9" Pro.
+  const iPads = [
+    [744, 1133],
+    [768, 1024],
+    [820, 1180],
+    [1024, 1366],
+  ] as const;
+  const screens: readonly (readonly [number, number])[] = iPads.flatMap(([w, h]) => [
+    [w, h] as const,
+    [h, w] as const,
+  ]);
+
+  it('has keys at least 56 CSS px tall on every iPad, either way up, with or without Ñ', () => {
+    for (const [w, h] of screens) {
+      for (const hasEnye of [false, true]) {
+        const layout = playLayout(w, h, 'tap');
+        const keys = keySizes(layout.hintWidth, layout.hintHeight, keyboardRows(hasEnye), 'tap');
+        expect(keys.keyHeight, `${w}×${h}`).toBeGreaterThanOrEqual(TAP_KEYBOARD.minKeyHeightCss);
+        // And at least as wide as tall: the screen's width goes to the keys.
+        expect(keys.keyWidth, `${w}×${h}`).toBeGreaterThanOrEqual(keys.keyHeight - 1e-9);
+      }
+    }
+  });
+
+  it('is as wide as the screen allows, and bigger than the hint', () => {
+    for (const [w, h] of screens) {
+      const tap = playLayout(w, h, 'tap');
+      const hint = playLayout(w, h, 'hint');
+      expect(tap.hintWidth).toBeCloseTo(w * TAP_KEYBOARD.widthShare);
+      expect(tap.hintHeight).toBeGreaterThanOrEqual(hint.hintHeight);
+      expect(tap.playHeight + tap.hintHeight).toBeCloseTo(h);
+    }
+  });
+
+  it('keeps most of the height for play', () => {
+    for (const [w, h] of screens) {
+      expect(playLayout(w, h, 'tap').hintHeight).toBeLessThanOrEqual(h * TAP_KEYBOARD.mostHeightShare + 1e-9);
+    }
+  });
+
+  it('counts the 56 px floor in CSS pixels, at any pixel ratio', () => {
+    // A short, wide window with tap mode On: the floor sets the height.
+    const css = playLayout(1400, 560, 'tap');
+    const device = playLayout(2800, 1120, 'tap', 2);
+    expect(device.hintHeight).toBeCloseTo(css.hintHeight * 2);
+    const keys = keySizes(device.hintWidth, device.hintHeight, keyboardRows(false), 'tap');
+    expect(keys.keyHeight).toBeGreaterThanOrEqual(TAP_KEYBOARD.minKeyHeightCss * 2 - 1e-9);
+  });
+
+  it('never takes more than its hardest share of a very short screen', () => {
+    const layout = playLayout(1000, 200, 'tap');
+    expect(layout.hintHeight).toBeCloseTo(200 * TAP_KEYBOARD.hardestHeightShare);
+    expect(layout.playHeight).toBeGreaterThan(0);
+  });
+});
+
+describe('keySizes', () => {
+  it('makes the hint’s keys square, with the same gap both ways', () => {
+    const layout = playLayout(1024, 768, 'hint');
+    const keys = keySizes(layout.hintWidth, layout.hintHeight, keyboardRows(false), 'hint');
+    expect(keys.keyWidth).toBeCloseTo(keys.keyHeight);
+    expect(keys.gapX).toBeCloseTo(keys.gapY);
+    expect(keys.gapX).toBeCloseTo((keys.keyWidth + keys.gapX) * KEYBOARD_HINT_KEYS.gapShare);
   });
 });

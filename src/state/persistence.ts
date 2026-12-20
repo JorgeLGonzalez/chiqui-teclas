@@ -7,6 +7,7 @@
  */
 import type { Mode } from '../config';
 import type { Language } from '../logic/letterNames';
+import type { TapModeSetting } from '../logic/tapMode';
 import { DEFAULT_RECORDS, type RecordsState } from './recordsSlice';
 import {
   DEFAULT_SETTINGS,
@@ -39,6 +40,7 @@ const LETTER_SETS = options<LetterSetChoice>({
 });
 const MODES = options<Mode>({ relaxed: true, challenge: true });
 const VOICE_TIMINGS = options<VoiceTiming>({ off: true, onCatch: true });
+const TAP_MODES = options<TapModeSetting>({ auto: true, on: true, off: true });
 
 function options<T extends string>(all: Readonly<Record<T, true>>): readonly T[] {
   return Object.keys(all) as T[];
@@ -109,6 +111,7 @@ export function loadSettings(storage: KeyValueStorage | null): SettingsState {
     voiceTiming: oneOf(VOICE_TIMINGS, saved.voiceTiming, d.voiceTiming),
     sound: bool(saved.sound, d.sound),
     keyboardHint: bool(saved.keyboardHint, d.keyboardHint),
+    tapMode: oneOf(TAP_MODES, saved.tapMode, d.tapMode),
   };
 }
 

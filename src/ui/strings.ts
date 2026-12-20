@@ -11,6 +11,7 @@ const es = {
 
   // Title
   pressSpaceToPlay: 'Presiona Espacio para jugar',
+  tapToPlay: 'Toca para jugar',
   spaceBar: 'Espacio',
   play: '¡A jugar!',
   openSetup: 'Ajustes',
@@ -47,6 +48,13 @@ const es = {
   voiceMissing: 'Este aparato no tiene una voz en español, así que no se dirán las letras.',
   keyboardHint: 'Mostrar el teclado de ayuda',
   sound: 'Sonido',
+  tapMode: 'Jugar tocando la pantalla',
+  tapModeAuto: 'Automático',
+  tapModeAutoHelp: 'Sí en una pantalla táctil, hasta que se presione una letra en un teclado.',
+  tapModeOn: 'Sí',
+  tapModeOnHelp: 'Se juega tocando las teclas en la pantalla.',
+  tapModeOff: 'No',
+  tapModeOffHelp: 'Se juega solo con un teclado.',
 
   // Pause
   paused: 'Pausa',
@@ -55,6 +63,7 @@ const es = {
   backToTitle: 'Volver al inicio',
 
   // HUD and game over
+  pause: 'Pausar',
   score: 'Puntos',
   lives: 'Vidas',
   gameOver: 'Fin del juego',
@@ -70,6 +79,7 @@ const en: Strings = {
   title: 'Chiqui Teclas',
 
   pressSpaceToPlay: 'Press Space to play',
+  tapToPlay: 'Tap to play',
   spaceBar: 'Space',
   play: 'Play!',
   openSetup: 'Setup',
@@ -105,12 +115,20 @@ const en: Strings = {
   voiceMissing: 'This device has no English voice, so the letters won’t be spoken.',
   keyboardHint: 'Show the keyboard hint',
   sound: 'Sound',
+  tapMode: 'Play by tapping the screen',
+  tapModeAuto: 'Automatic',
+  tapModeAutoHelp: 'On for a touch screen, until a letter is pressed on a keyboard.',
+  tapModeOn: 'On',
+  tapModeOnHelp: 'Play by tapping the keys on the screen.',
+  tapModeOff: 'Off',
+  tapModeOffHelp: 'Play with a keyboard only.',
 
   paused: 'Paused',
   pressSpaceToResume: 'Press Space to keep playing',
   resume: 'Keep playing',
   backToTitle: 'Back to start',
 
+  pause: 'Pause',
   score: 'Score',
   lives: 'Lives',
   gameOver: 'Game over',

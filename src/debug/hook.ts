@@ -16,13 +16,17 @@
  *   ignores `?speed=`, which only scales real time.
  * - `spawn(char, x?)`: puts a letter on screen now, centered at `x` (a
  *   fraction of the width) or at a random free spot.
+ * - `tap(char)`: in tap mode, taps that letter's key on the keyboard hint as
+ *   a finger would (a touch `pointerdown`, then `pointerup`), and returns the
+ *   bus events it caused. It throws when no tap keyboard is on screen.
  *
  * To start a game or type, send key events to the window, as a keyboard
- * would: Space starts, letters are typed, Esc pauses.
+ * would: Space starts, letters are typed, Esc pauses. A key event turns
+ * Automatic tap mode off, as a physical keyboard does.
  */
 import { DEBUG } from '../config';
 import type { EventBus } from '../game/bus';
-import { toLetter } from '../logic/letters';
+import { toLetter, type Letter } from '../logic/letters';
 import type { FallingLetter } from '../logic/round';
 import type { RootState } from '../state/store';
 import { createEventLog, type DebugEvent } from './eventLog';
@@ -41,6 +45,7 @@ export interface ChiquiDebug {
   resume(): void;
   step(ms: number): DebugEvent[];
   spawn(char: string, x?: number): DebugLetter;
+  tap(char: string): DebugEvent[];
 }
 
 declare global {
@@ -56,9 +61,14 @@ export interface DebugHookOptions {
   readonly link: SceneLink;
   /** Writes one event-log line; `console.log` in the app. */
   readonly write: (line: string) => void;
+  /**
+   * Taps a key of the tap keyboard as a finger would. False when there's no
+   * tap keyboard on screen. In the app it sends pointer events to the page.
+   */
+  readonly tapKey: (letter: Letter) => boolean;
 }
 
-export function createDebugHook({ bus, store, link, write }: DebugHookOptions): ChiquiDebug {
+export function createDebugHook({ bus, store, link, write, tapKey }: DebugHookOptions): ChiquiDebug {
   const log = createEventLog(bus, { kept: DEBUG.eventsKept, write });
 
   const scene = () => {
@@ -89,6 +99,17 @@ export function createDebugHook({ bus, store, link, write }: DebugHookOptions): 
         throw new RangeError(`spawn() needs one letter, A to Z or Ñ; got ${JSON.stringify(char)}`);
       }
       return { ...scene().spawn(letter, x) };
+    },
+    tap(char) {
+      const letter = toLetter(char);
+      if (letter === null) {
+        throw new RangeError(`tap() needs one letter, A to Z or Ñ; got ${JSON.stringify(char)}`);
+      }
+      const before = log.lastSeq;
+      if (!tapKey(letter)) {
+        throw new Error(`No tap keyboard with a ${letter} key on screen: tap mode is off, or no game is playing`);
+      }
+      return log.since(before);
     },
   };
 }

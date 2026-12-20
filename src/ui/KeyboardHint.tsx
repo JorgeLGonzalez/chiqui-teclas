@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
-import { KEYBOARD_HINT_KEYS } from '../config';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { KEYBOARD_HINT_KEYS, TAP_KEYBOARD } from '../config';
 import type { EventBus } from '../game/bus';
-import { keyboardRows, keyboardWidth } from '../logic/keyboard';
-import { playLayout } from '../logic/layout';
-import type { Letter } from '../logic/letters';
+import { keyboardRows } from '../logic/keyboard';
+import { keyboardKind, keySizes, playLayout } from '../logic/layout';
+import { toLetter, type Letter } from '../logic/letters';
 import type { Target } from '../logic/round';
 import { useAppSelector } from '../state/hooks';
 
@@ -47,11 +47,32 @@ function useSize(ref: RefObject<HTMLElement | null>): { width: number; height: n
   return size;
 }
 
+/** A key's quick press: it sinks a little and comes back. Separate from the lit key's own movement. */
+function pressKey(key: HTMLElement) {
+  const { pressMs, pressSink, pressScale } = TAP_KEYBOARD;
+  if (typeof key.animate !== 'function') return;
+  key.animate(
+    [
+      { translate: '0 0', scale: '1' },
+      { translate: `0 ${pressSink * 100}%`, scale: String(pressScale), offset: 0.35 },
+      { translate: '0 0', scale: '1' },
+    ],
+    { duration: pressMs, easing: 'ease-out' },
+  );
+}
+
 /**
  * A picture of the keyboard along the bottom of the screen, with the key for
  * the lowest letter lit in that letter's color (SPEC: Mechanics, Keyboard
  * hint). It sits in the space `playLayout()` keeps for it, below the play
  * area. Shown while a game is playing or paused, when the hint is on.
+ *
+ * In tap mode (SPEC: Input, Tap mode) it is also the keyboard the child plays
+ * on: shown even if Setup turned the hint off, bigger, and each key counts on
+ * `pointerdown`, once per finger, sending `keyTapped` on the bus. It blocks
+ * the browser's zoom, selection, callout and scrolling. Whether a game is in
+ * tap mode is decided when it starts, so the keyboard stays the same to the
+ * end of the game.
  *
  * Always mounted, so it hears every `targetChanged`, even one sent before a
  * game's first render.
@@ -61,33 +82,44 @@ export function KeyboardHint({ bus }: { bus: EventBus }) {
   const layer = useRef<HTMLDivElement>(null);
   const size = useSize(layer);
   const status = useAppSelector((state) => state.session.status);
-  const shown = useAppSelector((state) => state.settings.keyboardHint);
+  const tapMode = useAppSelector((state) => state.session.tapMode);
+  const hintOn = useAppSelector((state) => state.settings.keyboardHint);
   const hasEnye = useAppSelector((state) => state.settings.hasEnye);
   const letterCase = useAppSelector((state) => state.settings.letterCase);
   const inGame = status === 'playing' || status === 'paused';
+  const kind = keyboardKind(hintOn, tapMode);
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // Only a finger, a pen or a mouse's main button; and no focus, selection or mouse events after it.
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const key = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-key]') : null;
+    const letter = toLetter(key?.dataset.key ?? '');
+    if (key === null || letter === null) return;
+    pressKey(key);
+    bus.emit('keyTapped', { key: letter });
+  };
 
   const board = (() => {
-    if (!(inGame && shown && size !== null && size.width > 0 && size.height > 0)) return null;
-    const { hintWidth, hintHeight } = playLayout(size.width, size.height, true);
+    if (!(inGame && kind !== 'none' && size !== null && size.width > 0 && size.height > 0)) return null;
+    const { hintWidth, hintHeight } = playLayout(size.width, size.height, kind);
     const rows = keyboardRows(hasEnye);
-    const { margin, gapShare, labelShare } = KEYBOARD_HINT_KEYS;
-    // One key plus its gap, as big as the space allows.
-    const pitch = Math.min(hintWidth / (keyboardWidth(rows) + margin), hintHeight / (rows.length + margin));
-    const key = pitch * (1 - gapShare);
+    const { keyWidth, keyHeight, gapX, gapY, pitchX } = keySizes(hintWidth, hintHeight, rows, kind);
+    const keySize = Math.min(keyWidth, keyHeight);
     const label = (letter: Letter) => (letterCase === 'lower' ? letter.toLocaleLowerCase('es') : letter);
+    const tap = kind === 'tap';
     return (
       <div
-        className="keyboard-hint"
+        className={tap ? 'keyboard-hint tap' : 'keyboard-hint'}
         data-layout={hasEnye ? 'es' : 'us'}
+        data-tap={tap ? '' : undefined}
         style={{ width: hintWidth, height: hintHeight }}
+        onPointerDown={tap ? onPointerDown : undefined}
+        onContextMenu={tap ? (event) => event.preventDefault() : undefined}
       >
-        <div className="keyboard-keys" style={{ gap: pitch - key }}>
+        <div className="keyboard-keys" style={{ gap: gapY }}>
           {rows.map((row) => (
-            <div
-              key={row.keys[0]}
-              className="keyboard-row"
-              style={{ gap: pitch - key, paddingLeft: row.offset * pitch }}
-            >
+            <div key={row.keys[0]} className="keyboard-row" style={{ gap: gapX, paddingLeft: row.offset * pitchX }}>
               {row.keys.map((letter) => {
                 const lit = letter === target.letter;
                 return (
@@ -97,13 +129,13 @@ export function KeyboardHint({ bus }: { bus: EventBus }) {
                     data-key={letter}
                     data-lit={lit ? '' : undefined}
                     style={{
-                      width: key,
-                      height: key,
-                      fontSize: key * labelShare,
+                      width: keyWidth,
+                      height: keyHeight,
+                      fontSize: keySize * KEYBOARD_HINT_KEYS.labelShare,
                       ...(lit && target.color !== null
                         ? {
                             backgroundColor: target.color,
-                            boxShadow: `0 0 ${key * 0.35}px ${key * 0.12}px ${target.color}, 0 ${key * 0.06}px 0 rgb(31 58 95 / 35%)`,
+                            boxShadow: `0 0 ${keySize * 0.35}px ${keySize * 0.12}px ${target.color}, 0 ${keySize * 0.06}px 0 rgb(31 58 95 / 35%)`,
                           }
                         : {}),
                     }}

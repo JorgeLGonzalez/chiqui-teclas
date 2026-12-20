@@ -254,6 +254,13 @@
   font-size: 0.6em;
 }
 
+/* Tap mode's pause button, since there's no Esc to press: top right, where Title's gear is. */
+.pause-button {
+  right: 16px;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
 .hud-hearts {
   letter-spacing: 0.08em;
 }
@@ -494,4 +501,28 @@
     animation: none;
     transform: translateY(-6%) scale(1.14);
   }
+}
+
+/*
+ * Tap mode: the hint is the keyboard the child plays on. Keys count on
+ * pointerdown (KeyboardHint.tsx), and the browser's own gestures are blocked:
+ * double-tap zoom, scrolling, text selection and the long-press callout.
+ */
+.keyboard-hint.tap {
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.keyboard-hint.tap .key {
+  cursor: pointer;
+  background: rgb(255 255 255 / 50%);
+  color: rgb(31 58 95 / 75%);
+}
+
+.keyboard-hint.tap .key.lit {
+  color: #1f3a5f;
 }

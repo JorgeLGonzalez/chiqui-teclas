@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { speech } from '../audio/speech';
 import { LOOK } from '../config';
+import { selectTapMode } from '../state/deviceSlice';
 import { useAppSelector } from '../state/hooks';
 import { FullScreenButton } from './FullScreenButton';
 import { SpaceBarPicture } from './SpaceBarPicture';
@@ -13,13 +14,15 @@ import { useText } from './useText';
  *
  * The voice says "Press Space to play" when it appears, unless Setup turned
  * the voice off; on a page that hasn't had a key press or click yet, it says
- * it just after the first one that doesn't start the game.
+ * it just after the first one that doesn't start the game. In tap mode it
+ * says "Tap to play" instead, on screen too, with no Space bar picture.
  */
 export function Title({ onPlay, onSetup }: { onPlay: () => void; onSetup: () => void }) {
   const text = useText();
   const language = useAppSelector((state) => state.settings.language);
   const voiceOn = useAppSelector((state) => state.settings.voiceTiming !== 'off');
-  const prompt = text.pressSpaceToPlay;
+  const tapMode = useAppSelector(selectTapMode);
+  const prompt = tapMode ? text.tapToPlay : text.pressSpaceToPlay;
   // Leaving the Title stops the prompt, so the first letter's name isn't kept waiting.
   useEffect(() => (voiceOn ? speech.sayWhenAllowed(prompt, language) : undefined), [voiceOn, prompt, language]);
   return (
@@ -32,8 +35,8 @@ export function Title({ onPlay, onSetup }: { onPlay: () => void; onSetup: () => 
         <ColorfulLetters text={text.title} />
       </h1>
       <div className="press-space">
-        <SpaceBarPicture label={text.spaceBar} />
-        <p>{text.pressSpaceToPlay}</p>
+        {!tapMode && <SpaceBarPicture label={text.spaceBar} />}
+        <p>{prompt}</p>
       </div>
       <button type="button" className="big-button play-button" onClick={onPlay}>
         <span aria-hidden="true">▶</span> {text.play}
