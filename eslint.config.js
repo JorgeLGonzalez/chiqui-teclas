@@ -5,11 +5,18 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage', 'playwright-report', 'test-results']),
+  // .claude/worktrees holds Claude Code worktrees, each a full copy of the repo
+  // with its own config; linting the main checkout shouldn't walk into them.
+  globalIgnores(['dist', 'coverage', 'playwright-report', 'test-results', '.claude/worktrees']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.recommended, reactHooks.configs.flat.recommended],
-    languageOptions: { globals: globals.browser },
+    languageOptions: {
+      globals: globals.browser,
+      // Pin the root so typescript-eslint doesn't stop when another copy of
+      // this config is in play (a worktree linted from the main checkout).
+      parserOptions: { tsconfigRootDir: import.meta.dirname },
+    },
   },
   {
     files: ['vite.config.ts', 'eslint.config.js'],
