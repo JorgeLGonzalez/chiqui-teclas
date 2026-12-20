@@ -1,17 +1,19 @@
 import { LOOK } from '../config';
+import { FullScreenButton } from './FullScreenButton';
 import { SpaceBarPicture } from './SpaceBarPicture';
 import { useText } from './useText';
 
 /**
  * The title screen (SPEC: Screens, Title). Space starts the game (the key is
- * handled by `Screens`); the Play button does the same with a tap, and the
- * gear opens Setup.
+ * handled by `Screens`); the Play button does the same with a tap, the
+ * gear opens Setup, and the corner button goes full screen (kid mode).
  */
 export function Title({ onPlay, onSetup }: { onPlay: () => void; onSetup: () => void }) {
   const text = useText();
   return (
     <div className="screen title-screen">
-      <button type="button" className="gear-button" aria-label={text.openSetup} title={text.openSetup} onClick={onSetup}>
+      <FullScreenButton />
+      <button type="button" className="corner-button gear-button" aria-label={text.openSetup} title={text.openSetup} onClick={onSetup}>
         <GearIcon />
       </button>
       <h1 className="game-title" aria-label={text.title}>
