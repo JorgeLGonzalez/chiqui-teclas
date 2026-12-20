@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEventBus } from '../game/bus';
+import { createEventBus, type SceneEvents } from '../game/bus';
 import type { AnalyticsRow, UsageConditions } from '../logic/analytics';
 import { connectBusToStore } from '../state/busAdapter';
 import { pointerChanged } from '../state/deviceSlice';
@@ -9,6 +9,7 @@ import { createAppStore } from '../state/store';
 import { startUsage, type UsagePage } from './usage';
 
 const T0 = Date.UTC(2026, 11, 20, 15, 0, 0);
+const CHEER: SceneEvents['cheer']['phrase'] = 'great';
 
 type PageEvent = Parameters<UsagePage['listen']>[0];
 
@@ -118,6 +119,7 @@ describe('usage analytics', () => {
     t.store.dispatch(started('challenge', true));
     playSome(t);
     t.bus.emit('levelUp', { level: 2 });
+    t.bus.emit('cheer', { phrase: CHEER, hits: 10 });
     t.wait(42_000);
     t.bus.emit('gameOver', { mode: 'challenge', score: 2 });
     expect(t.sent[1]).toMatchObject({
@@ -134,7 +136,7 @@ describe('usage analytics', () => {
       wrongKeys: 1,
       level: 2,
       clouds: 1,
-      cheers: 0,
+      cheers: 1,
       calmDowns: 0,
     });
     // Going back to the title after game over sends nothing more.

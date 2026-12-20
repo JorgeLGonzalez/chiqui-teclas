@@ -59,7 +59,7 @@ Use the current RTK conventions: `createSlice`, a typed store, typed hooks via `
 - The voice (`src/audio/speech.ts`, outside the scene) listens for `hit` and says the letter's name, and emits `speak` with the text, the language and the voice chosen each time it is asked to say something, for the debug event log.
 - In tap mode the keyboard hint sends `keyTapped` with the letter when a key is tapped. The scene treats it exactly as a key press of that letter: a hit, or a wrong key. It is the only new way in; nothing else about the scene's input changes. `start` also tells the scene which keyboard the game shows (none, the hint, or tap mode's bigger one), since the play area ends at its top.
 - The scene emits `weather` with the cloud count and whether it's raining whenever either changes (see Rewards, Weather). The adapter leaves it on the bus; it's for the debug event log and the analytics.
-- The scene emits `cheer` with the phrase's key and the game's hit count on every 10th hit of a game, just after the hit (and its level-up, if any; see Rewards). The adapter leaves it on the bus: React's cheer banner listens for it there, as the keyboard hint does for `targetChanged`, and so does the voice, which says the phrase.
+- The scene emits `cheer` with the phrase's key and the game's hit count on every 10th hit of a game, just after the hit (and its level-up, if any; see Rewards). The adapter leaves it on the bus: React's cheer banner listens for it there, as the keyboard hint does for `targetChanged`, and so do the voice, which says the phrase, and the analytics, which count cheers.
 - **(v2)** The scene emits `fancyHit` with the effect's name when a caught letter gets a fancy effect (see Rewards). It emits `calmDown` when key mashing starts a calm down and `calmOver` when it ends (see Mechanics); the adapter counts calm downs in the `session` slice, and the keyboard hint dims between the two. `fancyHit` is for the debug event log and the analytics.
 
 ### Pure logic (no Phaser or React imports, fully unit-tested)
@@ -234,8 +234,8 @@ Basic usage, for the family: when she plays, for how long, and how it went. Noth
   - Every row also has the event, the time, an anonymous visitor ID (a random UUID kept in `localStorage`), the session ID, and the site's build (the commit).
 - **The script checks every row:** a known event, known fields only, numbers in range and short strings. Anything else is dropped. The URL is public in the site, so this is what keeps junk out of the sheet.
 - **When it's off:** in dev builds, with `?debug=1` (each row is logged to the console as an `analytics` line instead, for agents), under automation (`navigator.webdriver`, which covers the smoke test), when the browser sends Global Privacy Control, with no URL, and when Setup turns usage stats off. With usage stats off nothing is logged either. Whether a session records is decided when it starts, and each row is checked again as it goes, so turning usage stats off stops rows at once, and turning it on starts them with the next session. The visitor ID is made only when the first row goes out.
-- **Cheers and calm downs** are counted from the `cheer` and `calmDown` bus events once those are built; until then they're 0.
-- **The one rule holds:** a listener (`src/analytics/`) reads discrete events (session actions through RTK listener middleware, the `weather` bus event, page visibility) and builds rows from them. Nothing per frame.
+- **Cheers** are counted from the `cheer` bus event. **(v2)** Calm downs are counted from the `calmDown` bus event once key mashing is built; until then they're 0.
+- **The one rule holds:** a listener (`src/analytics/`) reads discrete events (session actions through RTK listener middleware, the `weather` and `cheer` bus events, page visibility) and builds rows from them. Nothing per frame.
 
 ## Hosting and repo
 

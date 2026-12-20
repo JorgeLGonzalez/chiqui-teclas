@@ -1,7 +1,7 @@
 /**
  * Usage analytics, the browser side (SPEC: Analytics). It follows the
  * session actions (RTK listener middleware, through `addListener`), the
- * weather on the bus and the page's visibility, and builds rows with
+ * weather and cheers on the bus and the page's visibility, and builds rows with
  * `src/logic/analytics.ts`. Discrete events only, never per frame.
  *
  * - A session is one stretch of the page being visible: it starts when the
@@ -25,6 +25,7 @@ import {
   sessionEndRow,
   sessionStartRow,
   startTally,
+  tallyCheer,
   tallyClouds,
   tallyHit,
   tallyLevel,
@@ -212,8 +213,10 @@ export function startUsage(deps: UsageDeps): () => void {
       clouds = weather.clouds;
       if (tally !== null) tally = tallyClouds(tally, weather.clouds);
     }),
-    // Cheers (task 15) and calm downs (task 18) are counted here once their
-    // bus events exist: `bus.on('cheer', ...)` with `tallyCheer`, and
+    bus.on('cheer', () => {
+      if (tally !== null) tally = tallyCheer(tally);
+    }),
+    // Calm downs (task 18) are counted here once their bus event exists:
     // `bus.on('calmDown', ...)` with `tallyCalmDown`. Until then they're 0.
     page.listen('visibilitychange', () => (page.visible() ? startSession() : endSession())),
     page.listen('pagehide', endSession),

@@ -347,7 +347,7 @@ export const tallyClouds = (tally: GameTally, clouds: number): GameTally => ({
   clouds: Math.max(tally.clouds, clouds),
 });
 
-/** A cheer (every 10th hit). For the `cheer` bus event, once the cheer is built (task 15). */
+/** A cheer (every 10th hit), from the `cheer` bus event. */
 export const tallyCheer = (tally: GameTally): GameTally => ({ ...tally, cheers: tally.cheers + 1 });
 
 /** A calm down from key mashing. For the `calmDown` bus event, once mashing is built (task 18). */
