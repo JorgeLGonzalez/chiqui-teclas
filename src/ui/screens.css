@@ -358,6 +358,14 @@
   color: #43607f;
 }
 
+/* A warning under a setting, such as a missing voice. */
+.setting-note {
+  margin: 8px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #b3261e;
+}
+
 .name-row {
   display: flex;
   flex-wrap: wrap;

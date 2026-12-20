@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { App } from './App.tsx';
+import { speakCaughtLetters, speech } from './audio/speech.ts';
 import { LOOK } from './config.ts';
 import { installDebugHook } from './debug/install.ts';
 import { gameBus } from './game/bus.ts';
@@ -26,6 +27,9 @@ connectBusToStore(gameBus, store.dispatch);
 if (run.debug) {
   installDebugHook(gameBus, store);
 }
+// The voice: its list loads now, and it says each caught letter's name.
+speech.start();
+speakCaughtLetters(gameBus, () => store.getState().settings, speech);
 
 // Andika first, so the title and the play scene draw their first text in it.
 void loadFonts(LOOK.fontLoadTimeoutMs).then(() => {

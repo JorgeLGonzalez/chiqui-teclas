@@ -4,7 +4,7 @@
  * carries its results for the slices to copy.
  *
  * `targetChanged` is not mirrored: the keyboard hint listens to the bus.
- * Nor is `sound`, which is only for the debug event log.
+ * Nor are `sound` and `speak`, which are only for the debug event log.
  */
 import type { EventBus } from '../game/bus';
 import { gameOver, hit, leveledUp, missed, wrongKey } from './sessionSlice';

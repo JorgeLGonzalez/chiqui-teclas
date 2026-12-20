@@ -32,7 +32,8 @@ at most.
 - `src/logic/`: pure logic. No Phaser, React or DOM imports. Fully unit-tested.
 - `src/state/`: Redux Toolkit store, slices, typed hooks, listener middleware.
 - `src/game/`: Phaser only. The play scene, its effects and sounds.
-- `src/audio/`: the shared audio unlock (`unlock.ts`), for sound effects and speech.
+- `src/audio/`: the shared audio unlock (`unlock.ts`), for sound effects and speech,
+  and the voice (`speech.ts`), which says caught letters and the Title's prompt.
 - `scripts/`: Node scripts. `sounds.ts` synthesizes the sound effects into
   `public/sounds/` (`npm run sounds`).
 - `src/ui/`: React screens (title, setup, pause, game over, HUD, keyboard hint).
