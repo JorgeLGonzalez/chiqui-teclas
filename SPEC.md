@@ -98,8 +98,8 @@ In code the modes are `relaxed` and `challenge`. On screen they're Relajado and 
 
 - All letters
 - Vowels (A E I O U)
-- Home row, top row, bottom row
-- My name: type a name, and the set is the distinct letters in it. Accents are dropped (José gives J, O, S, E), and spaces and other characters are ignored.
+- Home row (A S D F G H J K L), top row (Q W E R T Y U I O P), bottom row (Z X C V B N M). These rows are the same on US and Spanish keyboards, apart from Ñ.
+- My name: type a name, and the set is the distinct letters in it, in the order they first appear. Accents are dropped (José gives J, O, S, E), and spaces and other characters are ignored, including any that aren't A to Z or Ñ once accents are dropped (such as ß or ø). A name that is empty, or has no letters in it, can't be used.
 - **Ñ:** a separate "Keyboard has Ñ" toggle, off by default because we don't know whether their keyboards have the key. When it's on, Ñ joins the "All letters" set and can appear in "My name". When it's off, a name with Ñ uses N in its place. When it's on, Ñ also joins the home row, where it sits on a Spanish keyboard.
 
 Numbers, punctuation and a custom letter picker come later (see the roadmap).
@@ -109,9 +109,11 @@ Numbers, punctuation and a custom letter picker come later (see the roadmap).
 - Handle **keydown**, not keyup: feedback must feel instant.
 - Ignore `event.repeat`, so holding a key down does nothing extra.
 - Ignore any key pressed together with Ctrl, Cmd or Alt.
+- These two rules cover Space and Esc as well as letters.
 - Use `event.key` and normalize it to uppercase, so Shift and Caps Lock don't matter. `event.key` gives the character the keyboard layout produces, so Ñ works on Spanish keyboards.
 - Strip accents, so the accent key on a Spanish keyboard followed by a vowel (á) counts as that vowel. The accent key by itself (`event.key` is `Dead`) is ignored. Keep Ñ: Unicode decomposition splits it into N plus a tilde, so handle Ñ before stripping.
 - Only letters in the active set count as hits. Any other letter, or a letter not currently on screen, counts as a wrong key.
+- Keys that aren't a letter, Space or Esc (digits, punctuation, Shift, Tab, arrows…) do nothing: no hit and no wrong-key sound.
 - Call `preventDefault()` on keys the game handles, such as Space so the page doesn't scroll.
 - Esc pauses the game (see Screens).
 
@@ -126,7 +128,8 @@ Pop on a hit, bonk on a miss, boop on a wrong key, a chime on level-up, and a sh
 - Use the browser's built-in speech (Web Speech API `speechSynthesis`). No audio files are needed.
 - Language is Español (the default) or English, and it controls both the voice and the on-screen text.
 - **Don't have the voice read the bare letter.** TTS can read "A" as the English word "a". Speak the letter's name from a table instead: Spanish `be`, `hache`, `jota`, `eñe`…; English `bee`, `aitch`, `jay`…
-- **Spanish letter names follow Puerto Rican usage**, which is Latin American: W is `doble u`, Y is `i griega`, V is `ve`. Keep the table in one file so the family can correct it.
+- **Spanish letter names follow Puerto Rican usage**, which is Latin American: W is `doble u`, Y is `i griega`, V is `ve`. Keep the table in one file (`src/logic/letterNames.ts`) so the family can correct it.
+- English names are spelled the way they sound, for the voice to read (`ay` for A, `ee` for E, `why` for Y), not the way a dictionary spells them. Ñ in English is `enye`.
 - **Spanish voice:** prefer a Latin American voice, trying `es-US` first, then `es-MX` or any other `es-419` voice, then any Spanish voice. Use a Spain (`es-ES`) voice only as a last resort.
 - Voice timing: off, or when a letter is caught (the default). Speaking each letter as it appears gets noisy at higher levels, so v1 doesn't offer it.
 - Choose the best voice installed for the language. If there isn't one, speak nothing and say so in Setup. Voices load after the page does (the `voiceschanged` event), so wait for them before deciding there isn't one.
