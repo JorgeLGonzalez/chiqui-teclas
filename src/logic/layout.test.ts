@@ -9,7 +9,7 @@ describe('playLayout', () => {
   });
 
   it('gives the whole height to play when the hint is off', () => {
-    expect(playLayout(1024, 768, false)).toMatchObject({ playHeight: 768, hintHeight: 0 });
+    expect(playLayout(1024, 768, false)).toMatchObject({ playHeight: 768, hintHeight: 0, hintWidth: 0 });
   });
 
   it('ends the play area at the top of the hint', () => {
@@ -23,7 +23,8 @@ describe('playLayout', () => {
       expect(layout.playHeight + layout.hintHeight).toBeCloseTo(h);
       expect(layout.hintHeight).toBeGreaterThan(0);
       expect(layout.hintHeight).toBeLessThanOrEqual(h * KEYBOARD_HINT_SPACE.mostHeightShare + 1e-9);
-      expect(layout.hintHeight * KEYBOARD_HINT_SPACE.aspect).toBeLessThanOrEqual(
+      expect(layout.hintWidth).toBeCloseTo(layout.hintHeight * KEYBOARD_HINT_SPACE.aspect);
+      expect(layout.hintWidth).toBeLessThanOrEqual(
         w * KEYBOARD_HINT_SPACE.mostWidthShare + 1e-9,
       );
     }

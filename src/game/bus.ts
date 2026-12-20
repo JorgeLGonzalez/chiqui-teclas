@@ -8,6 +8,7 @@
  */
 import type { Mode } from '../config';
 import type { Letter } from '../logic/letters';
+import type { Target } from '../logic/round';
 import type { LetterCase } from '../state/settingsSlice';
 
 /** What the scene needs to start a game. It reads this once and never reads the store. */
@@ -34,8 +35,8 @@ export interface SceneEvents {
   wrongKey: { readonly key: Letter };
   levelUp: { readonly level: number };
   gameOver: { readonly mode: Mode; readonly score: number };
-  /** The lowest letter on screen, for the keyboard hint; null when there is none. */
-  targetChanged: { readonly letter: Letter | null };
+  /** The lowest letter on screen and its color, for the keyboard hint; nulls when there is none. */
+  targetChanged: Target;
 }
 
 /**

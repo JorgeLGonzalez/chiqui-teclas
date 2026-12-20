@@ -52,8 +52,13 @@ export type RoundEvent =
   | { readonly type: 'wrongKey'; readonly key: Letter }
   | { readonly type: 'levelUp'; readonly level: number }
   | { readonly type: 'gameOver'; readonly mode: Mode; readonly score: number }
-  /** The lowest letter on screen changed, or there is none (null). */
-  | { readonly type: 'targetChanged'; readonly letter: Letter | null };
+  /** The lowest letter on screen changed (with its color, for the keyboard hint), or there is none. */
+  | ({ readonly type: 'targetChanged' } & Target);
+
+/** The lowest letter on screen and its color, or nulls when there is none. */
+export type Target =
+  | { readonly letter: Letter; readonly color: string }
+  | { readonly letter: null; readonly color: null };
 
 export class Round {
   readonly mode: Mode;
@@ -64,7 +69,8 @@ export class Round {
   #nextId = 1;
   /** Seconds since the last spawn. Starts high, so the first letter comes at once. */
   #sinceSpawn = Number.POSITIVE_INFINITY;
-  #target: Letter | null = null;
+  /** The id of the lowest letter on screen, or null when there is none. */
+  #targetId: number | null = null;
 
   /** @param activeSet the letters this game uses; must not be empty */
   constructor(random: Random, mode: Mode, activeSet: readonly Letter[]) {
@@ -245,7 +251,10 @@ export class Round {
     events.push({ type: 'spawned', letter: spawned });
   }
 
-  /** Emits `targetChanged` when the lowest letter on screen is a different letter. */
+  /**
+   * Emits `targetChanged` when the lowest letter on screen is a different one.
+   * It goes by id, so a letter that falls again with a new color counts.
+   */
   #checkTarget(events: RoundEvent[]): void {
     let lowest: FallingLetter | undefined;
     for (const letter of this.#letters) {
@@ -253,10 +262,14 @@ export class Round {
         lowest = letter;
       }
     }
-    const target = lowest?.letter ?? null;
-    if (target !== this.#target) {
-      this.#target = target;
-      events.push({ type: 'targetChanged', letter: target });
+    const id = lowest?.id ?? null;
+    if (id !== this.#targetId) {
+      this.#targetId = id;
+      events.push(
+        lowest === undefined
+          ? { type: 'targetChanged', letter: null, color: null }
+          : { type: 'targetChanged', letter: lowest.letter, color: lowest.color },
+      );
     }
   }
 }

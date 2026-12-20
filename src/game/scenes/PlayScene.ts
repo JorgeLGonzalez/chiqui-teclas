@@ -207,7 +207,10 @@ export class PlayScene extends Scene {
           this.#bus.emit('gameOver', { mode: event.mode, score: event.score });
           break;
         case 'targetChanged':
-          this.#bus.emit('targetChanged', { letter: event.letter });
+          this.#bus.emit(
+            'targetChanged',
+            event.letter === null ? { letter: null, color: null } : { letter: event.letter, color: event.color },
+          );
           break;
       }
     }
