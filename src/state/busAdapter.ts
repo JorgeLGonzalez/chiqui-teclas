@@ -1,0 +1,26 @@
+/**
+ * Turns the play scene's bus events into Redux actions (SPEC: Bridge between
+ * Phaser and React). The scene runs the scoring rules, so each action only
+ * carries its results for the slices to copy.
+ *
+ * `targetChanged` is not mirrored: the keyboard hint listens to the bus.
+ */
+import type { EventBus } from '../game/bus';
+import { gameOver, hit, leveledUp, missed, wrongKey } from './sessionSlice';
+import type { AppDispatch } from './store';
+
+/** Starts forwarding. Returns a function that stops it. */
+export function connectBusToStore(bus: EventBus, dispatch: AppDispatch): () => void {
+  const stops = [
+    bus.on('hit', ({ score }) => dispatch(hit({ score }))),
+    bus.on('miss', ({ lives, level }) => dispatch(missed({ lives, level }))),
+    bus.on('wrongKey', () => dispatch(wrongKey())),
+    bus.on('levelUp', ({ level }) => dispatch(leveledUp({ level }))),
+    bus.on('gameOver', ({ mode, score }) => dispatch(gameOver({ mode, score }))),
+  ];
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+  };
+}

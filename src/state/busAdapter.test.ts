@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { createEventBus } from '../game/bus';
+import { connectBusToStore } from './busAdapter';
+import { started } from './sessionSlice';
+import { createAppStore } from './store';
+
+function setUp() {
+  const bus = createEventBus();
+  const store = createAppStore({ storage: null });
+  const disconnect = connectBusToStore(bus, store.dispatch);
+  store.dispatch(started('challenge'));
+  return { bus, store, disconnect };
+}
+
+describe('bus adapter', () => {
+  it('copies a hit’s score', () => {
+    const { bus, store } = setUp();
+    bus.emit('hit', { letter: 'A', score: 1 });
+    expect(store.getState().session.score).toBe(1);
+  });
+
+  it('copies a miss’s lives and level, and counts it', () => {
+    const { bus, store } = setUp();
+    bus.emit('miss', { letter: 'A', lives: 4, level: 1 });
+    expect(store.getState().session).toMatchObject({ lives: 4, level: 1, misses: 1 });
+  });
+
+  it('counts wrong keys', () => {
+    const { bus, store } = setUp();
+    bus.emit('wrongKey', { key: 'B' });
+    expect(store.getState().session.wrongKeys).toBe(1);
+  });
+
+  it('copies a level-up', () => {
+    const { bus, store } = setUp();
+    bus.emit('levelUp', { level: 2 });
+    expect(store.getState().session.level).toBe(2);
+  });
+
+  it('ends the game and records the best score', () => {
+    const { bus, store } = setUp();
+    bus.emit('gameOver', { mode: 'challenge', score: 7 });
+    expect(store.getState().session.status).toBe('over');
+    expect(store.getState().records.challenge).toBe(7);
+  });
+
+  it('leaves targetChanged on the bus', () => {
+    const { bus, store } = setUp();
+    const before = store.getState();
+    bus.emit('targetChanged', { letter: 'A' });
+    expect(store.getState()).toBe(before);
+  });
+
+  it('stops forwarding once disconnected', () => {
+    const { bus, store, disconnect } = setUp();
+    disconnect();
+    bus.emit('hit', { letter: 'A', score: 1 });
+    expect(store.getState().session.score).toBe(0);
+  });
+});

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  activeLetters,
   DEFAULT_SETTINGS,
   fixedLetterSetChosen,
   hasEnyeChanged,
@@ -89,5 +90,24 @@ describe('settings slice', () => {
 
   it('turns the keyboard hint off', () => {
     expect(reduce(DEFAULT_SETTINGS, keyboardHintChanged(false)).keyboardHint).toBe(false);
+  });
+});
+
+describe('activeLetters', () => {
+  it('gives the chosen fixed set', () => {
+    expect(activeLetters({ ...DEFAULT_SETTINGS, letterSet: 'vowels' })).toEqual(['A', 'E', 'I', 'O', 'U']);
+  });
+
+  it('adds Ñ to all letters when the keyboard has it', () => {
+    expect(activeLetters(DEFAULT_SETTINGS)).not.toContain('Ñ');
+    expect(activeLetters({ ...DEFAULT_SETTINGS, hasEnye: true })).toContain('Ñ');
+  });
+
+  it('gives the letters of the name for "My name"', () => {
+    expect(activeLetters({ ...DEFAULT_SETTINGS, letterSet: 'name', name: 'José' })).toEqual(['J', 'O', 'S', 'E']);
+  });
+
+  it('falls back to all letters for a name that makes no set', () => {
+    expect(activeLetters({ ...DEFAULT_SETTINGS, letterSet: 'name', name: '123' })).toHaveLength(26);
   });
 });

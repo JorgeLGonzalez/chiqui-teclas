@@ -87,3 +87,29 @@ export const FALLING = {
    */
   speedVariation: 0.15,
 } as const;
+
+/** The play scene's clock (SPEC: Built for AI agents, Repeatable games; Mechanics, Pausing). */
+export const CLOCK = {
+  /** Game logic advances in fixed steps of this many seconds, whatever the frame rate. */
+  stepSeconds: 1 / 60,
+  /**
+   * The most time one frame may add. A longer frame (a slow device, or the
+   * first frame after the tab comes back) is cut to this, so letters never
+   * jump or pour in at once.
+   */
+  longestFrameSeconds: 0.25,
+} as const;
+
+/** How big a letter is on screen (SPEC: Mechanics, Screen size). Not in the spec; tunable. */
+export const LETTER_SIZE = {
+  /** Font size as a fraction of the play area's shorter side. */
+  ofShorterSide: 0.12,
+  /** A letter's width, spacing included, as a multiple of its font size. Wide enough for W and M. */
+  widthPerFontSize: 1.1,
+} as const;
+
+/**
+ * The seed every game uses until `?seed=` arrives (task 6). Each game is the
+ * same sequence for the same key presses at the same times.
+ */
+export const FIXED_SEED = 20261220;
