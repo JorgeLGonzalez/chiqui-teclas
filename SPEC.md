@@ -24,7 +24,7 @@ A browser game that teaches young kids where the letters are on a keyboard. Lett
 | Tests | Vitest |
 | Hosting | GitHub Pages, deployed by GitHub Actions on push to `main` |
 | Storage | `localStorage` only |
-| Usage analytics (v2) | A Google Sheet, written by a Google Apps Script web app; the game sends it rows with `navigator.sendBeacon` |
+| Usage analytics | A Google Sheet, written by a Google Apps Script web app; the game sends it rows with `navigator.sendBeacon` |
 
 Start from Phaser's official React + TypeScript + Vite template if it's still maintained, since it already handles mounting Phaser inside React (including React StrictMode's double mount). Check the current Phaser docs rather than relying on memory, because the API differs between major versions.
 
@@ -38,7 +38,7 @@ Start from Phaser's official React + TypeScript + Vite template if it's still ma
 
 ### Redux slices
 
-- `settings`: language, letter case, letter set (with the name for "My name"), "Keyboard has Ñ", mode, voice timing, the voice for each language (a voice name, or null for Automático), sound on/off, keyboard hint on/off, tap mode (`auto`, `on` or `off`), and (v2) usage stats on/off. Persisted to `localStorage` by listener middleware. The defaults are Spanish, uppercase, all letters, Ñ off, Relajado, the voice speaking when a letter is caught, Automático for both languages' voices, sound on, the keyboard hint on, tap mode `auto` and usage stats on. "My name" can only be chosen with a name that makes a set, and the name is kept when another set is chosen.
+- `settings`: language, letter case, letter set (with the name for "My name"), "Keyboard has Ñ", mode, voice timing, the voice for each language (a voice name, or null for Automático), sound on/off, keyboard hint on/off, tap mode (`auto`, `on` or `off`), and usage stats on/off. Persisted to `localStorage` by listener middleware. The defaults are Spanish, uppercase, all letters, Ñ off, Relajado, the voice speaking when a letter is caught, Automático for both languages' voices, sound on, the keyboard hint on, tap mode `auto` and usage stats on. "My name" can only be chosen with a name that makes a set, and the name is kept when another set is chosen.
 - `session`: status (`idle | playing | paused | over`), score, lives, level, and counts of misses and wrong keys this game. The scene owns the game's progress, since it needs the level and never reads the store: it runs the scoring logic, and its events carry the results (the score after a hit; lives and level after a miss; the new level; the final score). A wrong key carries nothing and only adds to its count. The slice mirrors them rather than running the rules a second time. Actions that don't fit the status, such as a hit while paused, change nothing.
 - `records`: best score per mode, updated at game over. Persisted.
 - `device`: what the page knows for tap mode's Automatic setting: whether the main pointer is a finger (`(pointer: coarse)`, read when the page loads and whenever it changes) and whether a physical letter key has been pressed on the page. Not persisted. The `session` slice also keeps whether the game in progress is in tap mode, decided when it starts.
@@ -59,7 +59,7 @@ Use the current RTK conventions: `createSlice`, a typed store, typed hooks via `
 - The voice (`src/audio/speech.ts`, outside the scene) listens for `hit` and says the letter's name, and emits `speak` with the text, the language and the voice chosen each time it is asked to say something, for the debug event log.
 - In tap mode the keyboard hint sends `keyTapped` with the letter when a key is tapped. The scene treats it exactly as a key press of that letter: a hit, or a wrong key. It is the only new way in; nothing else about the scene's input changes. `start` also tells the scene which keyboard the game shows (none, the hint, or tap mode's bigger one), since the play area ends at its top.
 - The scene emits `weather` with the cloud count and whether it's raining whenever either changes (see Rewards, Weather). The adapter leaves it on the bus; it's for the debug event log and the analytics.
-- The scene emits `cheer` with the phrase's key and the game's hit count on every 10th hit of a game, just after the hit (and its level-up, if any; see Rewards). The adapter leaves it on the bus: React's cheer banner listens for it there, as the keyboard hint does for `targetChanged`, and so does the voice, which says the phrase.
+- The scene emits `cheer` with the phrase's key and the game's hit count on every 10th hit of a game, just after the hit (and its level-up, if any; see Rewards). The adapter leaves it on the bus: React's cheer banner listens for it there, as the keyboard hint does for `targetChanged`, and so do the voice, which says the phrase, and the analytics, which count cheers.
 - The scene emits `fancyHit` with the effect's name (`spinBounce`, `balloon`, `fireworks` or `jelly`) just after the hit, when a caught letter gets a fancy effect (see Rewards). None comes with reduced motion, which plays no fancy effects. The adapter leaves it on the bus; it's for the debug event log.
 - **(v2)** The scene emits `calmDown` when key mashing starts a calm down and `calmOver` when it ends (see Mechanics); the adapter counts calm downs in the `session` slice, and the keyboard hint dims between the two.
 
@@ -75,12 +75,12 @@ Use the current RTK conventions: `createSlice`, a typed store, typed hooks via `
 - The weather: the cloud count, the rain and the sky's color (`src/logic/weather.ts`).
 - Rewards: when a hit is a cheer and which phrase comes next, and when a hit is fancy and which effect comes next, from the rewards' own seeded stream (`src/logic/rewards.ts`). How each fancy effect moves, as a function of time (`src/logic/fancyMotion.ts`). Where a cheer's stars burst from (`src/logic/starBurst.ts`) and where its banner sits (`cheerBand` in `src/logic/layout.ts`), both clear of the sun and the pause button.
 - Whether tap mode is on, from the setting, the pointer and whether a physical letter key has been pressed (`src/logic/tapMode.ts`), and the tap keyboard's size (`src/logic/layout.ts`).
-- **(v2)** Building an analytics row from a game or a session, and checking it.
+- Building an analytics row from a game or a session, and checking it (`src/logic/analytics.ts`).
 
 ## Screens
 
 1. **Title:** "Chiqui Teclas", with "Press Space to play" in the current language. The voice says it too, with a picture of the Space bar, because the player can't read yet. It says it each time the Title appears; on a page that hasn't had a key press or click yet, which the browser wouldn't let speak, it says it just after the first one that doesn't start the game. Leaving the Title stops it. A gear button opens Setup. A big Play button also starts the game with a tap, for iPads where a key press may not unlock sound. In tap mode the prompt is "Toca para jugar" / "Tap to play", on screen and in the voice, and the Space bar picture is left out.
-2. **Setup** (for the parent): mode, letter set (with the "Keyboard has Ñ" toggle), language, uppercase or lowercase, when the voice speaks and which voice (see Choosing the voice), keyboard hint on/off, sound on/off, tap mode (Automatic, On or Off), and (v2) usage stats on/off.
+2. **Setup** (for the parent): mode, letter set (with the "Keyboard has Ñ" toggle), language, uppercase or lowercase, when the voice speaks and which voice (see Choosing the voice), keyboard hint on/off, sound on/off, tap mode (Automatic, On or Off), and usage stats on/off.
 3. **Play:** falling letters, with the score in the top-left corner, the weather's sun in the top-right, and the keyboard hint along the bottom. The score draws over the letters on a see-through dark backing, so it stays readable when a letter falls behind it and the letter still shows. In Reto the weather's clouds are the lives lost, so there are no hearts (see Rewards, Weather); the HUD still reads the lives out to screen readers. In tap mode the HUD also has a pause button, in the top-right corner, since there's no Esc to press; the sun sits clear of it.
 4. **Pause:** shown automatically when the window loses focus or the tab is hidden. Space resumes, and so does a Keep playing button, for a tap. Esc pauses too. The pause screen has a button back to the title screen, which is how a parent leaves Relajado.
 5. **Game over** (Challenge mode only): score, best score, and "Space to play again", with buttons to play again and to go back to the title screen.
@@ -222,7 +222,7 @@ Small, frequent rewards for catching letters, and a gentle sign for missing them
 - iPad: Safari's full-screen support is limited. The README tells parents to use iPadOS **Guided Access** to keep the child in the game.
 - Cmd+Q and Cmd+W can never be blocked. That's expected.
 
-## Analytics (v2)
+## Analytics
 
 Basic usage, for the family: when she plays, for how long, and how it went. Nothing that identifies a person.
 
@@ -230,13 +230,14 @@ Basic usage, for the family: when she plays, for how long, and how it went. Noth
 - **How it's sent:** each row is JSON sent with `navigator.sendBeacon` as plain text, which needs no CORS preflight and still goes out when the page is closing. The script answers with a redirect, which a beacon ignores. Nothing is retried, and the game never waits for it.
 - **Sessions:** a session is one stretch of the page being visible. It starts when the page loads or becomes visible again, and it ends when the page is hidden (`visibilitychange` to `hidden`, with `pagehide` as a fallback; never `unload` or `beforeunload`, which iOS Safari often skips). Each has a random ID.
 - **Rows:**
-  - `session_start`: the device (iPad, Mac, Chromebook or other, guessed from the user agent and the pointer), whether tap mode is on, the language, and whether the page is in full screen.
-  - `game_end`, at game over or when a parent quits to the title: the mode, the kind of letter set (never the letters of "My name"), the letter case, how long the game ran (paused time left out), hits, misses, wrong keys, calm downs, the highest level, cheers and the most clouds.
-  - `session_end`: how long the session lasted, and how many games it had.
+  - `session_start`: the device (iPad, Mac, Chromebook or other, guessed from the user agent and the touch points), whether tap mode is on, the language, and whether the page fills the screen (full screen, or opened from the iPad's home screen).
+  - `game_end`, at game over, when a parent quits to the title, or when the session ends mid-game: the mode, the kind of letter set (`name` for "My name", never its letters or the name), the letter case, whether it's in tap mode, how it ended (`over`, `quit` or `hidden`), whether it continues a game from an earlier session, how long it ran (paused time left out), hits, misses, wrong keys, calm downs, the highest level, cheers and the most clouds. Relajado never ends by itself, so a game the page leaves isn't lost: the session's end sends what was played, and if the page comes back to the same game, the rest of it is a row of its own, marked as continued.
+  - `session_end`: how long the session lasted, and how many game rows it had.
   - Every row also has the event, the time, an anonymous visitor ID (a random UUID kept in `localStorage`), the session ID, and the site's build (the commit).
 - **The script checks every row:** a known event, known fields only, numbers in range and short strings. Anything else is dropped. The URL is public in the site, so this is what keeps junk out of the sheet.
-- **When it's off:** in dev builds, with `?debug=1` (each row is logged to the console as an `analytics` line instead, for agents), under automation (`navigator.webdriver`, which covers the smoke test), when the browser sends Global Privacy Control, and when Setup turns usage stats off.
-- **The one rule holds:** a listener reads discrete events (session actions, page visibility) and builds rows from them. Nothing per frame.
+- **When it's off:** in dev builds, with `?debug=1` (each row is logged to the console as an `analytics` line instead, for agents), under automation (`navigator.webdriver`, which covers the smoke test), when the browser sends Global Privacy Control, with no URL, and when Setup turns usage stats off. With usage stats off nothing is logged either. Whether a session records is decided when it starts, and each row is checked again as it goes, so turning usage stats off stops rows at once, and turning it on starts them with the next session. The visitor ID is made only when the first row goes out.
+- **Cheers** are counted from the `cheer` bus event. **(v2)** Calm downs are counted from the `calmDown` bus event once key mashing is built; until then they're 0.
+- **The one rule holds:** a listener (`src/analytics/`) reads discrete events (session actions through RTK listener middleware, the `weather` and `cheer` bus events, page visibility) and builds rows from them. Nothing per frame.
 
 ## Hosting and repo
 
@@ -249,7 +250,7 @@ Basic usage, for the family: when she plays, for how long, and how it went. Noth
 
 - Vitest covers all the pure logic and the Redux slices.
 - No automated tests for rendering in v1; the browser smoke test checks game state, not pixels.
-- The README has a parent guide (setup, kid mode, Guided Access on iPad) and a short manual checklist for each device: Mac Chrome, Mac Safari, a Chromebook, an iPad with a keyboard, and an iPad with no keyboard. It's the one list for everything the smoke test can't check: sound and speech, the iPad's audio unlock and rotation, tap mode in portrait and landscape, Andika and sharp letters on Retina and Safari, full screen, and the hidden-tab pause in a real browser. **(v2)** The iPad with no keyboard adds sound and the voice in Silent Mode, the rewards, and a row reaching the sheet when the app is closed or the screen locked.
+- The README has a parent guide (setup, kid mode, Guided Access on iPad) and a short manual checklist for each device: Mac Chrome, Mac Safari, a Chromebook, an iPad with a keyboard, and an iPad with no keyboard. It's the one list for everything the smoke test can't check: sound and speech, the iPad's audio unlock and rotation, tap mode in portrait and landscape, Andika and sharp letters on Retina and Safari, full screen, and the hidden-tab pause in a real browser. The iPad with no keyboard adds usage rows reaching the sheet, including when the app is closed or the screen locked. **(v2)** It also adds sound and the voice in Silent Mode, and the rewards.
 
 ## Built for AI agents
 

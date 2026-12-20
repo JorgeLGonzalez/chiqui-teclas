@@ -19,6 +19,15 @@ export default defineConfig([
     },
   },
   {
+    // The Google Apps Script web app: a plain script, run by Apps Script, not bundled.
+    files: ['analytics/**/*.js'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      sourceType: 'script',
+      globals: { SpreadsheetApp: 'readonly', LockService: 'readonly', ContentService: 'readonly' },
+    },
+  },
+  {
     files: ['vite.config.ts', 'eslint.config.js', 'playwright.config.ts', 'e2e/**/*.ts', 'scripts/**/*.ts'],
     languageOptions: { globals: globals.node },
   },

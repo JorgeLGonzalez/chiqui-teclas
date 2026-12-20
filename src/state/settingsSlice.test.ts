@@ -14,6 +14,7 @@ import {
   soundChanged,
   voiceChosen,
   voiceTimingChanged,
+  usageStatsChanged,
   type SettingsState,
 } from './settingsSlice';
 
@@ -33,7 +34,14 @@ describe('settings slice', () => {
       sound: true,
       keyboardHint: true,
       tapMode: 'auto',
+      usageStats: true,
     });
+  });
+
+  it('turns usage stats off and on', () => {
+    const off = reduce(DEFAULT_SETTINGS, usageStatsChanged(false));
+    expect(off.usageStats).toBe(false);
+    expect(reduce(off, usageStatsChanged(true)).usageStats).toBe(true);
   });
 
   it('changes tap mode', () => {
