@@ -8,14 +8,14 @@ import { createSceneLink, type DebuggableScene } from './sceneLink';
 
 /** A scene stand-in that records what the hook asks of it. */
 function fakeScene(onAdvance: (seconds: number) => void = () => {}) {
-  const onScreen: FallingLetter[] = [{ id: 1, letter: 'A', x: 0.5, y: 0.25, speed: 0.2 }];
+  const onScreen: FallingLetter[] = [{ id: 1, letter: 'A', x: 0.5, y: 0.25, speed: 0.2, color: '#ff4a4a' }];
   const held: boolean[] = [];
   const scene: DebuggableScene = {
     letters: () => onScreen,
     holdClock: (value) => held.push(value),
     advance: onAdvance,
     spawn: (letter: Letter, x = 0.3) => {
-      const spawned = { id: 2, letter, x, y: 0, speed: 0.2 };
+      const spawned: FallingLetter = { id: 2, letter, x, y: 0, speed: 0.2, color: '#ffe03a' };
       onScreen.push(spawned);
       return spawned;
     },
@@ -99,7 +99,7 @@ describe('debug hook', () => {
   it('spawns a letter typed in any case, and refuses what isn’t a letter', () => {
     const { hook, link } = setUp();
     link.attach(fakeScene().scene);
-    expect(hook.spawn('e', 0.7)).toEqual({ id: 2, letter: 'E', x: 0.7, y: 0, speed: 0.2 });
+    expect(hook.spawn('e', 0.7)).toEqual({ id: 2, letter: 'E', x: 0.7, y: 0, speed: 0.2, color: '#ffe03a' });
     expect(hook.spawn('ñ').letter).toBe('Ñ');
     expect(() => hook.spawn('7')).toThrow(/one letter/);
     expect(() => hook.spawn('AB')).toThrow(/one letter/);

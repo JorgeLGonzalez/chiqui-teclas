@@ -35,7 +35,10 @@ at most.
 - `src/ui/`: React screens (title, setup, pause, game over, HUD, keyboard hint).
 - `src/debug/`: the `?debug=1` hook (`window.__chiqui`) and event log.
 - `e2e/`: the one Playwright smoke test.
-- `src/config.ts`: every tuning number (speeds, timings, caps, lives).
+- `src/config.ts`: every tuning number (speeds, timings, caps, lives), and the
+  look (palette, outline, effects).
+- `public/fonts/andika/`: the bundled Andika font and its license, credited in
+  `CREDITS.md` with every other asset.
 - Tests sit next to the code they test, as `*.test.ts`.
 
 ## Conventions

@@ -2,11 +2,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { App } from './App.tsx';
+import { LOOK } from './config.ts';
 import { installDebugHook } from './debug/install.ts';
 import { gameBus } from './game/bus.ts';
 import { parseRunParams } from './logic/runParams.ts';
 import { connectBusToStore } from './state/busAdapter.ts';
 import { createAppStore } from './state/store.ts';
+import { loadFonts } from './ui/loadFonts.ts';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -25,10 +27,13 @@ if (run.debug) {
   installDebugHook(gameBus, store);
 }
 
-createRoot(root).render(
-  <StrictMode>
-    <Provider store={store}>
-      <App run={run} />
-    </Provider>
-  </StrictMode>,
-);
+// Andika first, so the title and the play scene draw their first text in it.
+void loadFonts(LOOK.fontLoadTimeoutMs).then(() => {
+  createRoot(root).render(
+    <StrictMode>
+      <Provider store={store}>
+        <App run={run} />
+      </Provider>
+    </StrictMode>,
+  );
+});

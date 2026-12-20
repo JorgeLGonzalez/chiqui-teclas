@@ -16,6 +16,8 @@ export interface GameSetup {
   /** The active letter set; never empty. */
   readonly letters: readonly Letter[];
   readonly letterCase: LetterCase;
+  /** Whether the keyboard hint is shown; the play area ends above the space it takes. */
+  readonly keyboardHint: boolean;
   /** Seeds the game's random generator (`?seed=`). */
   readonly seed: number;
   /** Game seconds per real second (`?speed=`); 1 is normal time. */

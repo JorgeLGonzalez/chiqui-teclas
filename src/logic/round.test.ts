@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOCK, LEVEL_UP, MODES, type Mode } from '../config';
+import { CLOCK, LEVEL_UP, LOOK, MODES, type Mode } from '../config';
 import { difficulty } from './difficulty';
 import type { Letter } from './letters';
 import { createRandom } from './random';
@@ -185,5 +185,33 @@ describe('Round', () => {
       };
       expect(play()).toEqual(play());
     });
+  });
+});
+
+describe('Round colors', () => {
+  it('gives each letter a palette color that no other letter on screen has', () => {
+    const r = new Round(createRandom(5), 'challenge', [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'] as Letter[]);
+    let most = 0;
+    for (let t = 0; t < 120; t += CLOCK.stepSeconds) {
+      r.step(CLOCK.stepSeconds, WIDTH);
+      const colors = r.letters.map((l) => l.color);
+      expect(new Set(colors).size).toBe(colors.length);
+      for (const color of colors) expect(LOOK.letterColors).toContain(color);
+      most = Math.max(most, colors.length);
+      // Catch each letter just before it lands, so the screen fills up.
+      const lowest = [...r.letters].sort((a, b) => b.y - a.y)[0];
+      if (lowest !== undefined && lowest.y > 0.9) r.type(lowest.letter);
+    }
+    expect(r.over).toBe(false);
+    expect(most).toBeGreaterThanOrEqual(3);
+  });
+
+  it('picks the same colors for the same seed', () => {
+    const colors = () => {
+      const r = round('challenge', VOWELS, 9);
+      return run(r, 20).flatMap((e) => (e.type === 'spawned' ? [e.letter.color] : []));
+    };
+    expect(colors().length).toBeGreaterThan(1);
+    expect(colors()).toEqual(colors());
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createEventBus, type AnyBusEvent } from '../game/bus';
 import { connectBusToStore } from '../state/busAdapter';
-import { fixedLetterSetChosen, letterCaseChanged, modeChanged } from '../state/settingsSlice';
+import { fixedLetterSetChosen, keyboardHintChanged, letterCaseChanged, modeChanged } from '../state/settingsSlice';
 import { createAppStore } from '../state/store';
 import { createGameControl } from './gameControl';
 
@@ -22,13 +22,21 @@ describe('game control', () => {
     store.dispatch(modeChanged('challenge'));
     store.dispatch(fixedLetterSetChosen('vowels'));
     store.dispatch(letterCaseChanged('lower'));
+    store.dispatch(keyboardHintChanged(false));
     control.start();
     expect(status()).toBe('playing');
     expect(store.getState().session).toMatchObject({ mode: 'challenge', lives: 5 });
     expect(events).toEqual([
       {
         name: 'start',
-        payload: { mode: 'challenge', letters: ['A', 'E', 'I', 'O', 'U'], letterCase: 'lower', seed: 42, speed: 3 },
+        payload: {
+          mode: 'challenge',
+          letters: ['A', 'E', 'I', 'O', 'U'],
+          letterCase: 'lower',
+          keyboardHint: false,
+          seed: 42,
+          speed: 3,
+        },
       },
     ]);
   });

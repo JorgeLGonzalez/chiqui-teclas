@@ -39,6 +39,7 @@ export function createGameControl(
         mode: settings.mode,
         letters: activeLetters(settings),
         letterCase: settings.letterCase,
+        keyboardHint: settings.keyboardHint,
         seed: run.seed,
         speed: run.speed,
       });

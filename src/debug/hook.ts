@@ -6,7 +6,7 @@
  * - `state()`: the Redux state (settings, session, records).
  * - `letters()`: the letters on screen; `x` and `y` are fractions of the
  *   play area (y runs from 0 at the top to 1, a miss), `speed` is play-area
- *   heights per second.
+ *   heights per second, and `color` is the letter's fill color.
  * - `events(n)`: the last n bus events (20 if n is left out), oldest first.
  * - `pause()` / `resume()`: hold and release the scene's real-time clock.
  *   While held, only `step()` moves the game; keys still work. This is not
