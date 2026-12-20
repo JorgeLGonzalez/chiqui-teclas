@@ -1,0 +1,126 @@
+/**
+ * Saving and loading settings and records in `localStorage` (SPEC: Redux
+ * slices). Saved data is checked field by field: a field that is missing or
+ * not valid falls back to its default, and the other fields keep their saved
+ * values. Storage that can't be read or written (private browsing, a full
+ * quota, no `localStorage` at all) is treated as empty and never throws.
+ */
+import type { Mode } from '../config';
+import type { Language } from '../logic/letterNames';
+import { DEFAULT_RECORDS, type RecordsState } from './recordsSlice';
+import {
+  DEFAULT_SETTINGS,
+  isUsableName,
+  type LetterCase,
+  type LetterSetChoice,
+  type SettingsState,
+  type VoiceTiming,
+} from './settingsSlice';
+
+/** The subset of the Web Storage API the store uses. */
+export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+export const STORAGE_KEYS = {
+  settings: 'chiqui-teclas:settings',
+  records: 'chiqui-teclas:records',
+} as const;
+
+// Every value of each union type. A `Record` over the type makes the compiler
+// flag a value that's missing as well as one that isn't in the type.
+const LANGUAGES = options<Language>({ es: true, en: true });
+const LETTER_CASES = options<LetterCase>({ upper: true, lower: true });
+const LETTER_SETS = options<LetterSetChoice>({
+  all: true,
+  vowels: true,
+  homeRow: true,
+  topRow: true,
+  bottomRow: true,
+  name: true,
+});
+const MODES = options<Mode>({ relaxed: true, challenge: true });
+const VOICE_TIMINGS = options<VoiceTiming>({ off: true, onCatch: true });
+
+function options<T extends string>(all: Readonly<Record<T, true>>): readonly T[] {
+  return Object.keys(all) as T[];
+}
+
+/** `localStorage`, or null where it's missing or the browser blocks it. */
+export function browserStorage(): KeyValueStorage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** The parsed JSON at `key`, or undefined if there's none or it can't be read. */
+function readJson(storage: KeyValueStorage | null, key: string): unknown {
+  try {
+    const text = storage?.getItem(key);
+    return text === null || text === undefined ? undefined : JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Saves `value` as JSON at `key`. A failed write is dropped: losing a setting beats crashing the game. */
+export function writeJson(storage: KeyValueStorage | null, key: string, value: unknown): void {
+  try {
+    storage?.setItem(key, JSON.stringify(value));
+  } catch {
+    // Quota exceeded or storage blocked.
+  }
+}
+
+function asRecord(value: unknown): Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function oneOf<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
+  return allowed.find((option) => option === value) ?? fallback;
+}
+
+function bool(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+/** The saved settings, with each bad or missing field replaced by its default. */
+export function loadSettings(storage: KeyValueStorage | null): SettingsState {
+  const saved = asRecord(readJson(storage, STORAGE_KEYS.settings));
+  const d = DEFAULT_SETTINGS;
+  const hasEnye = bool(saved.hasEnye, d.hasEnye);
+  const savedName = typeof saved.name === 'string' ? saved.name : d.name;
+  const nameUsable = isUsableName(savedName, hasEnye);
+  const name = nameUsable ? savedName : d.name;
+  let letterSet = oneOf(LETTER_SETS, saved.letterSet, d.letterSet);
+  if (letterSet === 'name' && !nameUsable) {
+    // "My name" with no usable name: back to the default set.
+    letterSet = d.letterSet;
+  }
+  return {
+    language: oneOf(LANGUAGES, saved.language, d.language),
+    letterCase: oneOf(LETTER_CASES, saved.letterCase, d.letterCase),
+    letterSet,
+    name,
+    hasEnye,
+    mode: oneOf(MODES, saved.mode, d.mode),
+    voiceTiming: oneOf(VOICE_TIMINGS, saved.voiceTiming, d.voiceTiming),
+    sound: bool(saved.sound, d.sound),
+    keyboardHint: bool(saved.keyboardHint, d.keyboardHint),
+  };
+}
+
+function bestScore(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+}
+
+/** The saved best scores, with each bad or missing one replaced by 0. */
+export function loadRecords(storage: KeyValueStorage | null): RecordsState {
+  const saved = asRecord(readJson(storage, STORAGE_KEYS.records));
+  return {
+    relaxed: bestScore(saved.relaxed, DEFAULT_RECORDS.relaxed),
+    challenge: bestScore(saved.challenge, DEFAULT_RECORDS.challenge),
+  };
+}
