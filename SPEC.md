@@ -34,9 +34,11 @@ Start from Phaser's official React + TypeScript + Vite template if it's still ma
 
 ### Redux slices
 
-- `settings`: language, letter case, letter set, mode, voice timing, sound on/off, keyboard hint on/off. Persisted to `localStorage` by listener middleware.
-- `session`: status (`idle | playing | paused | over`), score, lives, level.
-- `records`: best score per mode. Persisted.
+- `settings`: language, letter case, letter set (with the name for "My name"), "Keyboard has Ñ", mode, voice timing, sound on/off, keyboard hint on/off. Persisted to `localStorage` by listener middleware. The defaults are Spanish, uppercase, all letters, Ñ off, Relajado, the voice speaking when a letter is caught, sound on and the keyboard hint on. "My name" can only be chosen with a name that makes a set, and the name is kept when another set is chosen.
+- `session`: status (`idle | playing | paused | over`), score, lives, level. The scene owns the game's progress, since it needs the level and never reads the store: it runs the scoring logic, and its events carry the results (the score after a hit; lives and level after a miss; the new level; the final score). The slice mirrors them rather than running the rules a second time. Actions that don't fit the status, such as a hit while paused, change nothing.
+- `records`: best score per mode, updated at game over. Persisted.
+
+Saved settings and records are checked field by field when the page loads: a field that is missing or not valid falls back to its default, and the rest keep their saved values. If `localStorage` can't be read or written, the game runs on the defaults and saves nothing.
 
 Use the current RTK conventions: `createSlice`, a typed store, typed hooks via `.withTypes()`, and listener middleware for side effects such as persistence. There's no RTK Query, because there's no backend.
 
@@ -196,3 +198,4 @@ AI agents will write most of this code, so the repo is set up for them to work i
 
 - **Ñ key:** do their computers have Spanish keyboards with an Ñ key? If so, turn the Ñ toggle on by default.
 - **Relajado cap:** is level 3 the right ceiling? Tune it after watching the player.
+- **Relajado best score:** records update at game over, and Relajado never ends, so its best score stays at 0. Should leaving a Relajado game for the title screen count as finishing it?

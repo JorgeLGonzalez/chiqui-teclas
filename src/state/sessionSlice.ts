@@ -1,0 +1,109 @@
+/**
+ * The game in progress, as React needs it for the HUD, pause and game-over
+ * screens (SPEC: Redux slices; The one rule).
+ *
+ * The play scene owns the game's progress: it runs the scoring logic in
+ * `src/logic/scoring.ts`, because it needs the level for the difficulty and
+ * never reads the store. Its events carry the results, and this slice mirrors
+ * them, so the rules live in one place and the two copies can't drift.
+ *
+ * Only discrete events land here, a few per second at most. Actions that
+ * don't fit the current status (a hit while paused, resume while playing)
+ * change nothing.
+ */
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import type { Mode } from '../config';
+import { startProgress } from '../logic/scoring';
+
+export type SessionStatus = 'idle' | 'playing' | 'paused' | 'over';
+
+export interface SessionState {
+  readonly status: SessionStatus;
+  readonly mode: Mode;
+  readonly score: number;
+  /** Lives left, or null in a mode without lives. */
+  readonly lives: number | null;
+  readonly level: number;
+}
+
+export interface HitPayload {
+  /** The score after the hit. */
+  readonly score: number;
+}
+
+export interface MissPayload {
+  /** Lives left after the miss, or null in a mode without lives. */
+  readonly lives: number | null;
+  /** The level after the miss; Relajado can step down a level. */
+  readonly level: number;
+}
+
+export interface LevelUpPayload {
+  /** The new level. */
+  readonly level: number;
+}
+
+export interface GameOverPayload {
+  readonly mode: Mode;
+  /** The final score. The records slice also reads it. */
+  readonly score: number;
+}
+
+function fresh(mode: Mode): SessionState {
+  const { score, lives, level } = startProgress(mode);
+  return { status: 'idle', mode, score, lives, level };
+}
+
+const initialState: SessionState = fresh('relaxed');
+
+export const sessionSlice = createSlice({
+  name: 'session',
+  initialState,
+  reducers: {
+    /** A new game in this mode, from the title screen or after game over. */
+    started(state, action: PayloadAction<Mode>) {
+      if (state.status === 'idle' || state.status === 'over') {
+        return { ...fresh(action.payload), status: 'playing' };
+      }
+      return state;
+    },
+    hit(state, action: PayloadAction<HitPayload>) {
+      if (state.status === 'playing') {
+        state.score = action.payload.score;
+      }
+    },
+    missed(state, action: PayloadAction<MissPayload>) {
+      if (state.status === 'playing') {
+        state.lives = action.payload.lives;
+        state.level = action.payload.level;
+      }
+    },
+    leveledUp(state, action: PayloadAction<LevelUpPayload>) {
+      if (state.status === 'playing') {
+        state.level = action.payload.level;
+      }
+    },
+    paused(state) {
+      if (state.status === 'playing') {
+        state.status = 'paused';
+      }
+    },
+    resumed(state) {
+      if (state.status === 'paused') {
+        state.status = 'playing';
+      }
+    },
+    gameOver(state, action: PayloadAction<GameOverPayload>) {
+      if (state.status === 'playing') {
+        state.status = 'over';
+        state.score = action.payload.score;
+      }
+    },
+    /** Leaves the game for the title screen: from pause, or after game over. */
+    backToTitle(state) {
+      return fresh(state.mode);
+    },
+  },
+});
+
+export const { started, hit, missed, leveledUp, paused, resumed, gameOver, backToTitle } = sessionSlice.actions;

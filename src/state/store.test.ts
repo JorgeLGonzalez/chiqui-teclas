@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import { STORAGE_KEYS } from './persistence';
+import { DEFAULT_RECORDS } from './recordsSlice';
+import { gameOver, hit, started } from './sessionSlice';
+import { DEFAULT_SETTINGS, keyboardHintChanged, languageChanged, modeChanged, nameChosen } from './settingsSlice';
+import { createAppStore } from './store';
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+describe('store', () => {
+  it('starts with the defaults when nothing is saved', () => {
+    const state = createAppStore().getState();
+    expect(state.settings).toEqual(DEFAULT_SETTINGS);
+    expect(state.records).toEqual(DEFAULT_RECORDS);
+    expect(state.session.status).toBe('idle');
+  });
+
+  it('keeps settings and records across a reload, but not the session', () => {
+    const before = createAppStore();
+    before.dispatch(languageChanged('en'));
+    before.dispatch(modeChanged('challenge'));
+    before.dispatch(nameChosen('José'));
+    before.dispatch(keyboardHintChanged(false));
+    before.dispatch(started('challenge'));
+    before.dispatch(hit({ score: 8 }));
+    before.dispatch(gameOver({ mode: 'challenge', score: 8 }));
+
+    // A fresh store reading the same localStorage stands in for a page reload.
+    const after = createAppStore().getState();
+    expect(after.settings).toEqual(before.getState().settings);
+    expect(after.settings).toMatchObject({ language: 'en', mode: 'challenge', letterSet: 'name', name: 'José' });
+    expect(after.records).toEqual({ relaxed: 0, challenge: 8 });
+    expect(after.session.status).toBe('idle');
+  });
+
+  it('falls back to the defaults when the saved data is bad', () => {
+    localStorage.setItem(STORAGE_KEYS.settings, '{not json');
+    localStorage.setItem(STORAGE_KEYS.records, '"oops"');
+    const state = createAppStore().getState();
+    expect(state.settings).toEqual(DEFAULT_SETTINGS);
+    expect(state.records).toEqual(DEFAULT_RECORDS);
+  });
+
+  it('saves nothing for session actions', () => {
+    const store = createAppStore();
+    store.dispatch(started('relaxed'));
+    store.dispatch(hit({ score: 1 }));
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('works without storage', () => {
+    const store = createAppStore({ storage: null });
+    store.dispatch(languageChanged('en'));
+    expect(store.getState().settings.language).toBe('en');
+    expect(localStorage.length).toBe(0);
+  });
+});

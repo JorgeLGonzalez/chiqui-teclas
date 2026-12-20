@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_SETTINGS,
+  fixedLetterSetChosen,
+  hasEnyeChanged,
+  keyboardHintChanged,
+  languageChanged,
+  letterCaseChanged,
+  modeChanged,
+  nameChosen,
+  settingsSlice,
+  soundChanged,
+  voiceTimingChanged,
+  type SettingsState,
+} from './settingsSlice';
+
+const reduce = settingsSlice.reducer;
+
+describe('settings slice', () => {
+  it('starts with the spec defaults', () => {
+    expect(reduce(undefined, { type: '@@init' })).toEqual({
+      language: 'es',
+      letterCase: 'upper',
+      letterSet: 'all',
+      name: '',
+      hasEnye: false,
+      mode: 'relaxed',
+      voiceTiming: 'onCatch',
+      sound: true,
+      keyboardHint: true,
+    });
+  });
+
+  it('changes the language', () => {
+    expect(reduce(DEFAULT_SETTINGS, languageChanged('en')).language).toBe('en');
+  });
+
+  it('changes the letter case', () => {
+    expect(reduce(DEFAULT_SETTINGS, letterCaseChanged('lower')).letterCase).toBe('lower');
+  });
+
+  it('picks a fixed letter set', () => {
+    expect(reduce(DEFAULT_SETTINGS, fixedLetterSetChosen('homeRow')).letterSet).toBe('homeRow');
+  });
+
+  describe('nameChosen', () => {
+    it('picks "My name" with a usable name', () => {
+      const next = reduce(DEFAULT_SETTINGS, nameChosen('José'));
+      expect(next.letterSet).toBe('name');
+      expect(next.name).toBe('José');
+    });
+
+    it.each(['', '   ', '123 !?'])('ignores a name that makes no set: %j', (name) => {
+      expect(reduce(DEFAULT_SETTINGS, nameChosen(name))).toBe(DEFAULT_SETTINGS);
+    });
+
+    it('keeps the name when a fixed set is picked later', () => {
+      const named = reduce(DEFAULT_SETTINGS, nameChosen('Ana'));
+      const next = reduce(named, fixedLetterSetChosen('vowels'));
+      expect(next.letterSet).toBe('vowels');
+      expect(next.name).toBe('Ana');
+    });
+  });
+
+  it('turns the "Keyboard has Ñ" toggle on and off', () => {
+    const on = reduce(DEFAULT_SETTINGS, hasEnyeChanged(true));
+    expect(on.hasEnye).toBe(true);
+    expect(reduce(on, hasEnyeChanged(false)).hasEnye).toBe(false);
+  });
+
+  it('keeps "My name" when Ñ is turned off, since Ñ becomes N', () => {
+    const named: SettingsState = reduce(reduce(DEFAULT_SETTINGS, hasEnyeChanged(true)), nameChosen('Ñ'));
+    const next = reduce(named, hasEnyeChanged(false));
+    expect(next.letterSet).toBe('name');
+    expect(next.name).toBe('Ñ');
+  });
+
+  it('changes the mode', () => {
+    expect(reduce(DEFAULT_SETTINGS, modeChanged('challenge')).mode).toBe('challenge');
+  });
+
+  it('changes when the voice speaks', () => {
+    expect(reduce(DEFAULT_SETTINGS, voiceTimingChanged('off')).voiceTiming).toBe('off');
+  });
+
+  it('turns sound off', () => {
+    expect(reduce(DEFAULT_SETTINGS, soundChanged(false)).sound).toBe(false);
+  });
+
+  it('turns the keyboard hint off', () => {
+    expect(reduce(DEFAULT_SETTINGS, keyboardHintChanged(false)).keyboardHint).toBe(false);
+  });
+});

@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { loadRecords, loadSettings, STORAGE_KEYS, writeJson, type KeyValueStorage } from './persistence';
+import { DEFAULT_RECORDS } from './recordsSlice';
+import { DEFAULT_SETTINGS, type SettingsState } from './settingsSlice';
+
+/** An in-memory stand-in for `localStorage`. */
+function memoryStorage(entries: Record<string, string> = {}): KeyValueStorage & { data: Map<string, string> } {
+  const data = new Map(Object.entries(entries));
+  return {
+    data,
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => {
+      data.set(key, value);
+    },
+  };
+}
+
+const brokenStorage: KeyValueStorage = {
+  getItem: () => {
+    throw new Error('SecurityError');
+  },
+  setItem: () => {
+    throw new Error('QuotaExceededError');
+  },
+};
+
+const SAVED: SettingsState = {
+  language: 'en',
+  letterCase: 'lower',
+  letterSet: 'name',
+  name: 'Ana',
+  hasEnye: true,
+  mode: 'challenge',
+  voiceTiming: 'off',
+  sound: false,
+  keyboardHint: false,
+};
+
+function withSettings(value: unknown): KeyValueStorage {
+  return memoryStorage({ [STORAGE_KEYS.settings]: JSON.stringify(value) });
+}
+
+describe('loadSettings', () => {
+  it('reads every saved setting', () => {
+    expect(loadSettings(withSettings(SAVED))).toEqual(SAVED);
+  });
+
+  it('uses the defaults when nothing is saved or there is no storage', () => {
+    expect(loadSettings(memoryStorage())).toEqual(DEFAULT_SETTINGS);
+    expect(loadSettings(null)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('uses the defaults when storage throws', () => {
+    expect(loadSettings(brokenStorage)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it.each(['not json', '"a string"', '42', 'null', '[1, 2]'])('uses the defaults for saved data %j', (text) => {
+    expect(loadSettings(memoryStorage({ [STORAGE_KEYS.settings]: text }))).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('replaces only the fields that are bad or missing', () => {
+    const saved = { ...SAVED, language: 'fr', sound: 'yes', mode: undefined, extra: 1 };
+    expect(loadSettings(withSettings(saved))).toEqual({
+      ...SAVED,
+      language: DEFAULT_SETTINGS.language,
+      sound: DEFAULT_SETTINGS.sound,
+      mode: DEFAULT_SETTINGS.mode,
+    });
+  });
+
+  it('falls back to the default set when "My name" has no usable name', () => {
+    for (const name of ['', '123', 7]) {
+      const loaded = loadSettings(withSettings({ ...SAVED, name }));
+      expect(loaded.letterSet).toBe(DEFAULT_SETTINGS.letterSet);
+      expect(loaded.name).toBe('');
+    }
+  });
+
+  it('keeps a usable name with a fixed set', () => {
+    const loaded = loadSettings(withSettings({ ...SAVED, letterSet: 'vowels' }));
+    expect(loaded.letterSet).toBe('vowels');
+    expect(loaded.name).toBe('Ana');
+  });
+});
+
+describe('loadRecords', () => {
+  it('reads the saved best scores', () => {
+    const storage = memoryStorage({ [STORAGE_KEYS.records]: '{"relaxed":3,"challenge":12}' });
+    expect(loadRecords(storage)).toEqual({ relaxed: 3, challenge: 12 });
+  });
+
+  it('uses 0 when nothing is saved, there is no storage, or storage throws', () => {
+    expect(loadRecords(memoryStorage())).toEqual(DEFAULT_RECORDS);
+    expect(loadRecords(null)).toEqual(DEFAULT_RECORDS);
+    expect(loadRecords(brokenStorage)).toEqual(DEFAULT_RECORDS);
+  });
+
+  it('replaces each best score that is not a whole number of 0 or more', () => {
+    for (const bad of [-1, 2.5, '7', null, Number.MAX_VALUE]) {
+      const storage = memoryStorage({ [STORAGE_KEYS.records]: JSON.stringify({ relaxed: 4, challenge: bad }) });
+      expect(loadRecords(storage)).toEqual({ relaxed: 4, challenge: 0 });
+    }
+  });
+});
+
+describe('writeJson', () => {
+  it('saves the value as JSON', () => {
+    const storage = memoryStorage();
+    writeJson(storage, 'key', { a: 1 });
+    expect(storage.data.get('key')).toBe('{"a":1}');
+  });
+
+  it('drops a write that fails, or has no storage', () => {
+    expect(() => writeJson(brokenStorage, 'key', 1)).not.toThrow();
+    expect(() => writeJson(null, 'key', 1)).not.toThrow();
+  });
+});

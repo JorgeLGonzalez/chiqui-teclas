@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { MODES } from '../config';
+import {
+  backToTitle,
+  gameOver,
+  hit,
+  leveledUp,
+  missed,
+  paused,
+  resumed,
+  sessionSlice,
+  started,
+  type SessionState,
+} from './sessionSlice';
+
+const reduce = sessionSlice.reducer;
+const idle = reduce(undefined, { type: '@@init' });
+
+function playing(mode: SessionState['mode'] = 'challenge'): SessionState {
+  return reduce(idle, started(mode));
+}
+
+describe('session slice', () => {
+  it('starts idle, at level 1 with no score', () => {
+    expect(idle).toEqual({ status: 'idle', mode: 'relaxed', score: 0, lives: null, level: 1 });
+  });
+
+  describe('started', () => {
+    it('starts a game with the mode’s lives', () => {
+      expect(playing('challenge')).toEqual({
+        status: 'playing',
+        mode: 'challenge',
+        score: 0,
+        lives: MODES.challenge.lives,
+        level: 1,
+      });
+      expect(playing('relaxed').lives).toBeNull();
+    });
+
+    it('starts over after game over', () => {
+      const over = reduce(playing(), gameOver({ mode: 'challenge', score: 7 }));
+      expect(reduce(over, started('relaxed'))).toEqual(playing('relaxed'));
+    });
+
+    it('does nothing while a game is playing or paused', () => {
+      const scored = reduce(playing(), hit({ score: 3 }));
+      expect(reduce(scored, started('relaxed'))).toBe(scored);
+      const onHold = reduce(scored, paused());
+      expect(reduce(onHold, started('relaxed'))).toBe(onHold);
+    });
+  });
+
+  describe('hit', () => {
+    it('takes the score from the scene', () => {
+      expect(reduce(playing(), hit({ score: 1 })).score).toBe(1);
+    });
+
+    it('does nothing unless playing', () => {
+      expect(reduce(idle, hit({ score: 1 }))).toBe(idle);
+      const onHold = reduce(playing(), paused());
+      expect(reduce(onHold, hit({ score: 1 }))).toBe(onHold);
+    });
+  });
+
+  describe('missed', () => {
+    it('takes lives and level from the scene', () => {
+      const next = reduce(playing(), missed({ lives: 4, level: 1 }));
+      expect(next.lives).toBe(4);
+      expect(next.level).toBe(1);
+    });
+
+    it('can step the level down in Relajado', () => {
+      const up = reduce(playing('relaxed'), leveledUp({ level: 2 }));
+      expect(reduce(up, missed({ lives: null, level: 1 })).level).toBe(1);
+    });
+
+    it('does nothing unless playing', () => {
+      const onHold = reduce(playing(), paused());
+      expect(reduce(onHold, missed({ lives: 4, level: 1 }))).toBe(onHold);
+    });
+  });
+
+  describe('leveledUp', () => {
+    it('takes the new level from the scene', () => {
+      expect(reduce(playing(), leveledUp({ level: 2 })).level).toBe(2);
+    });
+
+    it('does nothing unless playing', () => {
+      expect(reduce(idle, leveledUp({ level: 2 }))).toBe(idle);
+    });
+  });
+
+  describe('paused and resumed', () => {
+    it('pauses a game that is playing, and resumes it', () => {
+      const onHold = reduce(playing(), paused());
+      expect(onHold.status).toBe('paused');
+      expect(reduce(onHold, resumed()).status).toBe('playing');
+    });
+
+    it('pausing does nothing unless playing', () => {
+      expect(reduce(idle, paused())).toBe(idle);
+    });
+
+    it('resuming does nothing unless paused', () => {
+      const game = playing();
+      expect(reduce(game, resumed())).toBe(game);
+      expect(reduce(idle, resumed())).toBe(idle);
+    });
+  });
+
+  describe('gameOver', () => {
+    it('ends the game with the final score', () => {
+      const over = reduce(playing(), gameOver({ mode: 'challenge', score: 12 }));
+      expect(over.status).toBe('over');
+      expect(over.score).toBe(12);
+    });
+
+    it('does nothing unless playing', () => {
+      expect(reduce(idle, gameOver({ mode: 'challenge', score: 12 }))).toBe(idle);
+    });
+  });
+
+  describe('backToTitle', () => {
+    it('leaves a paused game for the title screen', () => {
+      const onHold = reduce(reduce(playing('challenge'), hit({ score: 5 })), paused());
+      expect(reduce(onHold, backToTitle())).toEqual({
+        status: 'idle',
+        mode: 'challenge',
+        score: 0,
+        lives: MODES.challenge.lives,
+        level: 1,
+      });
+    });
+
+    it('leaves the game-over screen for the title screen', () => {
+      const over = reduce(playing(), gameOver({ mode: 'challenge', score: 3 }));
+      expect(reduce(over, backToTitle()).status).toBe('idle');
+    });
+  });
+});
