@@ -140,6 +140,59 @@ export class Round {
     return events;
   }
 
+  /**
+   * Puts a given letter on screen now, for the debug hook's `spawn()`. It is
+   * a normal spawn in every other way: its fall speed varies like any other,
+   * and it counts toward the most letters on screen. The time until the next
+   * regular letter doesn't change. Nothing once the round is over.
+   *
+   * @param letterWidth as for `step()`
+   * @param x the letter's center as a fraction of the width, moved in if it
+   *   would stick out; a random free spot if left out
+   * @throws RangeError if the letter isn't in the set or is already on
+   *   screen, if `x` isn't in [0, 1], or if no spot is free
+   */
+  spawn(letter: Letter, letterWidth: number, x?: number): RoundEvent[] {
+    if (this.over) {
+      return [];
+    }
+    if (!this.activeSet.includes(letter)) {
+      throw new RangeError(`${letter} is not in this game's letters (${this.activeSet.join(' ')})`);
+    }
+    if (this.#letters.some((l) => l.letter === letter)) {
+      throw new RangeError(`${letter} is already on screen`);
+    }
+    let center: number;
+    if (x === undefined) {
+      const spot = pickSpot(
+        this.#random,
+        this.#letters.map((l) => l.x),
+        letterWidth,
+      );
+      if (spot.kind === 'wait') {
+        throw new RangeError('No free spot for another letter; pass x');
+      }
+      center = spot.value;
+    } else {
+      if (!(x >= 0 && x <= 1)) {
+        throw new RangeError(`x must be from 0 to 1, got ${x}`);
+      }
+      center = Math.min(Math.max(x, letterWidth / 2), 1 - letterWidth / 2);
+    }
+    const level = difficulty(this.mode, this.#progress.level);
+    const spawned: FallingLetter = {
+      id: this.#nextId++,
+      letter,
+      x: center,
+      y: 0,
+      speed: letterFallSpeed(this.#random, level.fallSpeed),
+    };
+    this.#letters.push(spawned);
+    const events: RoundEvent[] = [{ type: 'spawned', letter: spawned }];
+    this.#checkTarget(events);
+    return events;
+  }
+
   #remove(id: number): void {
     this.#letters = this.#letters.filter((l) => l.id !== id);
   }

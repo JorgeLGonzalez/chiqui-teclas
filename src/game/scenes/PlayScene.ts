@@ -1,5 +1,6 @@
 import { Scene, type GameObjects } from 'phaser';
 import { CLOCK, LETTER_SIZE } from '../../config';
+import type { DebuggableScene, SceneLink } from '../../debug/sceneLink';
 import { normalizeKey } from '../../logic/input';
 import type { Letter } from '../../logic/letters';
 import { createRandom } from '../../logic/random';
@@ -14,22 +15,46 @@ import type { EventBus, GameSetup } from '../bus';
  *
  * Space and Esc belong to React, which sends `start`, `pause` and `resume`.
  * The scene handles only letter keys.
+ *
+ * Game time runs at `setup.speed` times real time (`?speed=`). It also
+ * attaches a handle to the scene link for the `?debug=1` hook, which can hold
+ * the real-time clock and step the game itself.
  */
 export class PlayScene extends Scene {
   readonly #bus: EventBus;
+  readonly #link: SceneLink;
   #setup: GameSetup | null = null;
   #round: Round | null = null;
   #paused = false;
+  /** Held by the debug hook: real frames don't move the game, only `advance()`. */
+  #clockHeld = false;
   /** Seconds of game time not yet stepped. */
   #accumulator = 0;
+  /** Set by `retire()`: the game is going away, so the scene does nothing more. */
+  #retired = false;
+  /** Undoes what `create()` set up; null before `create()` or after it ran. */
+  #cleanUp: (() => void) | null = null;
   readonly #texts = new Map<number, GameObjects.Text>();
 
-  constructor(bus: EventBus) {
+  constructor(bus: EventBus, link: SceneLink) {
     super('Play');
     this.#bus = bus;
+    this.#link = link;
+  }
+
+  /**
+   * Stops listening to keys, the bus and the debug hook at once, even before
+   * `create()` has run. Called when the game is about to be destroyed.
+   */
+  retire() {
+    this.#retired = true;
+    this.#cleanUp?.();
   }
 
   create() {
+    if (this.#retired) {
+      return;
+    }
     const stopListening = [
       this.#bus.on('start', (setup) => this.#start(setup)),
       this.#bus.on('pause', () => {
@@ -45,33 +70,77 @@ export class PlayScene extends Scene {
     window.addEventListener('keydown', onKeyDown);
     const onResize = () => this.#layout();
     this.scale.on('resize', onResize);
+    const detach = this.#link.attach(this.#debugHandle());
 
-    let cleaned = false;
     const cleanUp = () => {
-      if (cleaned) return;
-      cleaned = true;
+      if (this.#cleanUp === null) return;
+      this.#cleanUp = null;
       for (const stop of stopListening) stop();
       window.removeEventListener('keydown', onKeyDown);
       this.scale.off('resize', onResize);
+      detach();
     };
+    this.#cleanUp = cleanUp;
     this.events.once('shutdown', cleanUp);
     this.events.once('destroy', cleanUp);
   }
 
   update(_time: number, deltaMs: number) {
     const round = this.#round;
-    if (round === null || round.over || this.#paused) {
+    if (round === null || round.over || this.#paused || this.#clockHeld || this.#retired) {
       return;
     }
     // Phaser's loop already stops while the tab is hidden; the cap keeps the
-    // first frame back (or a slow one) from dumping a burst of steps.
-    this.#accumulator += Math.min(deltaMs / 1000, CLOCK.longestFrameSeconds);
+    // first frame back (or a slow one) from dumping a burst of steps. The cap
+    // is on real time, so `?speed=` still speeds up a slow page.
+    const speed = this.#setup?.speed ?? 1;
+    this.#accumulator += Math.min(deltaMs / 1000, CLOCK.longestFrameSeconds) * speed;
+    this.#runSteps(round);
+  }
+
+  /** Steps the round on the fixed clock for all the time accumulated, then redraws. */
+  #runSteps(round: Round) {
     const letterWidth = this.#letterWidth();
     while (this.#accumulator >= CLOCK.stepSeconds && !round.over) {
       this.#accumulator -= CLOCK.stepSeconds;
       this.#handle(round.step(CLOCK.stepSeconds, letterWidth));
     }
     this.#layout();
+  }
+
+  /** The running round, for the debug hook; it throws when there's nothing to drive. */
+  #roundForDebug(): Round {
+    if (this.#round === null) {
+      throw new Error('No game is running; send a Space key press to start one');
+    }
+    if (this.#paused) {
+      throw new Error('The game is paused; send a Space key press to resume');
+    }
+    return this.#round;
+  }
+
+  #debugHandle(): DebuggableScene {
+    return {
+      letters: () => this.#round?.letters ?? [],
+      holdClock: (held) => {
+        this.#clockHeld = held;
+      },
+      advance: (seconds) => {
+        const round = this.#roundForDebug();
+        this.#accumulator += seconds;
+        this.#runSteps(round);
+      },
+      spawn: (letter, x) => {
+        const round = this.#roundForDebug();
+        const events = round.spawn(letter, this.#letterWidth(), x);
+        this.#handle(events);
+        const spawned = events.find((event) => event.type === 'spawned');
+        if (spawned?.type !== 'spawned') {
+          throw new Error('The game is over; start a new one to spawn letters');
+        }
+        return spawned.letter;
+      },
+    };
   }
 
   #start(setup: GameSetup) {

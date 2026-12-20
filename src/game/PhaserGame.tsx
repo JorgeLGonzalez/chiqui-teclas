@@ -11,8 +11,8 @@ export function PhaserGame({ bus }: { bus: EventBus }) {
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const game = createGame(container, bus);
-    return () => game.destroy(true);
+    const mounted = createGame(container, bus);
+    return () => mounted.dispose();
   }, [bus]);
 
   return <div ref={containerRef} style={{ width: '100%', height: '100%' }} />;

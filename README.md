@@ -15,9 +15,13 @@ Requires Node 24 (see `.nvmrc`).
 
 ```bash
 npm install
+npx playwright install chromium   # once, for the smoke test
 npm run dev        # http://localhost:5173/
 npm run check      # everything CI runs
 ```
+
+Add `?seed=123` to replay the same game, `?speed=10` to speed it up, and
+`?debug=1` for the debug hook (`window.__chiqui`) and the `[chiqui]` event log.
 
 A guide for parents (kid mode, Guided Access on iPad) and the manual device
 checklist arrive with v1.

@@ -21,4 +21,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Chromium only, for the smoke test in `npm run check`.
+      - run: npx playwright install --with-deps chromium
       - run: npm run check
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

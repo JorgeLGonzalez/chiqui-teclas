@@ -11,8 +11,11 @@ before you start. If your change alters behavior, update `SPEC.md` in the same P
 
 - `npm run dev`: dev server at http://localhost:5173/
 - `npm run check:fast`: typecheck, lint and unit tests. Run it often.
-- `npm run check`: everything CI runs (`check:fast` plus the production build;
-  the Playwright smoke test joins it in task 6). Your work is done when it passes.
+- `npm run check`: everything CI runs (`check:fast`, then `test:smoke`). Your
+  work is done when it passes.
+- `npm run test:smoke`: the production build, then the Playwright smoke test
+  (`e2e/`, Chromium only) against `vite preview` on port 4317. Run
+  `npx playwright install chromium` once per machine first.
 - `npm run test`: Vitest once. `npx vitest <file>` for one file.
 - `npm run build` then `npm run preview`: the built site at
   http://localhost:4173/chiqui-teclas/ (the same path as on GitHub Pages).
@@ -30,7 +33,8 @@ at most.
 - `src/state/`: Redux Toolkit store, slices, typed hooks, listener middleware.
 - `src/game/`: Phaser only. The play scene, its effects and sounds.
 - `src/ui/`: React screens (title, setup, pause, game over, HUD, keyboard hint).
-- `src/debug/`: the `?debug=1` hook and event log (task 6).
+- `src/debug/`: the `?debug=1` hook (`window.__chiqui`) and event log.
+- `e2e/`: the one Playwright smoke test.
 - `src/config.ts`: every tuning number (speeds, timings, caps, lives).
 - Tests sit next to the code they test, as `*.test.ts`.
 
@@ -62,5 +66,14 @@ at most.
 
 ## Verifying gameplay
 
-Once task 6 lands, use `?debug=1&seed=…&speed=…` and `window.__chiqui` to read
-and drive the game. Never judge game state from canvas pixels.
+Load the page with `?debug=1&seed=…` (and `&speed=…` to speed up real time),
+then read and drive the game through `window.__chiqui`; `src/debug/hook.ts`
+documents it. Never judge game state from canvas pixels.
+
+- Every bus event is logged to the console as `[chiqui] {json}`.
+- `pause()` holds the real-time clock; then `step(ms)` moves the game exactly
+  that far at once and returns the events it caused. Play this way: a hidden
+  preview pane draws about one frame a second, so waiting on frames is slow
+  and not repeatable.
+- Start and type by sending key events to the window:
+  `window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))`.

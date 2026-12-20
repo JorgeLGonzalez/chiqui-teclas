@@ -2,7 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { App } from './App.tsx';
+import { installDebugHook } from './debug/install.ts';
 import { gameBus } from './game/bus.ts';
+import { parseRunParams } from './logic/runParams.ts';
 import { connectBusToStore } from './state/busAdapter.ts';
 import { createAppStore } from './state/store.ts';
 import './styles.css';
@@ -10,14 +12,23 @@ import './styles.css';
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
+// ?seed=, ?speed= and ?debug=1, read once for the life of the page.
+const { params: run, warnings } = parseRunParams(window.location.search);
+for (const warning of warnings) {
+  console.warn(`Chiqui Teclas: ${warning}`);
+}
+
 const store = createAppStore();
 // For the life of the page: the scene's events become Redux actions.
 connectBusToStore(gameBus, store.dispatch);
+if (run.debug) {
+  installDebugHook(gameBus, store);
+}
 
 createRoot(root).render(
   <StrictMode>
     <Provider store={store}>
-      <App />
+      <App run={run} />
     </Provider>
   </StrictMode>,
 );

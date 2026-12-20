@@ -1,7 +1,7 @@
 import { useEffect, type CSSProperties } from 'react';
-import { FIXED_SEED } from '../config';
 import type { EventBus } from '../game/bus';
 import { normalizeKey } from '../logic/input';
+import type { RunParams } from '../logic/runParams';
 import { useAppSelector, useAppStore } from '../state/hooks';
 import { paused, resumed, started } from '../state/sessionSlice';
 import { activeLetters } from '../state/settingsSlice';
@@ -16,7 +16,8 @@ import { STRINGS } from './strings';
  * React owns Space and Esc: it updates the session slice and tells the scene
  * through the bus. The scene handles only letter keys.
  */
-export function TemporaryStart({ bus }: { bus: EventBus }) {
+export function TemporaryStart({ bus, run }: { bus: EventBus; run: RunParams }) {
+  const { seed, speed } = run;
   const store = useAppStore();
   const session = useAppSelector((state) => state.session);
   const text = STRINGS[useAppSelector((state) => state.settings.language)];
@@ -43,7 +44,8 @@ export function TemporaryStart({ bus }: { bus: EventBus }) {
             mode: settings.mode,
             letters: activeLetters(settings),
             letterCase: settings.letterCase,
-            seed: FIXED_SEED,
+            seed,
+            speed,
           });
         } else if (session.status === 'paused') {
           store.dispatch(resumed());
@@ -64,7 +66,7 @@ export function TemporaryStart({ bus }: { bus: EventBus }) {
       window.removeEventListener('blur', pause);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [bus, store]);
+  }, [bus, store, seed, speed]);
 
   const score = `${text.score}: ${session.score}`;
   const lives = session.lives === null ? '' : ` · ${text.lives}: ${session.lives}`;
