@@ -1,7 +1,7 @@
 /**
  * The typed event bus between the play scene and React (SPEC: Bridge between
  * Phaser and React). The scene emits what happened in the game; React sends
- * start, pause and resume. Only discrete events go through it, a few per
+ * start, pause, resume and quit. Only discrete events go through it, a few per
  * second at most.
  *
  * No Phaser import, so the bus and the adapter can be unit-tested in Node.
@@ -36,11 +36,16 @@ export interface SceneEvents {
   targetChanged: { readonly letter: Letter | null };
 }
 
-/** Events React sends to the scene. */
+/**
+ * Events React sends to the scene. The scene listens from the moment it is
+ * made, so a `start` sent before it has finished loading still takes effect.
+ */
 export interface ControlEvents {
   start: GameSetup;
   pause: undefined;
   resume: undefined;
+  /** Ends the game without a game over (back to Title) and clears the screen. */
+  quit: undefined;
 }
 
 export type BusEvents = SceneEvents & ControlEvents;

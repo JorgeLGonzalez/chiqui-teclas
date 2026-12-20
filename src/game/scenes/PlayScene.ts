@@ -13,8 +13,8 @@ import type { EventBus, GameSetup } from '../bus';
  * text object per falling letter. It gets its settings once, in the bus's
  * `start` event, and never reads the store; what happens goes out on the bus.
  *
- * Space and Esc belong to React, which sends `start`, `pause` and `resume`.
- * The scene handles only letter keys.
+ * Space and Esc belong to React, which sends `start`, `pause`, `resume` and
+ * `quit`. The scene handles only letter keys.
  *
  * Game time runs at `setup.speed` times real time (`?speed=`). It also
  * attaches a handle to the scene link for the `?debug=1` hook, which can hold
@@ -36,10 +36,30 @@ export class PlayScene extends Scene {
   #cleanUp: (() => void) | null = null;
   readonly #texts = new Map<number, GameObjects.Text>();
 
+  /** Stops listening to the bus. */
+  readonly #stopBus: () => void;
+
   constructor(bus: EventBus, link: SceneLink) {
     super('Play');
     this.#bus = bus;
     this.#link = link;
+    // The bus is heard from now, not from `create()`: Phaser loads the scene
+    // a few frames after the page, and a Space pressed on the title screen in
+    // that time must still start the game. A round started early begins
+    // moving at the first `update()`, after `create()`.
+    const stops = [
+      bus.on('start', (setup) => this.#start(setup)),
+      bus.on('pause', () => {
+        this.#paused = true;
+      }),
+      bus.on('resume', () => {
+        this.#paused = false;
+      }),
+      bus.on('quit', () => this.#quit()),
+    ];
+    this.#stopBus = () => {
+      for (const stop of stops) stop();
+    };
   }
 
   /**
@@ -48,6 +68,7 @@ export class PlayScene extends Scene {
    */
   retire() {
     this.#retired = true;
+    this.#stopBus();
     this.#cleanUp?.();
   }
 
@@ -55,15 +76,6 @@ export class PlayScene extends Scene {
     if (this.#retired) {
       return;
     }
-    const stopListening = [
-      this.#bus.on('start', (setup) => this.#start(setup)),
-      this.#bus.on('pause', () => {
-        this.#paused = true;
-      }),
-      this.#bus.on('resume', () => {
-        this.#paused = false;
-      }),
-    ];
     // Straight from the window rather than Phaser's keyboard plugin, which
     // holds key events until the next frame: a hit should feel instant.
     const onKeyDown = (event: KeyboardEvent) => this.#onKeyDown(event);
@@ -75,7 +87,7 @@ export class PlayScene extends Scene {
     const cleanUp = () => {
       if (this.#cleanUp === null) return;
       this.#cleanUp = null;
-      for (const stop of stopListening) stop();
+      this.#stopBus();
       window.removeEventListener('keydown', onKeyDown);
       this.scale.off('resize', onResize);
       detach();
@@ -144,8 +156,7 @@ export class PlayScene extends Scene {
   }
 
   #start(setup: GameSetup) {
-    for (const text of this.#texts.values()) text.destroy();
-    this.#texts.clear();
+    this.#clearTexts();
     this.#setup = setup;
     this.#round = new Round(createRandom(setup.seed), setup.mode, setup.letters);
     this.#paused = false;
@@ -184,8 +195,7 @@ export class PlayScene extends Scene {
           this.#bus.emit('levelUp', { level: event.level });
           break;
         case 'gameOver':
-          for (const text of this.#texts.values()) text.destroy();
-          this.#texts.clear();
+          this.#clearTexts();
           this.#bus.emit('gameOver', { mode: event.mode, score: event.score });
           break;
         case 'targetChanged':
@@ -206,6 +216,19 @@ export class PlayScene extends Scene {
       .setOrigin(0.5);
     this.#texts.set(letter.id, text);
     this.#layout();
+  }
+
+  /** Ends the round with no game over, as when a parent goes back to Title. */
+  #quit() {
+    this.#clearTexts();
+    this.#round = null;
+    this.#paused = false;
+    this.#accumulator = 0;
+  }
+
+  #clearTexts() {
+    for (const text of this.#texts.values()) text.destroy();
+    this.#texts.clear();
   }
 
   #removeText(id: number) {

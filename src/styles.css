@@ -8,3 +8,8 @@ body,
   overflow: hidden;
   background: #87ceeb;
 }
+
+/* An inline canvas leaves a baseline gap that overflows #root, which focus can then scroll. */
+#root canvas {
+  display: block;
+}

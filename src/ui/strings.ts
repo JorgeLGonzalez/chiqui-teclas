@@ -1,33 +1,119 @@
 /**
  * Every on-screen string, in Spanish and English (SPEC: Screens). The type
- * makes both languages list the same keys. Task 7 grows this into the full
- * table for the screens.
+ * makes both languages list the same keys, and `strings.test.ts` checks that
+ * none is left empty. Spanish is the default and should sound natural to a
+ * Puerto Rican family.
  */
 import type { Language } from '../logic/letterNames';
 
 const es = {
   title: 'Chiqui Teclas',
+
+  // Title
   pressSpaceToPlay: 'Presiona Espacio para jugar',
+  spaceBar: 'Espacio',
+  play: '¡A jugar!',
+  openSetup: 'Ajustes',
+
+  // Setup
+  setupTitle: 'Ajustes',
+  done: 'Listo',
+  mode: 'Modo',
+  modeRelaxed: 'Relajado',
+  modeRelaxedHelp: 'Sin vidas. Nunca se acaba.',
+  modeChallenge: 'Reto',
+  modeChallengeHelp: 'Con vidas. Se acaba al perderlas todas.',
+  letters: 'Letras',
+  letterSetAll: 'Todas las letras',
+  letterSetVowels: 'Vocales',
+  letterSetHomeRow: 'Fila del medio',
+  letterSetTopRow: 'Fila de arriba',
+  letterSetBottomRow: 'Fila de abajo',
+  letterSetName: 'Mi nombre',
+  namePlaceholder: 'Escribe un nombre',
+  nameEmpty: 'Escribe un nombre primero.',
+  nameNoLetters: 'Ese nombre no tiene letras.',
+  hasEnye: 'El teclado tiene Ñ',
+  lettersInPlay: 'Letras que caen',
+  language: 'Idioma',
+  letterCase: 'Mayúsculas o minúsculas',
+  letterCaseUpper: 'MAYÚSCULAS',
+  letterCaseLower: 'minúsculas',
+  voice: 'Voz',
+  voiceOff: 'Apagada',
+  voiceOnCatch: 'Al atrapar una letra',
+  keyboardHint: 'Mostrar el teclado de ayuda',
+  sound: 'Sonido',
+
+  // Pause
   paused: 'Pausa',
   pressSpaceToResume: 'Presiona Espacio para seguir',
-  gameOver: 'Fin del juego',
-  pressSpaceToPlayAgain: 'Presiona Espacio para jugar otra vez',
+  resume: 'Seguir',
+  backToTitle: 'Volver al inicio',
+
+  // HUD and game over
   score: 'Puntos',
   lives: 'Vidas',
+  gameOver: 'Fin del juego',
+  bestScore: 'Mejor puntuación',
+  pressSpaceToPlayAgain: 'Presiona Espacio para jugar otra vez',
+  playAgain: 'Jugar otra vez',
 } as const;
 
 export type StringKey = keyof typeof es;
+export type Strings = Readonly<Record<StringKey, string>>;
 
-export const STRINGS: Readonly<Record<Language, Readonly<Record<StringKey, string>>>> = {
-  es,
-  en: {
-    title: 'Chiqui Teclas',
-    pressSpaceToPlay: 'Press Space to play',
-    paused: 'Paused',
-    pressSpaceToResume: 'Press Space to keep playing',
-    gameOver: 'Game over',
-    pressSpaceToPlayAgain: 'Press Space to play again',
-    score: 'Score',
-    lives: 'Lives',
-  },
+const en: Strings = {
+  title: 'Chiqui Teclas',
+
+  pressSpaceToPlay: 'Press Space to play',
+  spaceBar: 'Space',
+  play: 'Play!',
+  openSetup: 'Setup',
+
+  setupTitle: 'Setup',
+  done: 'Done',
+  mode: 'Mode',
+  modeRelaxed: 'Relaxed',
+  modeRelaxedHelp: 'No lives. It never ends.',
+  modeChallenge: 'Challenge',
+  modeChallengeHelp: 'With lives. It ends when they run out.',
+  letters: 'Letters',
+  letterSetAll: 'All letters',
+  letterSetVowels: 'Vowels',
+  letterSetHomeRow: 'Home row',
+  letterSetTopRow: 'Top row',
+  letterSetBottomRow: 'Bottom row',
+  letterSetName: 'My name',
+  namePlaceholder: 'Type a name',
+  nameEmpty: 'Type a name first.',
+  nameNoLetters: 'That name has no letters.',
+  hasEnye: 'Keyboard has Ñ',
+  lettersInPlay: 'Letters that fall',
+  language: 'Language',
+  letterCase: 'Uppercase or lowercase',
+  letterCaseUpper: 'UPPERCASE',
+  letterCaseLower: 'lowercase',
+  voice: 'Voice',
+  voiceOff: 'Off',
+  voiceOnCatch: 'When a letter is caught',
+  keyboardHint: 'Show the keyboard hint',
+  sound: 'Sound',
+
+  paused: 'Paused',
+  pressSpaceToResume: 'Press Space to keep playing',
+  resume: 'Keep playing',
+  backToTitle: 'Back to start',
+
+  score: 'Score',
+  lives: 'Lives',
+  gameOver: 'Game over',
+  bestScore: 'Best score',
+  pressSpaceToPlayAgain: 'Press Space to play again',
+  playAgain: 'Play again',
 };
+
+export const STRINGS: Readonly<Record<Language, Strings>> = { es, en };
+
+/** Each language's name in that language, for the language picker in Setup. */
+export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = { es: 'Español', en: 'English' };
