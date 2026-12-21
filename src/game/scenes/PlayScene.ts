@@ -12,6 +12,7 @@ import { burstCenter, type KeepOut, type Point } from '../../logic/starBurst';
 import { Round, type FallingLetter, type RoundEvent } from '../../logic/round';
 import { SUNNY } from '../../logic/weather';
 import type { EventBus, GameSetup } from '../bus';
+import { FlowerShower } from '../flowerShower';
 import { Garden, loadGarden } from '../garden';
 import { reducedMotion, Sky } from '../sky';
 
@@ -31,9 +32,15 @@ import { reducedMotion, Sky } from '../sky';
  * nothing in the game, so they never affect a replay.
  *
  * The cheer (SPEC: Rewards, Cheer every 10 hits): on the round's every 10th
- * hit, stars burst out from where the letter was caught, the chime plays
- * (once, when the hit also leveled up), and `cheer` goes out on the bus for
- * React's banner and the voice.
+ * hit, stars burst out from where the letter was caught, the coquí sings
+ * its song (unless the hit also leveled up: the celebration has it), and
+ * `cheer` goes out on the bus for React's banner and the voice.
+ *
+ * The level-up celebration (SPEC: Rewards, Level-up celebration): the round
+ * holds the letters and ignores keys until `celebrationOver`; meanwhile the
+ * jingle plays, flowers rain down (not with reduced motion), the coquí jumps
+ * and sings, and the new plant grows. React shows "¡Nivel N!" and the voice
+ * says it.
  *
  * Fancy hits (SPEC: Rewards, Fancy hits): about 1 hit in 8, the round marks
  * the hit with an effect, and the caught letter spins and bounces, floats off
@@ -50,7 +57,7 @@ import { reducedMotion, Sky } from '../sky';
  * area and a plant for each level, drawn behind the letters by a `Garden`.
  * It grows a plant at each level-up, loses one at a level drop, and droops
  * under the clouds. The coquí in it hops at each hit, sings at each cheer
- * (its song plays in place of the chime), and looks up while there are clouds.
+ * (its song plays), and looks up while there are clouds.
  *
  * Key mashing (SPEC: Mechanics, Key mashing): the round notices it and
  * starts a calm down, when keys and taps do nothing; the whoop plays, and
@@ -61,7 +68,7 @@ import { reducedMotion, Sky } from '../sky';
  * stepped yet, and sends `idlePause` on the bus; React shows "¿Sigues ahí?"
  * and sends `resume` as from any pause, which tells the round someone is there.
  *
- * Sound (SPEC: Audio, Sound effects): a pop, bonk, boop, chime, coquí, whoop or
+ * Sound (SPEC: Audio, Sound effects): a pop, bonk, boop, jingle, coquí, whoop or
  * game-over sound for each hit, miss, wrong key, level-up, cheer, calm down and game over,
  * unless the setup turns sound off. Each cue is also sent on the bus as
  * `sound`, for the debug event log. `createGame` unlocks the audio on the first gesture.
@@ -94,6 +101,8 @@ export class PlayScene extends Scene {
   #sky: Sky | null = null;
   /** The garden along the bottom; null before `create()`. */
   #garden: Garden | null = null;
+  /** The level-up's flowers, made when the scene starts; null before `create()`. */
+  #flowers: FlowerShower | null = null;
 
   /** Stops listening to the bus. */
   readonly #stopBus: () => void;
@@ -159,6 +168,7 @@ export class PlayScene extends Scene {
     window.addEventListener('keydown', onKeyDown);
     this.#sky = new Sky(this, () => this.#playLayout().playHeight);
     this.#garden = new Garden(this, () => this.#playLayout().playHeight);
+    this.#flowers = new FlowerShower(this);
     // A game started before the scene was created (the bus keeps a start sent early) gets its garden now.
     if (this.#round !== null) this.#garden.show(this.#round.progress.level, { grow: false });
     const onResize = () => {
@@ -255,6 +265,7 @@ export class PlayScene extends Scene {
     });
     this.#garden?.reset();
     this.#garden?.show(setup.startLevel, { grow: false });
+    this.#flowers?.stop();
     this.#paused = false;
     this.#accumulator = 0;
   }
@@ -281,8 +292,8 @@ export class PlayScene extends Scene {
 
   /** Draws the round's events and passes them on to the bus. */
   #handle(events: readonly RoundEvent[]) {
-    // A cheer on a hit that also leveled up has only the level-up's chime: one celebration, not two.
-    let chimed = false;
+    // A cheer on a hit that also leveled up has only the level-up's jingle: one celebration, not two.
+    let celebrated = false;
     for (const event of events) {
       switch (event.type) {
         case 'spawned':
@@ -313,17 +324,24 @@ export class PlayScene extends Scene {
           this.#bus.emit('wrongKey', { key: event.key });
           break;
         case 'levelUp':
-          this.#play('chime');
-          chimed = true;
+          this.#play('jingle');
+          celebrated = true;
           this.#garden?.show(event.level);
+          this.#garden?.coqui.celebrate();
+          if (!reducedMotion()) {
+            const { width, height } = this.scale;
+            this.#flowers?.play(width, this.#playLayout().playHeight, Math.min(width, height));
+          }
           this.#bus.emit('levelUp', { mode: event.mode, level: event.level });
           break;
         case 'cheer':
           this.#burstStars(event.letter);
-          // The coquí sings; on a level-up's hit, the chime has already played for both.
-          this.#garden?.coqui.sing();
-          if (!chimed) this.#play('coqui');
-          chimed = true;
+          // The coquí sings; on a level-up's hit, it's already singing, and the jingle played for both.
+          if (!celebrated) {
+            this.#garden?.coqui.sing();
+            this.#play('coqui');
+          }
+          celebrated = true;
           this.#bus.emit('cheer', { phrase: event.phrase, hits: event.hits });
           break;
         case 'calmDown':
@@ -332,6 +350,9 @@ export class PlayScene extends Scene {
           break;
         case 'calmOver':
           this.#bus.emit('calmOver');
+          break;
+        case 'celebrationOver':
+          this.#bus.emit('celebrationOver');
           break;
         case 'idle':
           // Nobody is playing: hold the game here until React sends `resume`.
@@ -631,6 +652,7 @@ export class PlayScene extends Scene {
     this.#clearTexts();
     this.#sky?.reset();
     this.#garden?.reset();
+    this.#flowers?.stop();
     this.#round = null;
     this.#paused = false;
     this.#accumulator = 0;

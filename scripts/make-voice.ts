@@ -6,6 +6,9 @@
  *
  * The clips are a stopgap until people record them; a recording saved under
  * the same file name replaces a clip. `src/audio/voiceClips.ts` lists them.
+ *
+ * With arguments, it makes only the clips whose key starts with one of them,
+ * so new clips don't remake the rest: `npm run voice -- level-`.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
@@ -33,8 +36,10 @@ const TRIM = [
 
 const out = join(import.meta.dirname, '..', 'public', 'voice');
 const work = mkdtempSync(join(tmpdir(), 'chiqui-voice-'));
+const prefixes = process.argv.slice(2);
+const clips = VOICE_CLIPS.filter((clip) => prefixes.length === 0 || prefixes.some((prefix) => clip.key.startsWith(prefix)));
 try {
-  for (const clip of VOICE_CLIPS) {
+  for (const clip of clips) {
     const aiff = join(work, `${clip.language}-${clip.key}.aiff`);
     const spoken = SPOKEN[`${clip.language}|${clip.text}`] ?? clip.text;
     execFileSync('say', ['-v', CLIP_VOICES[clip.language].name, '-r', String(RATE), '-o', aiff, spoken]);

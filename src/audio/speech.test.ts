@@ -828,6 +828,7 @@ describe('speakCaughtLetters', () => {
 
 describe('speakCheers', () => {
   const phraseText = (phrase: string, language: string) => `${language}:${phrase}`;
+  const levelText = (level: number, language: string) => `${language}:level ${level}`;
 
   it('says the cheer’s phrase after the letter’s name, in the language chosen', () => {
     const bus = createEventBus();
@@ -842,7 +843,7 @@ describe('speakCheers', () => {
     });
     const settings = { language: 'es' as 'es' | 'en', voiceTiming: 'onCatch' as 'off' | 'onCatch' };
     speakCaughtLetters(bus, () => settings, { say });
-    speakCheers(bus, () => settings, { sayNext }, phraseText);
+    speakCheers(bus, () => settings, { sayNext }, phraseText, levelText);
     bus.emit('hit', { letter: 'A', score: 10 });
     bus.emit('cheer', { phrase: 'great', hits: 10 });
     settings.language = 'en';
@@ -850,15 +851,33 @@ describe('speakCheers', () => {
     expect(calls).toEqual(['say a', 'sayNext es:great', 'sayNext en:star']);
   });
 
+  it('says the level at a level-up, in place of its hit’s cheer, and the next cheer as usual', () => {
+    const bus = createEventBus();
+    const said: string[] = [];
+    const sayNext = vi.fn((text: string) => {
+      said.push(text);
+      return () => undefined;
+    });
+    const settings = { language: 'es' as const, voiceTiming: 'onCatch' as 'off' | 'onCatch' };
+    speakCheers(bus, () => settings, { sayNext }, phraseText, levelText);
+    bus.emit('hit', { letter: 'A', score: 50 });
+    bus.emit('levelUp', { mode: 'relaxed', level: 2 });
+    bus.emit('cheer', { phrase: 'great', hits: 50 });
+    bus.emit('hit', { letter: 'B', score: 60 });
+    bus.emit('cheer', { phrase: 'star', hits: 60 });
+    expect(said).toEqual(['es:level 2', 'es:star']);
+  });
+
   it('says nothing with the voice off, or for other events, or once stopped', () => {
     const bus = createEventBus();
     const sayNext = vi.fn(() => () => undefined);
     const settings = { language: 'es' as const, voiceTiming: 'off' as 'off' | 'onCatch' };
-    const stop = speakCheers(bus, () => settings, { sayNext }, phraseText);
+    const stop = speakCheers(bus, () => settings, { sayNext }, phraseText, levelText);
     bus.emit('cheer', { phrase: 'great', hits: 10 });
+    bus.emit('levelUp', { mode: 'relaxed', level: 2 });
     settings.voiceTiming = 'onCatch';
     bus.emit('hit', { letter: 'A', score: 11 });
-    bus.emit('levelUp', { mode: 'relaxed', level: 2 });
+    bus.emit('wrongKey', { key: 'B' });
     stop();
     bus.emit('cheer', { phrase: 'fast', hits: 20 });
     expect(sayNext).not.toHaveBeenCalled();

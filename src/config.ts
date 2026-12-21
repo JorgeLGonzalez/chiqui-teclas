@@ -90,6 +90,38 @@ export const LEVEL_UP = {
    * mode on this device (never below 1).
    */
   startBelowBest: 1,
+  /**
+   * The celebration (SPEC: Rewards, Level-up celebration): the letters hold
+   * this long, in game seconds, while the flowers fall and the coquí sings.
+   */
+  celebrationSeconds: 2.5,
+} as const;
+
+/**
+ * The level-up celebration's look (SPEC: Rewards, Level-up celebration), on
+ * real time. The letters hold for `LEVEL_UP.celebrationSeconds` of game time
+ * meanwhile. Not in the spec's numbers; tunable.
+ */
+export const CELEBRATION = {
+  /** How long the "¡Nivel N!" banner shows, and the coquí sings. */
+  ms: 2500,
+  /** Flowers that rain down the play area, each falling over `fallMs`, one starting every `staggerMs`. */
+  flowers: 36,
+  fallMs: 2000,
+  staggerMs: 14,
+  /** Their colors: the garden's hibiscus, bougainvillea, flor de maga and orange and yellow blooms. */
+  flowerColors: ['#ff4f6d', '#f0509e', '#d81b8c', '#ef3b36', '#ff9f1c', '#ffd23f'],
+  /** Each flower's size, as a share of the screen's shorter side. */
+  flowerOfShorterSide: 0.05,
+  /** How far each sways side to side as it falls, as a share of the width, and how many turns it spins. */
+  swayOfWidth: 0.025,
+  spins: 1.2,
+  /** The coquí jumps this many times, each this share of its height, over `coquiHopMs`. */
+  coquiHops: 3,
+  coquiHopOfHeight: 0.6,
+  coquiHopMs: 480,
+  /** The voice says "¡Nivel N!" up to this level, which has a recorded clip; "¡Subiste de nivel!" past it. */
+  spokenLevels: 20,
 } as const;
 
 /** The keyboard hint's safety net (SPEC: Mechanics, Keyboard hint). */
@@ -508,8 +540,8 @@ export const SOUND_EFFECTS = {
   bonk: { file: 'sounds/bonk.wav', volume: 0.6 },
   /** A wrong key: quieter than the rest, since it isn't a mistake that matters. */
   boop: { file: 'sounds/boop.wav', volume: 0.35 },
-  /** A level-up. */
-  chime: { file: 'sounds/chime.wav', volume: 0.5 },
+  /** A level-up: a little fanfare of bells. */
+  jingle: { file: 'sounds/jingle.wav', volume: 0.5 },
   /** A cheer: the coquí sings "co-quí". */
   coqui: { file: 'sounds/coqui.wav', volume: 0.4 },
   /** Game over (Reto only). */

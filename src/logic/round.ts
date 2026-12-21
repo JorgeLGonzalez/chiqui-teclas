@@ -8,7 +8,7 @@
  * passed in, so the same seed and the same key presses at the same steps
  * replay the same game.
  */
-import { LOOK, type Mode } from '../config';
+import { LEVEL_UP, LOOK, type Mode } from '../config';
 import { difficulty, letterFallSpeed } from './difficulty';
 import { helpAfterHit, helpAfterMiss, isLit, lightLine, NO_HELP, type HintHelp } from './hint';
 import { letterMissed, nobodyPlaying, seen, type Idle } from './idle';
@@ -61,7 +61,13 @@ export type RoundEvent =
       readonly level: number;
     }
   | { readonly type: 'wrongKey'; readonly key: Letter }
+  /**
+   * The hit just before it went up a level. The celebration starts: the
+   * letters hold, and keys do nothing, until `celebrationOver`.
+   */
   | { readonly type: 'levelUp'; readonly mode: Mode; readonly level: number }
+  /** The level-up's celebration is over: the letters fall again, and keys work. */
+  | { readonly type: 'celebrationOver' }
   /**
    * The hit just before it was a cheer (SPEC: Rewards, Cheer every 10 hits):
    * its phrase, the game's hit count, and the letter caught, for the stars.
@@ -130,6 +136,8 @@ export class Round {
   #mashing: Mashing = NOT_MASHING;
   /** Whether anyone is playing, on the same clock. */
   #idle: Idle = seen(0);
+  /** When the level-up's celebration ends, on the same clock; null when none is on. */
+  #celebrateUntil: number | null = null;
   readonly #hintFades: boolean;
   #help: HintHelp = NO_HELP;
   /** What `targetChanged` last said, to send it again only when it changes. */
@@ -181,6 +189,11 @@ export class Round {
     return this.#progress.over;
   }
 
+  /** Whether a level-up's celebration is on, when the letters hold and keys do nothing. */
+  get celebrating(): boolean {
+    return this.#celebrateUntil !== null;
+  }
+
   /** Whether a calm down from key mashing is on, when keys do nothing. */
   get calming(): boolean {
     return calming(this.#mashing);
@@ -197,7 +210,9 @@ export class Round {
   /**
    * Advances the round by `seconds`: letters fall, those that reach the
    * bottom are misses, and a new letter spawns when the level allows one.
-   * Ends with `idle` when nobody is playing. Does nothing once the round is over.
+   * Ends with `idle` when nobody is playing. During a level-up's celebration
+   * the letters hold, and nobody playing isn't counted; the step that ends
+   * it starts with `celebrationOver`. Does nothing once the round is over.
    *
    * @param letterWidth one letter's width, spacing included, as a fraction
    *   of the play area's width, in (0, 1]
@@ -212,6 +227,15 @@ export class Round {
     this.#mashing = passed.mashing;
     if (passed.calmOver) {
       events.push({ type: 'calmOver' });
+    }
+    if (this.#celebrateUntil !== null) {
+      // She's watching the celebration, not gone: the wait for nobody playing starts at its end.
+      this.#idle = seen(this.#clock);
+      if (this.#clock < this.#celebrateUntil) {
+        return events;
+      }
+      this.#celebrateUntil = null;
+      events.push({ type: 'celebrationOver' });
     }
     this.#letters = this.#letters.map((letter) => ({ ...letter, y: letter.y + letter.speed * seconds }));
 
@@ -252,7 +276,8 @@ export class Round {
 
   /**
    * A typed letter: a hit if it's falling now, otherwise a wrong key. Nothing
-   * once the round is over, or during a calm down. A key that makes it key
+   * once the round is over, during a calm down, or during a level-up's
+   * celebration (not even a wrong key's boop). A key that makes it key
    * mashing (SPEC: Mechanics, Key mashing) starts a calm down instead.
    */
   type(key: Letter): RoundEvent[] {
@@ -261,7 +286,7 @@ export class Round {
     }
     // Any key is someone playing, even one that does nothing during a calm down.
     this.#idle = seen(this.#clock);
-    if (this.calming) {
+    if (this.calming || this.celebrating) {
       return [];
     }
     const onScreen = this.#letters.map((l) => l.letter);
@@ -284,6 +309,7 @@ export class Round {
     const events: RoundEvent[] = [{ type: 'hit', letter, score: this.#progress.score, fancy: reward.fancy }];
     if (result.leveledUp) {
       events.push({ type: 'levelUp', mode: this.mode, level: this.#progress.level });
+      this.#celebrateUntil = this.#clock + LEVEL_UP.celebrationSeconds;
     }
     if (reward.cheer !== null) {
       events.push({ type: 'cheer', phrase: reward.cheer, hits: reward.rewards.hits, letter });

@@ -207,6 +207,62 @@ describe('Round', () => {
     });
   });
 
+  describe('the level-up celebration', () => {
+    /** Catches the lowest letter as each comes until the level-up; returns the round, its letters then and the time. */
+    function toLevelUp() {
+      const r = round('challenge');
+      while (r.progress.score < LEVEL_UP.hitsPerLevel) {
+        run(r, CLOCK.stepSeconds);
+        typeLowest(r);
+      }
+      return r;
+    }
+
+    it('holds the letters, ignores keys, and counts no one gone, until celebrationOver', () => {
+      const r = toLevelUp();
+      expect(r.celebrating).toBe(true);
+      // A letter on screen to watch hold still (the debug hook's spawn works during it).
+      const free = VOWELS.find((v) => !r.letters.some((l) => l.letter === v)) ?? 'A';
+      r.spawn(free, WIDTH, 0.5);
+      const held = r.letters.map((l) => ({ ...l }));
+      expect(held.length).toBeGreaterThan(0);
+
+      // Almost all of it: nothing moves, nothing spawns, and a key does nothing (not even a wrong key).
+      const during = run(r, LEVEL_UP.celebrationSeconds - 0.1);
+      expect(during).toEqual([]);
+      expect(r.letters).toEqual(held);
+      expect(r.type(held[0]?.letter ?? 'A')).toEqual([]);
+      expect(r.type('Z')).toEqual([]);
+      expect(r.progress.score).toBe(LEVEL_UP.hitsPerLevel);
+
+      // Then it ends, the letters fall again, and keys work.
+      const after = run(r, 0.2);
+      expect(types(after)[0]).toBe('celebrationOver');
+      expect(types(after).filter((t) => t === 'celebrationOver')).toHaveLength(1);
+      expect(r.celebrating).toBe(false);
+      expect((r.letters[0]?.y ?? 0) > (held[0]?.y ?? 0)).toBe(true);
+      expect(types(typeLowest(r))).toContain('hit');
+    });
+
+    it('doesn’t count toward nobody playing', () => {
+      const r = toLevelUp();
+      const events = run(r, LEVEL_UP.celebrationSeconds + 0.1);
+      expect(types(events)).not.toContain('idle');
+    });
+
+    it('doesn’t come with a level drop', () => {
+      const r = round('relaxed', VOWELS, 1, rewardsRandom(1), 3);
+      let misses = 0;
+      for (let t = 0; t < 120 && misses < 3; t += CLOCK.stepSeconds) {
+        const events = r.step(CLOCK.stepSeconds, WIDTH);
+        misses += events.filter((e) => e.type === 'miss').length;
+        if (events.some((e) => e.type === 'idle')) r.playerSeen();
+      }
+      expect(r.progress.level).toBe(2);
+      expect(r.celebrating).toBe(false);
+    });
+  });
+
   describe('cheers', () => {
     /** Types the lowest letter as each comes, until `hits` hits; returns every event. */
     function catchUntil(r: Round, hits: number): RoundEvent[] {

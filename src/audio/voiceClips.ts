@@ -12,7 +12,8 @@
  */
 import { LETTER_NAMES, voiceSample, type Language } from '../logic/letterNames.ts';
 import type { Letter } from '../logic/letters.ts';
-import { CHEER_KEYS, STRINGS, type StringKey } from '../ui/strings.ts';
+import { CELEBRATION } from '../config.ts';
+import { CHEER_KEYS, levelUpText, STRINGS, type StringKey } from '../ui/strings.ts';
 
 /** The voice that made a language's clips, as Setup lists it. */
 export const CLIP_VOICES: Readonly<Record<Language, { readonly name: string; readonly lang: string }>> = {
@@ -34,6 +35,7 @@ const PHRASES: readonly (readonly [string, StringKey])[] = [
   ['tap-to-play', 'tapToPlay'],
   ['still-there', 'stillThere'],
   ['slow-down', 'slowDown'],
+  ['level-up', 'levelUpPast'],
   ...Object.entries(CHEER_KEYS).map(([phrase, key]): readonly [string, StringKey] => [`cheer-${kebab(phrase)}`, key]),
 ];
 
@@ -50,6 +52,12 @@ function clipsFor(language: Language): VoiceClip[] {
   return [
     ...letters.map(([letter, text]) => ({ language, key: letterKey(letter), text })),
     ...PHRASES.map(([key, stringKey]) => ({ language, key, text: STRINGS[language][stringKey] })),
+    // "¡Nivel 2!" to the last level with a clip; a game starts at level 1, so it's never said.
+    ...Array.from({ length: CELEBRATION.spokenLevels - 1 }, (_, i) => ({
+      language,
+      key: `level-${i + 2}`,
+      text: levelUpText(i + 2, language),
+    })),
     { language, key: 'sample', text: voiceSample(language) },
   ];
 }

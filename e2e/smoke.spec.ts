@@ -472,7 +472,7 @@ test('Reto’s weather: a cloud per miss, rain on the fifth, no hearts, and the 
   expect(await page.evaluate(() => window.__chiqui?.coqui())).toBe('coqui');
 });
 
-test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50th the level-up comes with it, with one chime', async ({
+test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50th the level-up’s celebration takes its place', async ({
   page,
 }) => {
   await startWithSettings(page, { mode: 'challenge' });
@@ -520,16 +520,49 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
   };
   // The 10th hit's pop, then the coquí's song for the cheer; no level-up.
   expect(aroundHit(10)).toEqual(['sound:pop', 'hit', 'sound:coqui', 'cheer']);
-  // The 50th: the level-up's chime, then the cheer, with no song on top of it.
-  expect(aroundHit(50)).toEqual(['sound:pop', 'hit', 'sound:chime', 'levelUp', 'cheer']);
+  // The 50th: the level-up's jingle, then the cheer, with no song on top of it.
+  expect(aroundHit(50)).toEqual(['sound:pop', 'hit', 'sound:jingle', 'levelUp', 'cheer']);
 
-  // The banner shows the last phrase from the string table, and takes no taps.
-  const cheer = cheers.at(-1);
-  if (cheer?.name !== 'cheer') throw new Error('No cheer');
-  const phrase = cheerText(cheer.payload.phrase, 'es');
+  // The banner shows "¡Nivel 2!" in place of the 50th hit's phrase, and takes no taps.
   const banner = page.locator('.cheer-banner');
-  await expect(banner).toContainText(phrase);
+  await expect(banner).toContainText('¡Nivel 2!');
   expect(await banner.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+
+  // The celebration: the letters hold and keys do nothing for 2.5 seconds of game time, then it's over.
+  const celebration = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    const positions = () => c.letters().map((l) => `${l.letter}@${l.y}`);
+    const before = positions();
+    const lowest = [...c.letters()].sort((a, b) => b.y - a.y)[0];
+    if (lowest !== undefined) window.dispatchEvent(new KeyboardEvent('keydown', { key: lowest.letter }));
+    const scoreAfterKey = c.state().session.score;
+    const held = c.step(2400);
+    const after = positions();
+    const over = c.step(200);
+    return { before, after, scoreAfterKey, held: held.map((e) => e.name), over: over.map((e) => e.name) };
+  });
+  expect(celebration.after).toEqual(celebration.before);
+  expect(celebration.scoreAfterKey).toBe(50);
+  expect(celebration.held).toEqual([]);
+  expect(celebration.over[0]).toBe('celebrationOver');
+  await expect(banner).toHaveCount(0, { timeout: 5000 });
+
+  // Then play goes on, and the 60th hit's cheer shows its phrase from the string table.
+  const sixtieth = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    for (let t = 0; t < 120_000 && c.state().session.score < 60; t += 100) {
+      c.step(100);
+      const lowest = [...c.letters()].sort((a, b) => b.y - a.y)[0];
+      if (lowest !== undefined) window.dispatchEvent(new KeyboardEvent('keydown', { key: lowest.letter }));
+    }
+    const cheer = c.events(50).filter((e) => e.name === 'cheer').at(-1);
+    return cheer?.name === 'cheer' ? cheer.payload : null;
+  });
+  expect(sixtieth).toMatchObject({ hits: 60 });
+  if (sixtieth === null) throw new Error('No cheer at 60');
+  await expect(banner).toContainText(cheerText(sixtieth.phrase, 'es'));
   // It goes away after about 1.5 seconds.
   await expect(banner).toHaveCount(0, { timeout: 5000 });
 });

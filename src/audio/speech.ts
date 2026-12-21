@@ -563,17 +563,32 @@ export function speakCalmDowns(
  * name (SPEC: Rewards, Cheer every 10 hits), unless the voice timing is off.
  * The scene emits `cheer` just after the hit, so the name is already said or
  * waiting; the phrase goes behind it, and the next letter's name drops the
- * phrase if its turn hasn't come. Returns a function that stops it.
+ * phrase if its turn hasn't come. A level-up says "¡Nivel N!" the same way
+ * (SPEC: Rewards, Level-up celebration), in place of its hit's cheer: one
+ * celebration, not two. Returns a function that stops it.
  */
 export function speakCheers(
   bus: EventBus,
   settings: () => VoiceSettings,
   speech: Pick<Speech, 'sayNext'>,
   phraseText: (phrase: CheerPhrase, language: Language) => string,
+  levelText: (level: number, language: Language) => string,
 ): () => void {
+  // A level-up comes after its hit and before the hit's cheer.
+  let leveledUp = false;
   return bus.onAny((event) => {
-    if (event.name !== 'cheer') return;
+    if (event.name === 'hit') leveledUp = false;
+    if (event.name !== 'cheer' && event.name !== 'levelUp') return;
     const { language, voiceTiming } = settings();
+    if (event.name === 'levelUp') {
+      leveledUp = true;
+      if (voiceTiming === 'onCatch') speech.sayNext(levelText(event.payload.level, language), language);
+      return;
+    }
+    if (leveledUp) {
+      leveledUp = false;
+      return;
+    }
     if (voiceTiming === 'onCatch') speech.sayNext(phraseText(event.payload.phrase, language), language);
   });
 }

@@ -1,5 +1,5 @@
 import type { GameObjects, Scene, Time, Tweens } from 'phaser';
-import { GARDEN } from '../config';
+import { CELEBRATION, GARDEN } from '../config';
 import { coquiLook, type CoquiLook } from '../logic/garden';
 import { reducedMotion } from './sky';
 
@@ -25,8 +25,9 @@ export function loadCoqui(scene: Scene) {
 /**
  * The coquí, Puerto Rico's little tree frog, in the garden's bromeliad
  * (SPEC: Rewards, Coquí). It hops at each hit, sings at each cheer (its
- * throat puffs out; the scene plays its song), and looks up at the sky while
- * there are clouds. The garden says where it sits (`perch`); with reduced
+ * throat puffs out; the scene plays its song), looks up at the sky while
+ * there are clouds, and at a level-up jumps for joy and sings all through
+ * the celebration. The garden says where it sits (`perch`); with reduced
  * motion it doesn't hop or puff, and only its look changes.
  *
  * It all runs on real frames and changes nothing in the game.
@@ -37,6 +38,8 @@ export class Coqui {
   readonly #image: GameObjects.Image;
   /** How far up its hop it is, from 0 to 1. */
   readonly #hop = { lift: 0 };
+  /** How high a hop goes now, as a share of its height: higher for a level-up's jumps. */
+  #hopHeight: number = GARDEN.coqui.hopOfHeight;
   /** How far its throat is puffed out, as a scale. */
   readonly #puff = { scale: 1 };
   #hopTween: Tweens.Tween | null = null;
@@ -68,32 +71,55 @@ export class Coqui {
     this.#singing = null;
     this.#scene.tweens.killTweensOf(this.#puff);
     this.#hop.lift = 0;
+    this.#hopHeight = GARDEN.coqui.hopOfHeight;
     this.#puff.scale = 1;
     this.#clouds = 0;
     this.#image.setTexture('coqui').setVisible(false);
   }
 
-  /** A hit: a little hop. */
+  /** A hit: a little hop, unless it's in the middle of a level-up's jumps. */
   hop() {
+    if (this.#hopHeight !== GARDEN.coqui.hopOfHeight && this.#hopTween !== null) return;
+    this.#jump(GARDEN.coqui.hopOfHeight, GARDEN.coqui.hopMs, 1);
+  }
+
+  /** A cheer: it sings, its throat puffing out twice, for `GARDEN.coqui.singMs`. */
+  sing() {
+    this.#sing(GARDEN.coqui.singMs, 2);
+  }
+
+  /** A level-up: it jumps for joy and sings all through the celebration. */
+  celebrate() {
+    this.#jump(CELEBRATION.coquiHopOfHeight, CELEBRATION.coquiHopMs, CELEBRATION.coquiHops);
+    this.#sing(CELEBRATION.ms, Math.round(CELEBRATION.ms / (GARDEN.coqui.singMs / 2)));
+  }
+
+  #jump(height: number, ms: number, times: number) {
     if (!this.#image.visible || reducedMotion()) return;
     this.#hopTween?.remove();
     this.#hop.lift = 0;
+    this.#hopHeight = height;
     this.#hopTween = this.#scene.tweens.add({
       targets: this.#hop,
       lift: 1,
-      duration: GARDEN.coqui.hopMs / 2,
+      duration: ms / 2,
       ease: 'Sine.easeOut',
       yoyo: true,
+      repeat: times - 1,
       onUpdate: () => this.layout(),
-      onComplete: () => this.layout(),
+      onComplete: () => {
+        this.#hopTween = null;
+        this.#hopHeight = GARDEN.coqui.hopOfHeight;
+        this.layout();
+      },
     });
   }
 
-  /** A cheer: it sings, its throat puffing out, for `GARDEN.coqui.singMs`. */
-  sing() {
+  /** Sings for `ms`, its throat puffing out `puffs` times. */
+  #sing(ms: number, puffs: number) {
     if (!this.#image.visible) return;
     this.#singing?.remove();
-    this.#singing = this.#scene.time.delayedCall(GARDEN.coqui.singMs, () => {
+    this.#singing = this.#scene.time.delayedCall(ms, () => {
       this.#singing = null;
       this.layout();
     });
@@ -103,10 +129,10 @@ export class Coqui {
       this.#scene.tweens.add({
         targets: this.#puff,
         scale: GARDEN.coqui.puffScale,
-        duration: GARDEN.coqui.singMs / 4,
+        duration: ms / (puffs * 2),
         ease: 'Sine.easeInOut',
         yoyo: true,
-        repeat: 1,
+        repeat: puffs - 1,
         onUpdate: () => this.layout(),
       });
     }
@@ -126,7 +152,7 @@ export class Coqui {
     const look = this.#lookNow();
     if (this.#image.texture.key !== look) this.#image.setTexture(look);
     const scale = (height / this.#image.height) * this.#puff.scale;
-    this.#image.setPosition(x, y - this.#hop.lift * height * GARDEN.coqui.hopOfHeight).setScale(scale);
+    this.#image.setPosition(x, y - this.#hop.lift * height * this.#hopHeight).setScale(scale);
   }
 
   #lookNow(): CoquiLook {

@@ -135,12 +135,17 @@ export const SOUNDS = {
   ]),
   /** Wrong key: a gentle, neutral "boop", a little softer to start than the others. */
   boop: render([{ at: 0, duration: 0.16, from: 480, to: 400, glide: 0.12, attack: 0.008, decay: 0.06 }]),
-  /** Level-up: a bell arpeggio up a C major chord. */
-  chime: render([
-    bell(0, C5, 0.7, 0.25),
-    bell(0.09, E5, 0.7, 0.25),
-    bell(0.18, G5, 0.7, 0.25),
-    bell(0.27, C6, 0.75, 0.3, 0.9),
+  /**
+   * Level-up: a little fanfare of bells, "ta-da-da-DAA, da-DAA": up a C major
+   * chord to the high C, then a skip back to G and up to C again, held.
+   */
+  jingle: render([
+    bell(0, C5, 0.3, 0.12, 0.8),
+    bell(0.1, E5, 0.3, 0.12, 0.8),
+    bell(0.2, G5, 0.3, 0.12, 0.85),
+    bell(0.32, C6, 0.32, 0.16, 0.9),
+    bell(0.6, G5, 0.22, 0.1, 0.8),
+    bell(0.72, C6, 0.72, 0.3, 0.95),
   ]),
   /**
    * Key mashing (the calm down): a soft, slow "whoop" that falls, like a
