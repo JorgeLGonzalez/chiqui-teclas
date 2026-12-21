@@ -9,7 +9,7 @@ import { Screens } from './ui/Screens.tsx';
 export function App({ run }: { run: RunParams }) {
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-      <PhaserGame bus={gameBus} webAudio={run.webAudio} />
+      <PhaserGame bus={gameBus} sfx={run.sfx} />
       <Screens bus={gameBus} run={run} />
     </div>
   );

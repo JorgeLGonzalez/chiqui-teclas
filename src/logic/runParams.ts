@@ -4,7 +4,9 @@
  * `?speed=` speeds up the scene's clock, and `?debug=1` turns on the debug
  * hook. Two switches find out what stalls an iPad (SPEC: Debug, Audio
  * switches): `?session=auto` leaves the page's audio session alone, and
- * `?webaudio=0` makes the game with no sound effects at all. A value that
+ * `?sfx=` picks how sound effects play: `webaudio` (the default), `idle`
+ * (Web Audio, asleep between effects), `html5` (audio elements) or `off`
+ * (no audio at all; `?webaudio=0` says the same). A value that
  * can't be used falls back to its default, with a warning saying why.
  *
  * Pure: it takes the query string, so it runs in Node.
@@ -20,9 +22,12 @@ export interface RunParams {
   readonly debug: boolean;
   /** `playback` (the default) asks for the playback audio session at load; `auto` leaves the browser's. */
   readonly session: 'playback' | 'auto';
-  /** False with `?webaudio=0`: the game makes no audio context, so no sound effects. */
-  readonly webAudio: boolean;
+  /** How sound effects play; `off` makes no audio at all. */
+  readonly sfx: SfxMode;
 }
+
+export type SfxMode = 'webaudio' | 'idle' | 'html5' | 'off';
+const SFX_MODES: readonly SfxMode[] = ['webaudio', 'idle', 'html5', 'off'];
 
 export interface ParsedRunParams {
   readonly params: RunParams;
@@ -74,7 +79,14 @@ export function parseRunParams(search: string): ParsedRunParams {
   }
 
   const webAudioText = query.get('webaudio');
-  const webAudio = webAudioText !== '0' && webAudioText !== 'false';
+  let sfx: SfxMode = webAudioText === '0' || webAudioText === 'false' ? 'off' : 'webaudio';
+  const sfxText = query.get('sfx');
+  const named = SFX_MODES.find((mode) => mode === sfxText);
+  if (named !== undefined) {
+    sfx = named;
+  } else if (sfxText !== null) {
+    warnings.push(`?sfx=${sfxText} is not ${SFX_MODES.join(', ')}; using ${sfx}`);
+  }
 
-  return { params: { seed, speed, debug, session, webAudio }, warnings };
+  return { params: { seed, speed, debug, session, sfx }, warnings };
 }
