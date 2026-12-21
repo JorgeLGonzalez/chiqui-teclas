@@ -32,12 +32,19 @@ export interface MissResult {
   readonly gameOver: boolean;
 }
 
-/** The state at the start of a game. */
-export function startProgress(mode: Mode): Progress {
+/**
+ * The state at the start of a game.
+ *
+ * @param level the level it starts at (`startingLevel()`); 1 by default
+ */
+export function startProgress(mode: Mode, level = 1): Progress {
+  if (!Number.isInteger(level) || level < 1) {
+    throw new RangeError(`startProgress() needs a whole level of 1 or more, got ${level}`);
+  }
   return {
     mode,
     score: 0,
-    level: 1,
+    level,
     lives: MODES[mode].lives,
     hitsTowardLevel: 0,
     missStreak: 0,
@@ -47,16 +54,15 @@ export function startProgress(mode: Mode): Progress {
 
 /**
  * A correct key: +1 point, and the miss streak starts over. Every
- * `LEVEL_UP.hitsPerLevel` hits since the level last changed, the level goes up,
- * unless the mode is at its highest level.
+ * `LEVEL_UP.hitsPerLevel` hits since the level last changed, the level goes up.
+ * There's no top level: past the end of a mode's level table the level keeps
+ * counting, and the difficulty stays at the table's last row.
  */
 export function scoreHit(progress: Progress): HitResult {
   if (progress.over) {
     return { progress, leveledUp: false };
   }
-  const { maxLevel } = MODES[progress.mode];
-  const atTop = maxLevel !== null && progress.level >= maxLevel;
-  const hitsTowardLevel = atTop ? 0 : progress.hitsTowardLevel + 1;
+  const hitsTowardLevel = progress.hitsTowardLevel + 1;
   const leveledUp = hitsTowardLevel >= LEVEL_UP.hitsPerLevel;
   return {
     progress: {

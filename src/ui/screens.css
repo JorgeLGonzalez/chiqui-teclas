@@ -521,6 +521,12 @@
   margin-top: 0;
 }
 
+.levels-start {
+  margin: 0 0 10px;
+  font-size: 17px;
+  color: #43607f;
+}
+
 .letters-in-play {
   margin: 8px 0 0;
   font-size: 17px;

@@ -18,6 +18,8 @@ import type { LetterCase } from '../state/settingsSlice';
 /** What the scene needs to start a game. It reads this once and never reads the store. */
 export interface GameSetup {
   readonly mode: Mode;
+  /** The level the game starts at: one below the best in this mode (`startingLevel()`). */
+  readonly startLevel: number;
   /** The active letter set; never empty. */
   readonly letters: readonly Letter[];
   readonly letterCase: LetterCase;
@@ -42,7 +44,8 @@ export interface SceneEvents {
   miss: { readonly letter: Letter; readonly lives: number | null; readonly level: number };
   /** A letter key that matched nothing on screen. No penalty. */
   wrongKey: { readonly key: Letter };
-  levelUp: { readonly level: number };
+  /** The level went up, in this mode. The levels slice keeps the highest per mode. */
+  levelUp: { readonly mode: Mode; readonly level: number };
   /**
    * The hit just before it was a cheer, every 10th of the game (SPEC: Rewards,
    * Cheer every 10 hits): the phrase's key and the game's hit count. React's

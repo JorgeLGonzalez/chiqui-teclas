@@ -5,7 +5,9 @@ import { voiceSample, type Language } from '../logic/letterNames';
 import { nameLetters, type FixedLetterSet } from '../logic/letters';
 import type { TapModeSetting } from '../logic/tapMode';
 import { findChosenVoice, voiceId, type VoiceInfo } from '../logic/voices';
+import { startingLevel } from '../logic/difficulty';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
+import { levelsReset } from '../state/levelsSlice';
 import {
   activeLetters,
   fixedLetterSetChosen,
@@ -47,6 +49,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
   const text = useText();
   const dispatch = useAppDispatch();
   const settings = useAppSelector((state) => state.settings);
+  const levels = useAppSelector((state) => state.levels);
   const [nameDraft, setNameDraft] = useState(settings.name);
   // "My name" was picked, even if the name typed so far can't be used yet.
   const [wantsName, setWantsName] = useState(settings.letterSet === 'name');
@@ -87,6 +90,13 @@ export function Setup({ onDone }: { onDone: () => void }) {
             { value: 'relaxed', label: text.modeRelaxed, help: text.modeRelaxedHelp },
             { value: 'challenge', label: text.modeChallenge, help: text.modeChallengeHelp },
           ]}
+        />
+
+        <LevelsSetting
+          text={text}
+          relaxed={startingLevel(levels.relaxed)}
+          challenge={startingLevel(levels.challenge)}
+          onReset={() => dispatch(levelsReset())}
         />
 
         <fieldset className="setting">
@@ -210,6 +220,39 @@ interface ChoiceOption<T extends string> {
   readonly help?: string;
   /** The option's own language, when it differs from the page's (a language name). */
   readonly lang?: string;
+}
+
+/**
+ * Where each mode's next game starts (one level below its best), and a button
+ * that starts both over from level 1 (SPEC: Mechanics, Leveling up).
+ */
+function LevelsSetting({
+  text,
+  relaxed,
+  challenge,
+  onReset,
+}: {
+  text: Strings;
+  relaxed: number;
+  challenge: number;
+  onReset: () => void;
+}) {
+  return (
+    <fieldset className="setting">
+      <legend>{text.levels}</legend>
+      <p className="levels-start" data-testid="levels-start">
+        {text.modeRelaxed} {text.startsAtLevel} {relaxed} · {text.modeChallenge} {text.startsAtLevel} {challenge}
+      </p>
+      <button
+        type="button"
+        className="try-voice-button"
+        onClick={onReset}
+        disabled={relaxed === 1 && challenge === 1}
+      >
+        {text.levelsReset}
+      </button>
+    </fieldset>
+  );
 }
 
 /** One setting with a few choices, as a group of radio buttons drawn as pills. */

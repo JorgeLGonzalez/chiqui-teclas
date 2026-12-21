@@ -60,7 +60,7 @@ export type RoundEvent =
       readonly level: number;
     }
   | { readonly type: 'wrongKey'; readonly key: Letter }
-  | { readonly type: 'levelUp'; readonly level: number }
+  | { readonly type: 'levelUp'; readonly mode: Mode; readonly level: number }
   /**
    * The hit just before it was a cheer (SPEC: Rewards, Cheer every 10 hits):
    * its phrase, the game's hit count, and the letter caught, for the stars.
@@ -119,8 +119,9 @@ export class Round {
    * @param activeSet the letters this game uses; must not be empty
    * @param rewardsRandom the rewards' own stream (`rewardsRandom()` from the
    *   game's seed); which phrase a cheer says, and which hits are fancy
+   * @param startLevel the level the game starts at (`startingLevel()`); 1 by default
    */
-  constructor(random: Random, mode: Mode, activeSet: readonly Letter[], rewardsRandom: Random) {
+  constructor(random: Random, mode: Mode, activeSet: readonly Letter[], rewardsRandom: Random, startLevel = 1) {
     if (activeSet.length === 0) {
       throw new RangeError('A round needs a non-empty letter set');
     }
@@ -128,7 +129,7 @@ export class Round {
     this.#rewardsRandom = rewardsRandom;
     this.mode = mode;
     this.activeSet = activeSet;
-    this.#progress = startProgress(mode);
+    this.#progress = startProgress(mode, startLevel);
   }
 
   /** The letters on screen, in spawn order. */
@@ -249,7 +250,7 @@ export class Round {
     this.#rewards = reward.rewards;
     const events: RoundEvent[] = [{ type: 'hit', letter, score: this.#progress.score, fancy: reward.fancy }];
     if (result.leveledUp) {
-      events.push({ type: 'levelUp', level: this.#progress.level });
+      events.push({ type: 'levelUp', mode: this.mode, level: this.#progress.level });
     }
     if (reward.cheer !== null) {
       events.push({ type: 'cheer', phrase: reward.cheer, hits: reward.rewards.hits, letter });
@@ -304,7 +305,7 @@ export class Round {
       letter,
       x: center,
       y: 0,
-      speed: letterFallSpeed(this.#random, level.fallSpeed),
+      speed: letterFallSpeed(this.#random, level),
       color: this.#pickColor(),
     };
     this.#letters.push(spawned);
@@ -360,7 +361,7 @@ export class Round {
       letter: letter.value,
       x: spot.value,
       y: 0,
-      speed: letterFallSpeed(this.#random, level.fallSpeed),
+      speed: letterFallSpeed(this.#random, level),
       color: this.#pickColor(),
     };
     this.#letters.push(spawned);

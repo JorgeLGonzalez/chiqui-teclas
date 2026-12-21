@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STORAGE_KEYS } from './persistence';
 import { DEFAULT_RECORDS } from './recordsSlice';
-import { gameOver, hit, started } from './sessionSlice';
+import { DEFAULT_LEVELS } from './levelsSlice';
+import { gameOver, hit, leveledUp, started } from './sessionSlice';
 import { DEFAULT_SETTINGS, keyboardHintChanged, languageChanged, modeChanged, nameChosen } from './settingsSlice';
 import { createAppStore } from './store';
 
@@ -15,10 +16,11 @@ describe('store', () => {
     const state = createAppStore().getState();
     expect(state.settings).toEqual(DEFAULT_SETTINGS);
     expect(state.records).toEqual(DEFAULT_RECORDS);
+    expect(state.levels).toEqual(DEFAULT_LEVELS);
     expect(state.session.status).toBe('idle');
   });
 
-  it('keeps settings and records across a reload, but not the session', () => {
+  it('keeps settings, records and levels across a reload, but not the session', () => {
     const before = createAppStore();
     before.dispatch(languageChanged('en'));
     before.dispatch(modeChanged('challenge'));
@@ -26,6 +28,7 @@ describe('store', () => {
     before.dispatch(keyboardHintChanged(false));
     before.dispatch(started('challenge'));
     before.dispatch(hit({ score: 8 }));
+    before.dispatch(leveledUp({ mode: 'challenge', level: 2 }));
     before.dispatch(gameOver({ mode: 'challenge', score: 8 }));
 
     // A fresh store reading the same localStorage stands in for a page reload.
@@ -33,6 +36,7 @@ describe('store', () => {
     expect(after.settings).toEqual(before.getState().settings);
     expect(after.settings).toMatchObject({ language: 'en', mode: 'challenge', letterSet: 'name', name: 'José' });
     expect(after.records).toEqual({ relaxed: 0, challenge: 8 });
+    expect(after.levels).toEqual({ relaxed: 1, challenge: 2 });
     expect(after.session.status).toBe('idle');
   });
 

@@ -1,9 +1,9 @@
 /**
- * How hard each level is, and how fast each letter falls
- * (SPEC: Mechanics, Falling and Leveling up; Modes).
+ * How hard each level is, how fast each letter falls, and which level a game
+ * starts at (SPEC: Mechanics, Falling and Leveling up; Modes).
  * Pure: no Phaser, React or DOM. All randomness comes from the `Random` passed in.
  */
-import { FALLING, LEVEL_UP, MODES, type Mode } from '../config';
+import { FALLING, LEVEL_UP, LEVELS, type Mode } from '../config';
 import type { Random } from './random';
 
 export interface Difficulty {
@@ -13,51 +13,64 @@ export interface Difficulty {
   readonly spawnGapSeconds: number;
   /** Most letters allowed on screen at once. */
   readonly maxLetters: number;
+  /** How much each letter's speed varies around the base (`LevelConfig.speedSpread`). */
+  readonly speedSpread: number;
 }
 
 /** The fastest any letter may fall, in screen heights per second. */
-const FASTEST_FALL_SPEED = 1 / LEVEL_UP.fallSpeed.shortestFallSeconds;
+const FASTEST_FALL_SPEED = 1 / FALLING.shortestFallSeconds;
+
+function checkLevel(level: number, caller: string): void {
+  if (!Number.isInteger(level) || level < 1) {
+    throw new RangeError(`${caller} needs a whole level of 1 or more, got ${level}`);
+  }
+}
 
 /**
- * The difficulty of a level in a mode. Level 1 uses the Modes table; each
- * level after it applies every level-up step once, and each stops at its cap.
+ * The difficulty of a level in a mode: its row of the mode's level table, or
+ * the last row past the end of the table.
  *
- * @param level a whole number from 1 up to the mode's highest level, if it has one
+ * @param level a whole number from 1 up
  */
 export function difficulty(mode: Mode, level: number): Difficulty {
-  const config = MODES[mode];
-  if (!Number.isInteger(level) || level < 1) {
-    throw new RangeError(`difficulty() needs a whole level of 1 or more, got ${level}`);
+  checkLevel(level, 'difficulty()');
+  const table = LEVELS[mode];
+  const row = table[Math.min(level, table.length) - 1];
+  if (row === undefined) {
+    throw new RangeError(`${mode} mode has an empty level table`);
   }
-  if (config.maxLevel !== null && level > config.maxLevel) {
-    throw new RangeError(`${mode} mode stops at level ${config.maxLevel}, got ${level}`);
-  }
-
-  const levelUps = level - 1;
   return {
-    fallSpeed: Math.min(LEVEL_UP.fallSpeed.multiplier ** levelUps / config.fallSeconds, FASTEST_FALL_SPEED),
-    spawnGapSeconds: Math.max(
-      config.spawnGapSeconds * LEVEL_UP.spawnGap.multiplier ** levelUps,
-      LEVEL_UP.spawnGap.shortestSeconds,
-    ),
-    maxLetters: Math.min(
-      config.startingMaxLetters + LEVEL_UP.lettersOnScreen.step * levelUps,
-      LEVEL_UP.lettersOnScreen.most,
-    ),
+    fallSpeed: Math.min(1 / row.fallSeconds, FASTEST_FALL_SPEED),
+    spawnGapSeconds: row.spawnGapSeconds,
+    maxLetters: row.maxLetters,
+    speedSpread: row.speedSpread,
   };
 }
 
 /**
  * One letter's fall speed, in screen heights per second: the level's base
- * speed plus or minus a random amount (up to `FALLING.speedVariation` of it),
+ * speed plus or minus a random amount (up to its speed spread),
  * never faster than the fall-speed cap allows.
- *
- * @param baseSpeed the level's `Difficulty.fallSpeed`
  */
-export function letterFallSpeed(random: Random, baseSpeed: number): number {
-  if (!(baseSpeed > 0)) {
-    throw new RangeError(`letterFallSpeed() needs a positive base speed, got ${baseSpeed}`);
+export function letterFallSpeed(random: Random, level: Pick<Difficulty, 'fallSpeed' | 'speedSpread'>): number {
+  const { fallSpeed, speedSpread } = level;
+  if (!(fallSpeed > 0)) {
+    throw new RangeError(`letterFallSpeed() needs a positive base speed, got ${fallSpeed}`);
   }
-  const factor = random.float(1 - FALLING.speedVariation, 1 + FALLING.speedVariation);
-  return Math.min(baseSpeed * factor, FASTEST_FALL_SPEED);
+  if (!(speedSpread >= 0 && speedSpread < 1)) {
+    throw new RangeError(`letterFallSpeed() needs a speed spread from 0 up to 1, got ${speedSpread}`);
+  }
+  const factor = random.float(1 - speedSpread, 1 + speedSpread);
+  return Math.min(fallSpeed * factor, FASTEST_FALL_SPEED);
+}
+
+/**
+ * The level a game starts at: `LEVEL_UP.startBelowBest` below the highest
+ * level reached in its mode on this device, and never below 1.
+ *
+ * @param best the highest level reached so far; 1 before any level-up
+ */
+export function startingLevel(best: number): number {
+  checkLevel(best, 'startingLevel()');
+  return Math.max(best - LEVEL_UP.startBelowBest, 1);
 }

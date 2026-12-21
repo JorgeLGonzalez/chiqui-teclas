@@ -8,6 +8,7 @@
 import type { Mode } from '../config';
 import type { Language } from '../logic/letterNames';
 import type { TapModeSetting } from '../logic/tapMode';
+import { DEFAULT_LEVELS, type LevelsState } from './levelsSlice';
 import { DEFAULT_RECORDS, type RecordsState } from './recordsSlice';
 import {
   DEFAULT_SETTINGS,
@@ -25,6 +26,7 @@ export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
 export const STORAGE_KEYS = {
   settings: 'chiqui-teclas:settings',
   records: 'chiqui-teclas:records',
+  levels: 'chiqui-teclas:levels',
   /** The anonymous visitor ID for usage analytics, made the first time a row goes out. */
   visitor: 'chiqui-teclas:visitor',
 } as const;
@@ -141,5 +143,18 @@ export function loadRecords(storage: KeyValueStorage | null): RecordsState {
   return {
     relaxed: bestScore(saved.relaxed, DEFAULT_RECORDS.relaxed),
     challenge: bestScore(saved.challenge, DEFAULT_RECORDS.challenge),
+  };
+}
+
+function level(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 ? value : fallback;
+}
+
+/** The saved highest level per mode, with each bad or missing one replaced by 1. */
+export function loadLevels(storage: KeyValueStorage | null): LevelsState {
+  const saved = asRecord(readJson(storage, STORAGE_KEYS.levels));
+  return {
+    relaxed: level(saved.relaxed, DEFAULT_LEVELS.relaxed),
+    challenge: level(saved.challenge, DEFAULT_LEVELS.challenge),
   };
 }

@@ -22,7 +22,7 @@ export function connectBusToStore(bus: EventBus, dispatch: AppDispatch): () => v
     bus.on('wrongKey', () => dispatch(wrongKey())),
     bus.on('calmDown', () => dispatch(calmedDown())),
     bus.on('idlePause', () => dispatch(idlePaused())),
-    bus.on('levelUp', ({ level }) => dispatch(leveledUp({ level }))),
+    bus.on('levelUp', ({ mode, level }) => dispatch(leveledUp({ mode, level }))),
     bus.on('gameOver', ({ mode, score }) => dispatch(gameOver({ mode, score }))),
   ];
   return () => {

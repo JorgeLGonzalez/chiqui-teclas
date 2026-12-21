@@ -62,6 +62,8 @@ export interface MissPayload {
 }
 
 export interface LevelUpPayload {
+  /** The game's mode. The levels slice also reads it. */
+  readonly mode: Mode;
   /** The new level. */
   readonly level: number;
 }
@@ -75,10 +77,12 @@ export interface GameOverPayload {
 export interface StartPayload {
   readonly mode: Mode;
   readonly tapMode: boolean;
+  /** The level the game starts at (`startingLevel()`). */
+  readonly level: number;
 }
 
-function fresh(mode: Mode): SessionState {
-  const { score, lives, level } = startProgress(mode);
+function fresh(mode: Mode, startLevel = 1): SessionState {
+  const { score, lives, level } = startProgress(mode, startLevel);
   return { status: 'idle', mode, score, lives, level, misses: 0, wrongKeys: 0, calmDowns: 0, pauseReason: null, idlePauses: 0, tapMode: false };
 }
 
@@ -88,16 +92,17 @@ export const sessionSlice = createSlice({
   name: 'session',
   initialState,
   reducers: {
-    /** A new game in this mode, from the title screen or after game over; in tap mode or not. */
+    /** A new game in this mode, from the title screen or after game over; in tap mode or not, at a starting level. */
     started: {
       reducer(state, action: PayloadAction<StartPayload>) {
         if (state.status === 'idle' || state.status === 'over') {
-          return { ...fresh(action.payload.mode), status: 'playing' as const, tapMode: action.payload.tapMode };
+          const { mode, tapMode, level } = action.payload;
+          return { ...fresh(mode, level), status: 'playing' as const, tapMode };
         }
         return state;
       },
-      prepare(mode: Mode, tapMode = false) {
-        return { payload: { mode, tapMode } };
+      prepare(mode: Mode, tapMode = false, level = 1) {
+        return { payload: { mode, tapMode, level } };
       },
     },
     hit(state, action: PayloadAction<HitPayload>) {

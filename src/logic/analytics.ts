@@ -304,6 +304,8 @@ export interface TallyStart {
   readonly letterSet: LetterSetKind;
   readonly letterCase: 'upper' | 'lower';
   readonly tapMode: boolean;
+  /** The level a new game starts at; 1 if not given. */
+  readonly startLevel?: number;
   /** Now, in milliseconds. */
   readonly now: number;
   /** For the rest of a game from an earlier session: its level and clouds now, and whether it's playing or paused. */
@@ -311,7 +313,7 @@ export interface TallyStart {
 }
 
 /** A game that starts now, playing; or, with `continuing`, the rest of one from an earlier session. */
-export function startTally({ mode, letterSet, letterCase, tapMode, now, continuing }: TallyStart): GameTally {
+export function startTally({ mode, letterSet, letterCase, tapMode, startLevel = 1, now, continuing }: TallyStart): GameTally {
   return {
     mode,
     letterSet,
@@ -323,7 +325,7 @@ export function startTally({ mode, letterSet, letterCase, tapMode, now, continui
     wrongKeys: 0,
     calmDowns: 0,
     cheers: 0,
-    level: continuing?.level ?? 1,
+    level: continuing?.level ?? startLevel,
     clouds: continuing?.clouds ?? 0,
     idlePauses: 0,
     playedMs: 0,

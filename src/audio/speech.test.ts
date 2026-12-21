@@ -833,7 +833,7 @@ describe('speakCheers', () => {
     bus.emit('cheer', { phrase: 'great', hits: 10 });
     settings.voiceTiming = 'onCatch';
     bus.emit('hit', { letter: 'A', score: 11 });
-    bus.emit('levelUp', { level: 2 });
+    bus.emit('levelUp', { mode: 'relaxed', level: 2 });
     stop();
     bus.emit('cheer', { phrase: 'fast', hits: 20 });
     expect(sayNext).not.toHaveBeenCalled();
