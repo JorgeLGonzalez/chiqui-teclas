@@ -435,6 +435,17 @@ export const SOUND_EFFECTS = {
 
 export type SoundCue = keyof typeof SOUND_EFFECTS;
 
+/**
+ * `?sfx=idle` (SPEC: Debug, Audio switches): the Web Audio context sleeps
+ * `idleMarginMs` after the last sound effect ends, and every `idleCheckMs` it
+ * is put to sleep if a gesture woke it with nothing to play. Not in the spec;
+ * tunable.
+ */
+export const SOUND_GATE = {
+  idleMarginMs: 100,
+  idleCheckMs: 500,
+} as const;
+
 /** The voice that says the letters' names (SPEC: Audio, Spoken letters). Not in the spec; tunable. */
 export const SPEECH = {
   /**

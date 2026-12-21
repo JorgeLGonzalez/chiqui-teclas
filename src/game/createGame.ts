@@ -1,6 +1,8 @@
 import { AUTO, Core, Game, Scale, Sound } from 'phaser';
+import { runningGate, sleepingGate } from '../audio/soundGate.ts';
 import { audioUnlock, webAudioUnlocker } from '../audio/unlock.ts';
-import { LOOK } from '../config.ts';
+import { LOOK, SOUND_GATE } from '../config.ts';
+import type { SfxMode } from '../logic/runParams.ts';
 import { sceneLink } from '../debug/sceneLink.ts';
 import type { EventBus } from './bus.ts';
 import { PlayScene } from './scenes/PlayScene.ts';
@@ -33,15 +35,37 @@ function deviceSize(parent: HTMLElement) {
  * device's pixel ratio. It is resized whenever the parent or the pixel ratio
  * changes; the scene lays everything out again from fractions of the screen.
  *
- * `webAudio: false` (`?webaudio=0`, SPEC: Debug, Audio switches) makes it with
- * no audio at all: no audio context, so no sound effects.
+ * `sfx` (`?sfx=`, SPEC: Debug, Audio switches) is how sound effects play:
+ * through Web Audio (the default), Web Audio asleep between effects (`idle`),
+ * audio elements (`html5`), or not at all (`off`: no audio context).
  */
 export function createGame(
   parent: HTMLElement,
   bus: EventBus,
-  { webAudio = true }: { webAudio?: boolean } = {},
+  { sfx = 'webaudio' }: { sfx?: SfxMode } = {},
 ): MountedGame {
-  const scene = new PlayScene(bus, sceneLink);
+  const context = (): AudioContext | null =>
+    game.sound instanceof Sound.WebAudioSoundManager ? game.sound.context : null;
+  const gate =
+    sfx === 'idle'
+      ? sleepingGate(
+          {
+            context,
+            now: () => performance.now(),
+            schedule: (run, ms) => {
+              const id = window.setTimeout(run, ms);
+              return () => window.clearTimeout(id);
+            },
+            every: (run, ms) => {
+              const id = window.setInterval(run, ms);
+              return () => window.clearInterval(id);
+            },
+          },
+          SOUND_GATE.idleMarginMs,
+          SOUND_GATE.idleCheckMs,
+        )
+      : runningGate(context);
+  const scene = new PlayScene(bus, sceneLink, gate);
   const initial = deviceSize(parent);
   const game = new Game({
     type: AUTO,
@@ -49,13 +73,13 @@ export function createGame(
     backgroundColor: LOOK.sky,
     scale: { mode: Scale.NONE, width: initial.width, height: initial.height, zoom: initial.zoom },
     scene: [scene],
-    ...(webAudio ? {} : { audio: { noAudio: true } }),
+    ...(sfx === 'off' ? { audio: { noAudio: true } } : sfx === 'html5' ? { audio: { disableWebAudio: true } } : {}),
   });
 
   // The first key press, click or tap lets the sound effects play (SPEC: Audio).
-  const stopUnlock = audioUnlock.add(
-    webAudioUnlocker(() => (game.sound instanceof Sound.WebAudioSoundManager ? game.sound.context : null)),
-  );
+  // Done once the context has run: in `idle` the gate then wakes it for each sound, not every tap.
+  const unlockWebAudio = webAudioUnlocker(context);
+  const stopUnlock = audioUnlock.add(() => gate.unlocked() || unlockWebAudio());
 
   let disposed = false;
   const fit = () => {
@@ -83,6 +107,13 @@ export function createGame(
   };
   game.events.once(Core.Events.READY, () => {
     if (disposed) return;
+    // Phaser resumes a suspended context on every frame while the game has
+    // focus, to recover from iOS interruptions. In `idle` the gate suspends
+    // it on purpose and wakes it for each sound effect, so that is turned off
+    // (its `onFocus` is protected in Phaser's types, hence `Reflect`).
+    if (sfx === 'idle' && game.sound instanceof Sound.WebAudioSoundManager) {
+      Reflect.set(game.sound, 'onFocus', () => undefined);
+    }
     resizes.observe(parent);
     watchRatio();
     fit();
@@ -93,6 +124,7 @@ export function createGame(
     dispose() {
       disposed = true;
       stopUnlock();
+      gate.stop();
       resizes.disconnect();
       ratioQuery?.removeEventListener('change', onRatioChange);
       // Phaser destroys a game on its next frame, and a hidden page may draw

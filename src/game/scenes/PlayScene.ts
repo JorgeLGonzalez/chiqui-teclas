@@ -1,4 +1,5 @@
 import { Scene, Sound, type GameObjects, type Tweens } from 'phaser';
+import { runningGate, type SoundGate } from '../../audio/soundGate';
 import { CLOCK, EFFECTS, LOOK, REWARDS, SOUND_EFFECTS, type SoundCue } from '../../config';
 import type { DebuggableScene, SceneLink } from '../../debug/sceneLink';
 import { normalizeKey } from '../../logic/input';
@@ -65,6 +66,7 @@ import { reducedMotion, Sky } from '../sky';
 export class PlayScene extends Scene {
   readonly #bus: EventBus;
   readonly #link: SceneLink;
+  readonly #gate: SoundGate | null;
   #setup: GameSetup | null = null;
   #round: Round | null = null;
   #paused = false;
@@ -87,10 +89,12 @@ export class PlayScene extends Scene {
   /** Stops listening to the bus. */
   readonly #stopBus: () => void;
 
-  constructor(bus: EventBus, link: SceneLink) {
+  /** `gate` decides when a sound effect may play (`src/audio/soundGate.ts`); by default, once the audio runs. */
+  constructor(bus: EventBus, link: SceneLink, gate?: SoundGate) {
     super('Play');
     this.#bus = bus;
     this.#link = link;
+    this.#gate = gate ?? null;
     // The bus is heard from now, not from `create()`: Phaser loads the scene
     // a few frames after the page, and a Space pressed on the title screen in
     // that time must still start the game. A round started early begins
@@ -130,7 +134,8 @@ export class PlayScene extends Scene {
       return;
     }
     for (const [cue, { file }] of Object.entries(SOUND_EFFECTS)) {
-      this.load.audio(cue, `${import.meta.env.BASE_URL}${file}`);
+      // `instances`: the audio elements HTML5 audio (`?sfx=html5`) makes, to play one cue over itself.
+      this.load.audio(cue, `${import.meta.env.BASE_URL}${file}`, { instances: 4 });
     }
   }
 
@@ -566,9 +571,12 @@ export class PlayScene extends Scene {
     if (this.#setup?.sound !== true) return;
     this.#bus.emit('sound', { cue });
     const { sound } = this;
-    const locked = sound instanceof Sound.WebAudioSoundManager && sound.context.state !== 'running';
-    if (locked || !this.cache.audio.exists(cue)) return;
+    const gate =
+      this.#gate ?? runningGate(() => (sound instanceof Sound.WebAudioSoundManager ? sound.context : null));
+    if (!this.cache.audio.exists(cue) || !gate.canPlay()) return;
     sound.play(cue, { volume: SOUND_EFFECTS[cue].volume });
+    const clip: unknown = this.cache.audio.get(cue);
+    gate.played(clip instanceof AudioBuffer ? clip.duration * 1000 : 0);
   }
 
   /** Takes a letter's text out of the game's letters, to become an effect. */

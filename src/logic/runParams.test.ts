@@ -5,14 +5,14 @@ import { parseRunParams } from './runParams';
 describe('parseRunParams', () => {
   it('uses the defaults for an empty query', () => {
     expect(parseRunParams('')).toEqual({
-      params: { seed: RUN.defaultSeed, speed: RUN.defaultSpeed, debug: false, session: 'playback', webAudio: true },
+      params: { seed: RUN.defaultSeed, speed: RUN.defaultSpeed, debug: false, session: 'playback', sfx: 'webaudio' },
       warnings: [],
     });
   });
 
   it('reads seed, speed and debug, with or without the leading ?', () => {
     const expected = {
-      params: { seed: 123, speed: 10, debug: true, session: 'playback', webAudio: true },
+      params: { seed: 123, speed: 10, debug: true, session: 'playback', sfx: 'webaudio' },
       warnings: [],
     };
     expect(parseRunParams('?seed=123&speed=10&debug=1')).toEqual(expected);
@@ -20,12 +20,19 @@ describe('parseRunParams', () => {
   });
 
   it('reads the audio switches', () => {
-    expect(parseRunParams('?session=auto&webaudio=0').params).toMatchObject({ session: 'auto', webAudio: false });
+    expect(parseRunParams('?session=auto&webaudio=0').params).toMatchObject({ session: 'auto', sfx: 'off' });
     expect(parseRunParams('?session=playback&webaudio=false').params).toMatchObject({
       session: 'playback',
-      webAudio: false,
+      sfx: 'off',
     });
-    expect(parseRunParams('?webaudio=1').params.webAudio).toBe(true);
+    expect(parseRunParams('?webaudio=1').params.sfx).toBe('webaudio');
+    expect(parseRunParams('?sfx=idle').params.sfx).toBe('idle');
+    expect(parseRunParams('?sfx=html5').params.sfx).toBe('html5');
+    expect(parseRunParams('?sfx=off').params.sfx).toBe('off');
+    expect(parseRunParams('?sfx=loud')).toMatchObject({
+      params: { sfx: 'webaudio' },
+      warnings: ['?sfx=loud is not webaudio, idle, html5, off; using webaudio'],
+    });
     expect(parseRunParams('?session=loud')).toMatchObject({
       params: { session: 'playback' },
       warnings: ['?session=loud is not playback or auto; using playback'],
