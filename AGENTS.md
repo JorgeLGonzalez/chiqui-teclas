@@ -39,8 +39,11 @@ at most.
   recorded clips (`voiceClips.ts`, `clipVoice.ts`) or, with `?voice=tts`, the
   browser's speech.
 - `scripts/`: Node scripts. `sounds.ts` synthesizes the sound effects into
-  `public/sounds/` (`npm run sounds`); `make-voice.ts` makes the voice clips
-  in `public/voice/` with the Mac's voices (`npm run voice`, macOS only).
+  `public/sounds/` (`npm run sounds`); `garden.ts` and `stickers.ts` draw the
+  garden and the stickers into `public/garden/` and `public/stickers/` (`npm
+  run garden`, `npm run stickers`); `make-voice.ts` makes the voice clips in
+  `public/voice/` with the Mac's voices (`npm run voice`, macOS only; `npm run
+  voice -- level-` makes only the clips whose names start with `level-`).
 - `src/analytics/`: usage analytics in the browser: the listener that turns
   session actions and page visibility into rows, and the beacon. The rows
   themselves are built and checked in `src/logic/analytics.ts`.

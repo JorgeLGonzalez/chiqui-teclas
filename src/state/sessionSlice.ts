@@ -16,6 +16,8 @@ import type { Mode } from '../config';
 import type { KeyboardKind } from '../logic/layout';
 import type { Letter } from '../logic/letters';
 import { startProgress } from '../logic/scoring';
+import type { StickerName } from '../logic/stickers';
+import { stickerEarned } from './stickersSlice';
 
 export type SessionStatus = 'idle' | 'playing' | 'paused' | 'over';
 
@@ -49,6 +51,10 @@ export interface SessionState {
   readonly pauseReason: PauseReason | null;
   /** Times this game paused because nobody was playing. */
   readonly idlePauses: number;
+  /** Hits in a row since the last miss, this game; a wrong key doesn't break it. A long run earns a sticker. */
+  readonly run: number;
+  /** The stickers earned this game, in order (SPEC: Rewards, Sticker book). */
+  readonly stickers: readonly StickerName[];
   /**
    * Whether this game is played in tap mode, decided when it starts and kept
    * until it ends (SPEC: Input, Tap mode): the keyboard and the HUD's pause
@@ -94,7 +100,22 @@ export interface StartPayload {
 
 function fresh(mode: Mode, startLevel = 1): SessionState {
   const { score, lives, level } = startProgress(mode, startLevel);
-  return { status: 'idle', keyboard: 'none', mode, score, lives, level, misses: 0, wrongKeys: 0, calmDowns: 0, pauseReason: null, idlePauses: 0, tapMode: false };
+  return {
+    status: 'idle',
+    keyboard: 'none',
+    mode,
+    score,
+    lives,
+    level,
+    misses: 0,
+    wrongKeys: 0,
+    calmDowns: 0,
+    pauseReason: null,
+    idlePauses: 0,
+    run: 0,
+    stickers: [],
+    tapMode: false,
+  };
 }
 
 const initialState: SessionState = fresh('relaxed');
@@ -119,6 +140,7 @@ export const sessionSlice = createSlice({
     hit(state, action: PayloadAction<HitPayload>) {
       if (state.status === 'playing') {
         state.score = action.payload.score;
+        state.run += 1;
       }
     },
     missed(state, action: PayloadAction<MissPayload>) {
@@ -126,6 +148,7 @@ export const sessionSlice = createSlice({
         state.lives = action.payload.lives;
         state.level = action.payload.level;
         state.misses += 1;
+        state.run = 0;
       }
     },
     wrongKey(state) {
@@ -175,6 +198,14 @@ export const sessionSlice = createSlice({
     backToTitle(state) {
       return fresh(state.mode);
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(stickerEarned, (state, action) => {
+      // Earned in a game, or by its game over.
+      if (state.status === 'playing' || state.status === 'over') {
+        state.stickers.push(action.payload.sticker);
+      }
+    });
   },
 });
 

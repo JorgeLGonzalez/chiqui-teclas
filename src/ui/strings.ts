@@ -7,6 +7,7 @@
 import { CELEBRATION } from '../config.ts';
 import type { Language } from '../logic/letterNames';
 import type { CheerPhrase } from '../logic/rewards';
+import type { StickerName } from '../logic/stickers';
 
 const es = {
   title: 'Chiqui Teclas',
@@ -116,6 +117,29 @@ const es = {
   levelUp: '¡Nivel {level}!',
   levelUpPast: '¡Subiste de nivel!',
 
+  // The sticker book: its screen, a new sticker in a game, and each sticker's name, shown and said
+  stickerBook: 'Mis calcomanías',
+  stickersCount: '{count} de {total}',
+  newSticker: '¡Calcomanía nueva!',
+  newStickers: 'Calcomanías nuevas',
+  stickerNotYet: 'Todavía no',
+  stickerSol: 'Sol',
+  stickerEstrella: 'Estrella',
+  stickerCorazon: 'Corazón',
+  stickerArcoiris: 'Arcoíris',
+  stickerMariposa: 'Mariposa',
+  stickerCoqui: 'Coquí',
+  stickerAmapola: 'Amapola',
+  stickerPez: 'Pez',
+  stickerTortuga: 'Tortuga',
+  stickerMango: 'Mango',
+  stickerPina: 'Piña',
+  stickerLuna: 'Luna',
+  stickerChiringa: 'Chiringa',
+  stickerConcha: 'Concha',
+  stickerGlobo: 'Globo',
+  stickerPiragua: 'Piragua',
+
   // Key mashing: said by the voice when a calm down starts
   slowDown: '¡Despacio!',
 } as const;
@@ -222,6 +246,27 @@ const en: Strings = {
   cheerEso: 'That’s it!',
 
   levelUp: 'Level {level}!',
+  stickerBook: 'My stickers',
+  stickersCount: '{count} of {total}',
+  newSticker: 'New sticker!',
+  newStickers: 'New stickers',
+  stickerNotYet: 'Not yet',
+  stickerSol: 'Sun',
+  stickerEstrella: 'Star',
+  stickerCorazon: 'Heart',
+  stickerArcoiris: 'Rainbow',
+  stickerMariposa: 'Butterfly',
+  stickerCoqui: 'Coquí',
+  stickerAmapola: 'Hibiscus',
+  stickerPez: 'Fish',
+  stickerTortuga: 'Turtle',
+  stickerMango: 'Mango',
+  stickerPina: 'Pineapple',
+  stickerLuna: 'Moon',
+  stickerChiringa: 'Kite',
+  stickerConcha: 'Seashell',
+  stickerGlobo: 'Balloon',
+  stickerPiragua: 'Snow cone',
   levelUpPast: 'Level up!',
 
   slowDown: 'Slow down!',
@@ -242,6 +287,31 @@ export const CHEER_KEYS: Readonly<Record<CheerPhrase, StringKey>> = {
 /** A cheer phrase's words in a language, for the banner and the voice. */
 export function cheerText(phrase: CheerPhrase, language: Language): string {
   return STRINGS[language][CHEER_KEYS[phrase]];
+}
+
+/** Each sticker's name in the string table, shown in the book and said when she taps it. */
+export const STICKER_KEYS: Readonly<Record<StickerName, StringKey>> = {
+  sol: 'stickerSol',
+  estrella: 'stickerEstrella',
+  corazon: 'stickerCorazon',
+  arcoiris: 'stickerArcoiris',
+  mariposa: 'stickerMariposa',
+  coqui: 'stickerCoqui',
+  amapola: 'stickerAmapola',
+  pez: 'stickerPez',
+  tortuga: 'stickerTortuga',
+  mango: 'stickerMango',
+  pina: 'stickerPina',
+  luna: 'stickerLuna',
+  chiringa: 'stickerChiringa',
+  concha: 'stickerConcha',
+  globo: 'stickerGlobo',
+  piragua: 'stickerPiragua',
+};
+
+/** A sticker's name in a language. */
+export function stickerText(sticker: StickerName, language: Language): string {
+  return STRINGS[language][STICKER_KEYS[sticker]];
 }
 
 /** The level-up banner's words for a level: "¡Nivel 3!" / "Level 3!". */

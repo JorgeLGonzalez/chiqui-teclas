@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-52 -127 104 141">
+<g fill="#ffffff" stroke="#ffffff" stroke-width="25" stroke-linejoin="round"><circle cx="-17" cy="-72" r="21"/><circle cx="17" cy="-72" r="21"/><circle cx="0" cy="-92" r="21"/><path d="M-36 -62 L36 -62 L0 0 Z"/></g>
+<g fill="#1f3a5f" stroke="#1f3a5f" stroke-width="7" stroke-linejoin="round"><circle cx="-17" cy="-72" r="21"/><circle cx="17" cy="-72" r="21"/><circle cx="0" cy="-92" r="21"/></g><circle cx="-17" cy="-72" r="21" fill="#ff4f6d"/><circle cx="17" cy="-72" r="21" fill="#ffd23f"/><circle cx="0" cy="-92" r="21" fill="#5ec8f2"/>
+<g fill="#1f3a5f" stroke="#1f3a5f" stroke-width="7" stroke-linejoin="round"><path d="M-36 -62 L36 -62 L0 0 Z"/></g><path d="M-36 -62 L36 -62 L0 0 Z" fill="#ffffff"/><path d="M-22 -62 L4 -12" fill="none" stroke="#5ec8f2" stroke-width="4" stroke-linecap="round"/><path d="M2 -62 L16 -34" fill="none" stroke="#5ec8f2" stroke-width="4" stroke-linecap="round"/><path d="M24 -62 L27 -56" fill="none" stroke="#5ec8f2" stroke-width="4" stroke-linecap="round"/>
+</svg>

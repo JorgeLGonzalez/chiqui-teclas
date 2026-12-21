@@ -20,6 +20,16 @@ coconut palm), and the coquí in its three looks, were drawn for this game as SV
 images or generated images went into them. They are part of the game and
 under its license (`LICENSE.md`).
 
+## Stickers
+
+The sticker book's sixteen stickers in `public/stickers/` (a sun, a star, a
+heart, a rainbow, a butterfly, the coquí, a hibiscus, a fish, a turtle, a
+mango, a pineapple, a moon, a kite, a seashell, a balloon and a piragua) were
+drawn for this game as SVG shapes in code, by `scripts/stickers.ts` (`npm run
+stickers` writes them), with the garden's drawing kit. No clip art, stock
+images or generated images went into them. They are part of the game and
+under its license (`LICENSE.md`).
+
 ## Sound effects
 
 The seven sound effects in `public/sounds/` were synthesized for this game
@@ -39,7 +49,7 @@ domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 
 ## Voice
 
-The spoken clips in `public/voice/` (letter names, cheers, levels and prompts, in
+The spoken clips in `public/voice/` (letter names, cheers, levels, sticker names and prompts, in
 Spanish and English) were made by `scripts/make-voice.ts` (`npm run voice`)
 with macOS's built-in system voices: **Mónica** (Spanish) and **Samantha**
 (English), by Apple. Apple's macOS license allows the system voices for

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { stickerEarned } from './stickersSlice';
 import { MODES } from '../config';
 import {
   backToTitle,
@@ -37,6 +38,8 @@ describe('session slice', () => {
       calmDowns: 0,
       pauseReason: null,
       idlePauses: 0,
+      run: 0,
+      stickers: [],
       tapMode: false,
     });
   });
@@ -55,6 +58,8 @@ describe('session slice', () => {
         calmDowns: 0,
         pauseReason: null,
         idlePauses: 0,
+        run: 0,
+        stickers: [],
         tapMode: false,
       });
       expect(playing('relaxed').lives).toBeNull();
@@ -87,6 +92,16 @@ describe('session slice', () => {
       expect(reduce(playing(), hit({ letter: 'A', score: 1 })).score).toBe(1);
     });
 
+    it('counts the run of hits since the last miss, which a wrong key doesn’t break', () => {
+      let state = reduce(playing('relaxed'), hit({ letter: 'A', score: 1 }));
+      state = reduce(state, wrongKey());
+      state = reduce(state, hit({ letter: 'E', score: 2 }));
+      expect(state.run).toBe(2);
+      state = reduce(state, missed({ lives: null, level: 1 }));
+      expect(state.run).toBe(0);
+      expect(reduce(state, hit({ letter: 'I', score: 3 })).run).toBe(1);
+    });
+
     it('does nothing unless playing', () => {
       expect(reduce(idle, hit({ letter: 'A', score: 1 }))).toBe(idle);
       const onHold = reduce(playing(), paused());
@@ -115,6 +130,17 @@ describe('session slice', () => {
     it('does nothing unless playing', () => {
       const onHold = reduce(playing(), paused());
       expect(reduce(onHold, missed({ lives: 4, level: 1 }))).toBe(onHold);
+    });
+  });
+
+  describe('stickers', () => {
+    it('keeps the stickers earned this game, through its game over, and starts over with a new game', () => {
+      let state = reduce(playing('challenge'), stickerEarned({ sticker: 'sol', reason: 'run' }));
+      state = reduce(state, gameOver({ mode: 'challenge', score: 40 }));
+      state = reduce(state, stickerEarned({ sticker: 'estrella', reason: 'best' }));
+      expect(state.stickers).toEqual(['sol', 'estrella']);
+      expect(reduce(state, started('challenge')).stickers).toEqual([]);
+      expect(reduce(idle, stickerEarned({ sticker: 'sol', reason: 'run' }))).toBe(idle);
     });
   });
 
@@ -232,6 +258,8 @@ describe('session slice', () => {
         calmDowns: 0,
         pauseReason: null,
         idlePauses: 0,
+        run: 0,
+        stickers: [],
         tapMode: false,
       });
     });

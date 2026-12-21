@@ -182,6 +182,9 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
       voice says it. Nothing stutters on the first one.
 - [ ] Gold keys: a letter caught 30 times turns its key gold, with a shine.
       Setup's Teclas de oro row lists the gold letters and starts them over.
+- [ ] Stickers: 30 hits in a row, a level-up or a new best earns one, which
+      pops in at the top. "Mis calcomanías" on the title screen opens the
+      book; tapping a sticker wiggles it and says its name.
 - [ ] The keyboard hint lights the key of the lowest letter. At higher levels it
       lights later, then not at all, and two misses in a row light it at once.
 - [ ] Sound: the pop, bonk, boop, level-up jingle, the coquí's song at a cheer
