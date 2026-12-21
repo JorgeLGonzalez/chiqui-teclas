@@ -1,5 +1,6 @@
 import { AUTO, Core, Game, Scale, Sound } from 'phaser';
 import { runningGate, sleepingGate } from '../audio/soundGate.ts';
+import { sharedAudioContext } from '../audio/audioContext.ts';
 import { audioUnlock, webAudioUnlocker } from '../audio/unlock.ts';
 import { LOOK, SOUND_GATE } from '../config.ts';
 import type { SfxMode } from '../logic/runParams.ts';
@@ -36,14 +37,23 @@ function deviceSize(parent: HTMLElement) {
  * changes; the scene lays everything out again from fractions of the screen.
  *
  * `sfx` (`?sfx=`, SPEC: Debug, Audio switches) is how sound effects play:
- * through Web Audio asleep between effects (`idle`, the default), Web Audio
- * always awake (`webaudio`), audio elements (`html5`), or not at all (`off`:
- * no audio context).
+ * through Web Audio always awake (`webaudio`, the default), Web Audio asleep
+ * between effects (`idle`), audio elements (`html5`), or not at all (`off`).
+ * Web Audio is the page's shared context, which the recorded voice plays
+ * through too.
  */
+/** Phaser's audio for a sound mode: none, audio elements, or the page's shared Web Audio context. */
+function audioConfig(sfx: SfxMode) {
+  if (sfx === 'off') return { noAudio: true };
+  if (sfx === 'html5') return { disableWebAudio: true };
+  const context = sharedAudioContext();
+  return context === null ? {} : { context };
+}
+
 export function createGame(
   parent: HTMLElement,
   bus: EventBus,
-  { sfx = 'idle' }: { sfx?: SfxMode } = {},
+  { sfx = 'webaudio' }: { sfx?: SfxMode } = {},
 ): MountedGame {
   const context = (): AudioContext | null =>
     game.sound instanceof Sound.WebAudioSoundManager ? game.sound.context : null;
@@ -75,7 +85,7 @@ export function createGame(
     backgroundColor: LOOK.sky,
     scale: { mode: Scale.NONE, width: initial.width, height: initial.height, zoom: initial.zoom },
     scene: [scene],
-    ...(sfx === 'off' ? { audio: { noAudio: true } } : sfx === 'html5' ? { audio: { disableWebAudio: true } } : {}),
+    audio: audioConfig(sfx),
   });
 
   // The first key press, click or tap lets the sound effects play (SPEC: Audio).

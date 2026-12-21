@@ -1,0 +1,70 @@
+/**
+ * The recorded voice (SPEC: Audio, Spoken letters): one short clip for each
+ * thing the game says, in each language, in `public/voice/`. Playing clips
+ * through Web Audio, the same audio as the sound effects, instead of the
+ * browser's speech keeps the iPad from switching between the two, which froze
+ * it and dropped words (issue #52).
+ *
+ * The clips are made on a Mac by `scripts/make-voice.ts` (`npm run voice`),
+ * with the system voices named here, until people record them: a recording
+ * dropped in under the same file name takes a clip's place, with no code
+ * change. A test checks that every clip listed here has its file.
+ */
+import { LETTER_NAMES, voiceSample, type Language } from '../logic/letterNames.ts';
+import type { Letter } from '../logic/letters.ts';
+import { CHEER_KEYS, STRINGS, type StringKey } from '../ui/strings.ts';
+
+/** The voice that made a language's clips, as Setup lists it. */
+export const CLIP_VOICES: Readonly<Record<Language, { readonly name: string; readonly lang: string }>> = {
+  es: { name: 'Mónica', lang: 'es-ES' },
+  en: { name: 'Samantha', lang: 'en-US' },
+};
+
+export interface VoiceClip {
+  readonly language: Language;
+  /** The file's name without its extension, such as `letter-b` or `cheer-star`. */
+  readonly key: string;
+  /** What the game asks the voice to say; the clip is found by it. */
+  readonly text: string;
+}
+
+/** The phrases from the string table the voice says, by clip key. */
+const PHRASES: readonly (readonly [string, StringKey])[] = [
+  ['press-space', 'pressSpaceToPlay'],
+  ['tap-to-play', 'tapToPlay'],
+  ['still-there', 'stillThere'],
+  ['slow-down', 'slowDown'],
+  ...Object.entries(CHEER_KEYS).map(([phrase, key]): readonly [string, StringKey] => [`cheer-${kebab(phrase)}`, key]),
+];
+
+function kebab(name: string): string {
+  return name.replace(/[A-Z]/g, (capital) => `-${capital.toLowerCase()}`);
+}
+
+function letterKey(letter: Letter): string {
+  return letter === 'Ñ' ? 'letter-enye' : `letter-${letter.toLowerCase()}`;
+}
+
+function clipsFor(language: Language): VoiceClip[] {
+  const letters = Object.entries(LETTER_NAMES[language]) as [Letter, string][];
+  return [
+    ...letters.map(([letter, text]) => ({ language, key: letterKey(letter), text })),
+    ...PHRASES.map(([key, stringKey]) => ({ language, key, text: STRINGS[language][stringKey] })),
+    { language, key: 'sample', text: voiceSample(language) },
+  ];
+}
+
+/** Every clip, Spanish then English. */
+export const VOICE_CLIPS: readonly VoiceClip[] = [...clipsFor('es'), ...clipsFor('en')];
+
+/** A clip's file, under `public/voice/`. */
+export function clipFile(clip: Pick<VoiceClip, 'language' | 'key'>): string {
+  return `${clip.language}/${clip.key}.mp3`;
+}
+
+const byText = new Map(VOICE_CLIPS.map((clip) => [`${clip.language}|${clip.text}`, clip]));
+
+/** The clip that says `text` in `language`, or null if there is none. */
+export function findClip(language: Language, text: string): VoiceClip | null {
+  return byText.get(`${language}|${text}`) ?? null;
+}

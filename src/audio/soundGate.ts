@@ -1,13 +1,16 @@
 /**
  * Decides whether a sound effect may play now, and, in the `idle` mode of
- * `?sfx=` (the default; SPEC: Audio, Sound effects; Debug, Audio switches),
- * puts the Web Audio context to sleep between sound effects.
+ * `?sfx=` (the default with `?voice=tts`; SPEC: Debug, Audio switches),
+ * puts the Web Audio context to sleep between sound effects. It knows only
+ * the sound effects, so with the recorded voice, which shares the context,
+ * it can cut a clip short.
  *
  * Why: on the owner's iPad, while the game's Web Audio context is running,
  * every utterance of the voice ends with the page frozen for about 0.8 s, and
  * the next utterance often doesn't start (issue #52). With no Web Audio, none
  * of that happens. With the context suspended between sound effects, the
- * iPad neither freezes nor drops utterances, so that is the default.
+ * iPad neither freezes nor drops utterances. The recorded voice, which plays
+ * through Web Audio and never uses the browser's speech, made it unneeded.
  *
  * No Phaser here: the scene asks the gate, and `createGame` makes it.
  */
