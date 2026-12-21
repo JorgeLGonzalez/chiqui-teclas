@@ -35,7 +35,8 @@ Add `?seed=123` to replay the same game, `?speed=10` to speed it up, and
      caught it goes up a gentle level, and it steps back down after 3 misses in
      a row. **Reto** has 5 lives, gets faster, and keeps a best score.
    - **Niveles:** each game starts one level below the best your child has
-     reached in that mode on this device. **Volver al nivel 1** starts both
+     reached in that mode on this device, with a garden along the bottom
+     that grows a plant at each level. **Volver al nivel 1** starts both
      modes over.
    - **Letras:** all letters, the vowels, one keyboard row, or **Mi nombre**: type
      your child's name and only its letters fall.
@@ -172,6 +173,8 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
 - [ ] Misses bring clouds over the sun in the top-right corner and dim the sky;
       in Relajado 5 hits in a row blow one away, and in Reto it rains on the
       fifth, behind the game over screen.
+- [ ] The garden along the bottom has a plant per level and grows one at a
+      level-up; it fits above tap mode's keyboard in portrait and landscape.
 - [ ] The keyboard hint lights the key of the lowest letter. At higher levels it
       lights later, then not at all, and two misses in a row light it at once.
 - [ ] Sound: the pop, bonk, boop, level-up chime and game-over sound all play,

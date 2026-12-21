@@ -310,6 +310,50 @@ export const WEATHER = {
 } as const;
 
 /**
+ * The garden along the bottom of the play area (SPEC: Rewards, Garden): one
+ * plant more for each level. The plants are drawn by `scripts/garden.ts`
+ * into `public/garden/`, in the order she grows them. Not in the spec's
+ * numbers; tunable.
+ */
+export const GARDEN = {
+  /**
+   * The plants, in order: level 1 has the first, level 2 the first two, and
+   * so on. `x` is where each stands, as a fraction of the width (kept whole on
+   * screen), and `heightOfBand` its height as a multiple of the garden's band.
+   * Taller plants stand behind shorter ones.
+   */
+  plants: [
+    { name: 'helecho', x: 0.46, heightOfBand: 0.75 },
+    { name: 'bromelia', x: 0.6, heightOfBand: 0.8 },
+    { name: 'amapola', x: 0.31, heightOfBand: 0.8 },
+    { name: 'trinitaria', x: 0.74, heightOfBand: 0.72 },
+    { name: 'florDeMaga', x: 0.17, heightOfBand: 0.95 },
+    { name: 'heliconia', x: 0.87, heightOfBand: 1 },
+    { name: 'platano', x: 0.04, heightOfBand: 1.12 },
+    { name: 'palma', x: 0.97, heightOfBand: 1.3 },
+  ],
+  /** The band's height: this share of the play area's height, but no more than this share of the screen's shorter side. */
+  bandOfPlayHeight: 0.16,
+  bandOfShorterSide: 0.2,
+  /** The grass along the bottom, as a share of the band; plants stand this far into it. */
+  grassOfBand: 0.2,
+  plantedInGrass: 0.45,
+  grassColor: '#5fae4a',
+  /** The grass's outline, the letters' outline color, as a share of the grass's height. */
+  grassOutlineOfGrass: 0.12,
+  /** Each picture is drawn at this many pixels per unit of its SVG, so it stays sharp when scaled down. */
+  textureScale: 2,
+  /** A new plant grows from nothing over this long (with reduced motion it fades in over `fadeMs`). */
+  growMs: 900,
+  /** A plant lost to a level drop shrinks away over this long (with reduced motion it fades out). */
+  shrinkMs: 500,
+  fadeMs: 600,
+  /** Under the clouds, plants droop by up to this share of their height, and darken toward `dimTint`. */
+  droop: 0.08,
+  dimTint: '#b8c4b0',
+} as const;
+
+/**
  * The cheer (SPEC: Rewards, Cheer every 10 hits). `hitsPerCheer` is in the
  * spec, and `config.test.ts` checks it against it. The look is not in the
  * spec; tunable.

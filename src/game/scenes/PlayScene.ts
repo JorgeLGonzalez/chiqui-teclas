@@ -12,6 +12,7 @@ import { burstCenter, type KeepOut, type Point } from '../../logic/starBurst';
 import { Round, type FallingLetter, type RoundEvent } from '../../logic/round';
 import { SUNNY } from '../../logic/weather';
 import type { EventBus, GameSetup } from '../bus';
+import { Garden, loadGarden } from '../garden';
 import { reducedMotion, Sky } from '../sky';
 
 /**
@@ -44,6 +45,11 @@ import { reducedMotion, Sky } from '../sky';
  * The weather (SPEC: Rewards, Weather): the round's clouds, dimming sky and
  * rain are drawn behind the letters by a `Sky`, and each change goes out on
  * the bus as `weather`.
+ *
+ * The garden (SPEC: Rewards, Garden): grass along the bottom of the play
+ * area and a plant for each level, drawn behind the letters by a `Garden`.
+ * It grows a plant at each level-up, loses one at a level drop, and droops
+ * under the clouds.
  *
  * Key mashing (SPEC: Mechanics, Key mashing): the round notices it and
  * starts a calm down, when keys and taps do nothing; the whoop plays, and
@@ -85,6 +91,8 @@ export class PlayScene extends Scene {
   readonly #drivers = new Map<Effect, Tweens.Tween>();
   /** The weather behind the letters; null before `create()`. */
   #sky: Sky | null = null;
+  /** The garden along the bottom; null before `create()`. */
+  #garden: Garden | null = null;
 
   /** Stops listening to the bus. */
   readonly #stopBus: () => void;
@@ -137,6 +145,7 @@ export class PlayScene extends Scene {
       // `instances`: the audio elements HTML5 audio (`?sfx=html5`) makes, to play one cue over itself.
       this.load.audio(cue, `${import.meta.env.BASE_URL}${file}`, { instances: 4 });
     }
+    loadGarden(this);
   }
 
   create() {
@@ -148,8 +157,12 @@ export class PlayScene extends Scene {
     const onKeyDown = (event: KeyboardEvent) => this.#onKeyDown(event);
     window.addEventListener('keydown', onKeyDown);
     this.#sky = new Sky(this, () => this.#playLayout().playHeight);
+    this.#garden = new Garden(this, () => this.#playLayout().playHeight);
+    // A game started before the scene was created (the bus keeps a start sent early) gets its garden now.
+    if (this.#round !== null) this.#garden.show(this.#round.progress.level, { grow: false });
     const onResize = () => {
       this.#sky?.layout();
+      this.#garden?.layout();
       this.#layout();
     };
     this.scale.on('resize', onResize);
@@ -208,6 +221,7 @@ export class PlayScene extends Scene {
     return {
       letters: () => this.#round?.letters ?? [],
       weather: () => this.#round?.weather ?? SUNNY,
+      garden: () => this.#garden?.plants() ?? [],
       holdClock: (held) => {
         this.#clockHeld = held;
       },
@@ -237,6 +251,8 @@ export class PlayScene extends Scene {
       startLevel: setup.startLevel,
       hintFades: setup.hintFades,
     });
+    this.#garden?.reset();
+    this.#garden?.show(setup.startLevel, { grow: false });
     this.#paused = false;
     this.#accumulator = 0;
   }
@@ -285,6 +301,8 @@ export class PlayScene extends Scene {
         case 'miss':
           this.#flash(event.letter);
           this.#play('bonk');
+          // In Relajado, a miss can drop a level, and a plant with it.
+          this.#garden?.show(event.level);
           this.#bus.emit('miss', { letter: event.letter.letter, lives: event.lives, level: event.level });
           break;
         case 'wrongKey':
@@ -294,6 +312,7 @@ export class PlayScene extends Scene {
         case 'levelUp':
           this.#play('chime');
           chimed = true;
+          this.#garden?.show(event.level);
           this.#bus.emit('levelUp', { mode: event.mode, level: event.level });
           break;
         case 'cheer':
@@ -322,6 +341,7 @@ export class PlayScene extends Scene {
           break;
         case 'weather':
           this.#sky?.show(event);
+          this.#garden?.weather(event.clouds);
           this.#bus.emit('weather', { clouds: event.clouds, raining: event.raining });
           break;
         case 'targetChanged':
@@ -604,6 +624,7 @@ export class PlayScene extends Scene {
   #quit() {
     this.#clearTexts();
     this.#sky?.reset();
+    this.#garden?.reset();
     this.#round = null;
     this.#paused = false;
     this.#accumulator = 0;

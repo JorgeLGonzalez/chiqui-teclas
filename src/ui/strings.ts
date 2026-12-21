@@ -92,6 +92,7 @@ const es = {
   // HUD and game over
   pause: 'Pausar',
   score: 'Puntos',
+  level: 'Nivel',
   lives: 'Vidas',
   gameOver: 'Fin del juego',
   bestScore: 'Mejor puntuación',
@@ -193,6 +194,7 @@ const en: Strings = {
 
   pause: 'Pause',
   score: 'Score',
+  level: 'Level',
   lives: 'Lives',
   gameOver: 'Game over',
   bestScore: 'Best score',

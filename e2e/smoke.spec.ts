@@ -334,16 +334,18 @@ test('the hint fades with the level: lit late at level 4, lit at once after 2 mi
   await expect(page.locator('.keyboard-hint')).toHaveCount(0);
 });
 
-test('Relajado levels up every 50 hits, drops a level after 3 misses in a row (which pause it too), and the next game starts one below the best', async ({
+test('Relajado levels up every 50 hits, growing a plant, drops a level after 3 misses in a row (which pause it too), and the next game starts one below the best', async ({
   page,
 }) => {
   await startWithSettings(page, { mode: 'relaxed' });
+  await expect(page.getByTestId('hud-level')).toHaveText('Nivel 1');
 
   // Types every letter until 5 hits into level 3, then lets 3 fall in a row.
   const played = await page.evaluate(() => {
     const c = window.__chiqui;
     if (!c) throw new Error('No debug hook');
     const session = () => c.state().session;
+    const gardens = [c.garden()];
     const levelsSeen: number[] = [session().level];
     const scoreAtLevelUp: number[] = [];
     let hitsAtLevel3 = 0;
@@ -354,7 +356,10 @@ test('Relajado levels up every 50 hits, drops a level after 3 misses in a row (w
         window.dispatchEvent(new KeyboardEvent('keydown', { key: letter.letter }));
         const after = session();
         if (after.score > before.score && before.level === 3) hitsAtLevel3 += 1;
-        if (after.level > before.level) scoreAtLevelUp.push(after.score);
+        if (after.level > before.level) {
+          scoreAtLevelUp.push(after.score);
+          gardens.push(c.garden());
+        }
         if (!levelsSeen.includes(after.level)) levelsSeen.push(after.level);
       }
     }
@@ -368,7 +373,17 @@ test('Relajado levels up every 50 hits, drops a level after 3 misses in a row (w
         if (event.name === 'idlePause') idleAfterMisses.push(levelAfterMiss.length);
       }
     }
-    return { levelsSeen, scoreAtLevelUp, top, levelAfterMiss, idleAfterMisses, end: session(), best: c.state().levels };
+    gardens.push(c.garden());
+    return {
+      levelsSeen,
+      scoreAtLevelUp,
+      top,
+      levelAfterMiss,
+      idleAfterMisses,
+      end: session(),
+      best: c.state().levels,
+      gardens,
+    };
   });
 
   expect(played.levelsSeen).toEqual([1, 2, 3]);
@@ -379,6 +394,14 @@ test('Relajado levels up every 50 hits, drops a level after 3 misses in a row (w
   // Three letters in a row untouched is also nobody playing: the game pauses itself, on the third.
   expect(played.idleAfterMisses).toEqual([3]);
   expect(played.end).toMatchObject({ status: 'paused', pauseReason: 'idle', level: 2, misses: 3, lives: null });
+  // The garden has a plant per level: one at the start, one more at each level-up, and one less after the drop.
+  expect(played.gardens).toEqual([
+    ['helecho'],
+    ['helecho', 'bromelia'],
+    ['helecho', 'bromelia', 'amapola'],
+    ['helecho', 'bromelia'],
+  ]);
+  await expect(page.getByTestId('hud-level')).toHaveText('Nivel 2');
   // The best level stays at 3 through the drop, and is saved.
   expect(played.best).toEqual({ relaxed: 3, challenge: 1 });
   expect(await page.evaluate(() => localStorage.getItem('chiqui-teclas:levels'))).toBe(
@@ -390,6 +413,7 @@ test('Relajado levels up every 50 hits, drops a level after 3 misses in a row (w
   await expect(page.locator('.title-screen')).toBeVisible();
   await page.keyboard.press('Space');
   await expect.poll(() => session(page)).toMatchObject({ status: 'playing', mode: 'relaxed', level: 2 });
+  await expect.poll(() => page.evaluate(() => window.__chiqui?.garden())).toEqual(['helecho', 'bromelia']);
 });
 
 test('Reto’s weather: a cloud per miss, rain on the fifth, and no hearts', async ({ page }) => {

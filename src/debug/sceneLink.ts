@@ -17,6 +17,8 @@ export interface DebuggableScene {
   letters(): readonly FallingLetter[];
   /** The game's weather; sunny when no game is running. */
   weather(): WeatherView;
+  /** The garden's plants, in the order she grew them; none when no game is running. */
+  garden(): readonly string[];
   /** While held, real frames don't move the game; only `advance()` does. */
   holdClock(held: boolean): void;
   /**

@@ -283,6 +283,11 @@
   font-size: 0.6em;
 }
 
+.hud-level {
+  font-size: 0.5em;
+  opacity: 0.9;
+}
+
 /* Tap mode's pause button, since there's no Esc to press: top right, where Title's gear is. */
 .pause-button {
   right: 16px;

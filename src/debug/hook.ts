@@ -21,6 +21,8 @@
  *   fraction of the width) or at a random free spot.
  * - `weather()`: the cloud count and whether it's raining; sunny before a
  *   game starts.
+ * - `garden()`: the garden's plants, in the order she grew them (one per
+ *   level); none before a game starts.
  * - `tap(char)`: in tap mode, taps that letter's key on the keyboard hint as
  *   a finger would (a touch `pointerdown`, then `pointerup`), and returns the
  *   bus events it caused. It throws when no tap keyboard is on screen.
@@ -61,6 +63,7 @@ export interface ChiquiDebug {
   step(ms: number): DebugEvent[];
   spawn(char: string, x?: number): DebugLetter;
   weather(): WeatherView;
+  garden(): string[];
   tap(char: string): DebugEvent[];
   longFrames(): LongFrame[];
 }
@@ -133,6 +136,9 @@ export function createDebugHook({ bus, store, link, write, tapKey, frames }: Deb
     weather() {
       const { clouds, raining } = link.current()?.weather() ?? SUNNY;
       return { clouds, raining };
+    },
+    garden() {
+      return [...(link.current()?.garden() ?? [])];
     },
     tap(char) {
       const letter = toLetter(char);

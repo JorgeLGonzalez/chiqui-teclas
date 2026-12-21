@@ -11,6 +11,15 @@ is bundled next to the font files in `public/fonts/andika/OFL.txt`.
 The site ships SIL's own unmodified web fonts (`Andika-Regular.woff2` and
 `Andika-Bold.woff2`) from the official release.
 
+## Garden
+
+The garden's eight plants in `public/garden/` (a fern, a bromeliad, a
+hibiscus, a bougainvillea, a flor de maga, a heliconia, a banana plant and a
+coconut palm) were drawn for this game as SVG shapes in code, by
+`scripts/garden.ts` (`npm run garden` writes them). No clip art, stock
+images or generated images went into them. They are part of the game and
+under its license (`LICENSE.md`).
+
 ## Sound effects
 
 The six sound effects in `public/sounds/` were synthesized for this game
