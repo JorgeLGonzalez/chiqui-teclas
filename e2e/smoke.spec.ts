@@ -242,6 +242,98 @@ test('the keyboard hint follows Setup: no Ñ by default, and none at all when it
   await expect(page.locator('.keyboard-hint')).toHaveCount(0);
 });
 
+test('the hint fades with the level: lit late at level 4, lit at once after 2 misses, one row at 6, none at 7', async ({
+  page,
+}) => {
+  // Reto's best is 5, so the game starts at level 4: the key lights three quarters of the way down.
+  await page.addInitScript(() => {
+    localStorage.setItem('chiqui-teclas:levels', JSON.stringify({ relaxed: 1, challenge: 5 }));
+  });
+  await startWithSettings(page, { mode: 'challenge' });
+
+  const played = await page.evaluate(async () => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    const litKey = () => document.querySelector<HTMLElement>('.keyboard-hint [data-lit]')?.dataset.key ?? null;
+    const lowest = () => [...c.letters()].sort((a, b) => b.y - a.y)[0];
+    /** Waits for React to show `want` as the lit key (or none), and says whether it did. */
+    const shows = async (want: string | null) => {
+      for (let i = 0; i < 50 && litKey() !== want; i++) await new Promise((r) => setTimeout(r, 10));
+      return litKey() === want;
+    };
+    const level = c.state().session.level;
+    const mismatches: string[] = [];
+    let unlit = 0;
+    let lit = 0;
+    // Catches each letter late, at 85% of the way down, checking the lit key at every step.
+    for (let t = 0; t < 12_000; t += 100) {
+      c.step(100);
+      const low = lowest();
+      const want = low !== undefined && low.y >= 0.75 ? low.letter : null;
+      if (!(await shows(want))) mismatches.push(`y ${low?.y.toFixed(2)}: lit ${litKey()}, want ${want}`);
+      if (low !== undefined && want === null) unlit += 1;
+      if (want !== null) lit += 1;
+      if (low !== undefined && low.y >= 0.85) window.dispatchEvent(new KeyboardEvent('keydown', { key: low.letter }));
+    }
+    // Now lets letters fall: after two in a row, the key lights at once, near the top.
+    let misses = 0;
+    for (let t = 0; t < 20_000 && misses < 2; t += 100) {
+      misses += c.step(100).filter((e) => e.name === 'miss').length;
+    }
+    let helped: { y: number; ok: boolean } | null = null;
+    for (let t = 0; t < 5_000 && helped === null; t += 100) {
+      c.step(100);
+      const low = lowest();
+      if (low !== undefined && low.y < 0.5) helped = { y: low.y, ok: await shows(low.letter) };
+    }
+    return { level, mismatches, unlit, lit, misses, helped };
+  });
+
+  expect(played.level).toBe(4);
+  expect(played.mismatches).toEqual([]);
+  expect(played.unlit).toBeGreaterThan(10);
+  expect(played.lit).toBeGreaterThan(3);
+  expect(played.misses).toBe(2);
+  expect(played.helped).toMatchObject({ ok: true });
+
+  // Level 6, from a best of 7: only the lowest letter's row shows.
+  await page.addInitScript(() => {
+    localStorage.setItem('chiqui-teclas:levels', JSON.stringify({ relaxed: 1, challenge: 7 }));
+  });
+  await startWithSettings(page, { mode: 'challenge' });
+  const rows = await page.evaluate(async () => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    const shown = () =>
+      [...document.querySelectorAll<HTMLElement>('.keyboard-hint .key:not([data-hidden])')]
+        .map((k) => k.dataset.key ?? '')
+        .join('');
+    const results: { level: number; lowest: string | null; shown: string }[] = [];
+    for (let t = 0; t < 3_000; t += 300) {
+      c.step(300);
+      const low = [...c.letters()].sort((a, b) => b.y - a.y)[0];
+      await new Promise((r) => setTimeout(r, 50));
+      results.push({ level: c.state().session.level, lowest: low?.letter ?? null, shown: shown() });
+    }
+    return results;
+  });
+  const keyRows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+  expect(rows.length).toBeGreaterThan(5);
+  for (const { level, lowest, shown } of rows) {
+    expect(level).toBe(6);
+    expect(shown).toBe(lowest === null ? '' : (keyRows.find((row) => row.includes(lowest)) ?? 'no row'));
+  }
+
+  // Level 7, from a best of 8: no keyboard at all, and its space goes to the play area.
+  await page.addInitScript(() => {
+    localStorage.setItem('chiqui-teclas:levels', JSON.stringify({ relaxed: 1, challenge: 8 }));
+  });
+  await startWithSettings(page, { mode: 'challenge' });
+  expect(await session(page)).toMatchObject({ level: 7, keyboard: 'none' });
+  await page.evaluate(() => window.__chiqui?.step(500));
+  await expect(page.locator('.keyboard-hint')).toHaveCount(0);
+});
+
 test('Relajado levels up every 50 hits, drops a level after 3 misses in a row (which pause it too), and the next game starts one below the best', async ({
   page,
 }) => {

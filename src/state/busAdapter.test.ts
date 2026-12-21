@@ -61,7 +61,7 @@ describe('bus adapter', () => {
   it('leaves targetChanged on the bus', () => {
     const { bus, store } = setUp();
     const before = store.getState();
-    bus.emit('targetChanged', { letter: 'A', color: '#ff4a4a' });
+    bus.emit('targetChanged', { letter: 'A', color: '#ff4a4a', lit: true, help: false });
     expect(store.getState()).toBe(before);
   });
 

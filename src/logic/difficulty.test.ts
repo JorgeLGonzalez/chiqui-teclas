@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { FALLING, LEVEL_UP, LEVELS, type Mode } from '../config';
+import { FALLING, LEVEL_UP, LEVELS, type HintKeys, type Mode } from '../config';
 import { difficulty, letterFallSpeed, startingLevel } from './difficulty';
 import { createRandom } from './random';
 
 const MODE_NAMES: readonly Mode[] = ['relaxed', 'challenge'];
+const KEYS_ORDER: readonly HintKeys[] = ['all', 'row', 'none'];
 
 describe('difficulty', () => {
   it.each(MODE_NAMES)('uses each row of the %s level table for its level', (mode) => {
@@ -13,6 +14,8 @@ describe('difficulty', () => {
         spawnGapSeconds: row.spawnGapSeconds,
         maxLetters: row.maxLetters,
         speedSpread: row.speedSpread,
+        hintLight: row.hintLight,
+        hintKeys: row.hintKeys,
       });
     });
   });
@@ -32,6 +35,9 @@ describe('difficulty', () => {
       expect(current.spawnGapSeconds).toBeLessThanOrEqual(previous.spawnGapSeconds);
       expect(current.maxLetters).toBeGreaterThanOrEqual(previous.maxLetters);
       expect(current.speedSpread).toBeGreaterThanOrEqual(previous.speedSpread);
+      // The hint never helps more: it lights no sooner, and shows no more keys.
+      expect(current.hintLight ?? Infinity).toBeGreaterThanOrEqual(previous.hintLight ?? Infinity);
+      expect(KEYS_ORDER.indexOf(current.hintKeys)).toBeGreaterThanOrEqual(KEYS_ORDER.indexOf(previous.hintKeys));
       previous = current;
     }
   });

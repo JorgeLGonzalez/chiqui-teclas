@@ -3,7 +3,7 @@
  * starts at (SPEC: Mechanics, Falling and Leveling up; Modes).
  * Pure: no Phaser, React or DOM. All randomness comes from the `Random` passed in.
  */
-import { FALLING, LEVEL_UP, LEVELS, type Mode } from '../config';
+import { FALLING, LEVEL_UP, LEVELS, type HintKeys, type Mode } from '../config';
 import type { Random } from './random';
 
 export interface Difficulty {
@@ -15,6 +15,10 @@ export interface Difficulty {
   readonly maxLetters: number;
   /** How much each letter's speed varies around the base (`LevelConfig.speedSpread`). */
   readonly speedSpread: number;
+  /** When the hint lights the lowest letter's key, as a fraction of its fall, or null for never (`LevelConfig.hintLight`). */
+  readonly hintLight: number | null;
+  /** How much of the hint a physical keyboard shows (`LevelConfig.hintKeys`). */
+  readonly hintKeys: HintKeys;
 }
 
 /** The fastest any letter may fall, in screen heights per second. */
@@ -44,6 +48,8 @@ export function difficulty(mode: Mode, level: number): Difficulty {
     spawnGapSeconds: row.spawnGapSeconds,
     maxLetters: row.maxLetters,
     speedSpread: row.speedSpread,
+    hintLight: row.hintLight,
+    hintKeys: row.hintKeys,
   };
 }
 

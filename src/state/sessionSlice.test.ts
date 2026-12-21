@@ -27,6 +27,7 @@ describe('session slice', () => {
   it('starts idle, at level 1 with no score', () => {
     expect(idle).toEqual({
       status: 'idle',
+      keyboard: 'none',
       mode: 'relaxed',
       score: 0,
       lives: null,
@@ -44,6 +45,7 @@ describe('session slice', () => {
     it('starts a game with the mode’s lives', () => {
       expect(playing('challenge')).toEqual({
         status: 'playing',
+        keyboard: 'hint',
         mode: 'challenge',
         score: 0,
         lives: MODES.challenge.lives,
@@ -220,6 +222,7 @@ describe('session slice', () => {
       const onHold = reduce(reduce(playing('challenge'), hit({ score: 5 })), paused());
       expect(reduce(onHold, backToTitle())).toEqual({
         status: 'idle',
+        keyboard: 'none',
         mode: 'challenge',
         score: 0,
         lives: MODES.challenge.lives,

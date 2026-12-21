@@ -7,7 +7,7 @@
  * No React here, so it can be unit-tested with a plain store and bus.
  */
 import type { EventBus } from '../game/bus';
-import { startingLevel } from '../logic/difficulty';
+import { difficulty, startingLevel } from '../logic/difficulty';
 import { keyboardKind } from '../logic/layout';
 import type { RunParams } from '../logic/runParams';
 import { selectTapMode } from '../state/deviceSlice';
@@ -40,14 +40,16 @@ export function createGameControl(
       // Tap mode is decided now and kept for the whole game.
       const tapMode = selectTapMode(state);
       const startLevel = startingLevel(state.levels[settings.mode]);
-      store.dispatch(started(settings.mode, tapMode, startLevel));
+      const keyboard = keyboardKind(settings.keyboardHint, tapMode, difficulty(settings.mode, startLevel).hintKeys);
+      store.dispatch(started(settings.mode, tapMode, startLevel, keyboard));
       // The scene reads these settings once, now, and never the store.
       bus.emit('start', {
         mode: settings.mode,
         startLevel,
         letters: activeLetters(settings),
         letterCase: settings.letterCase,
-        keyboard: keyboardKind(settings.keyboardHint, tapMode),
+        keyboard,
+        hintFades: settings.keyboardHint !== 'always',
         sound: settings.sound,
         seed: run.seed,
         speed: run.speed,

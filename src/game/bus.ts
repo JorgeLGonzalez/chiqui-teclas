@@ -28,6 +28,8 @@ export interface GameSetup {
    * the bigger keyboard of tap mode. The play area ends above the space it takes.
    */
   readonly keyboard: KeyboardKind;
+  /** Whether the keyboard hint's help fades with the level; false for Setup's "Always lit". */
+  readonly hintFades: boolean;
   /** Whether sound effects play (the Setup's sound setting). */
   readonly sound: boolean;
   /** Seeds the game's random generator (`?seed=`). */

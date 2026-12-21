@@ -16,7 +16,7 @@ function round(
   rewards: Random = rewardsRandom(seed),
   startLevel = 1,
 ): Round {
-  return new Round(createRandom(seed), mode, letters, rewards, startLevel);
+  return new Round(createRandom(seed), mode, letters, rewards, { startLevel });
 }
 
 /** Steps on the fixed clock for `seconds`, collecting every event. */
@@ -51,7 +51,8 @@ describe('Round', () => {
     const [letter] = r.letters;
     expect(VOWELS).toContain(letter?.letter);
     expect(letter?.y).toBe(0);
-    expect(events[1]).toEqual({ type: 'targetChanged', letter: letter?.letter, color: letter?.color });
+    // Level 1 lights the key at once.
+    expect(events[1]).toEqual({ type: 'targetChanged', letter: letter?.letter, color: letter?.color, lit: true, help: false });
   });
 
   it('keeps positions as fractions of the play area', () => {
@@ -90,9 +91,73 @@ describe('Round', () => {
     const r = round('relaxed', ['A']);
     const events = run(r, 60);
     const spawned = events.filter((e) => e.type === 'spawned');
-    const targets = events.filter((e) => e.type === 'targetChanged' && e.letter !== null);
+    // Each letter falls untouched, so the hint's help comes and goes too; only new letters are checked here.
+    const targets = events.flatMap((e) =>
+      e.type === 'targetChanged' && e.letter !== null ? [{ letter: e.letter, color: e.color, lit: e.lit }] : [],
+    );
     expect(spawned.length).toBeGreaterThan(2);
-    expect(targets).toEqual(spawned.map((e) => ({ type: 'targetChanged', letter: 'A', color: e.letter.color })));
+    expect(targets).toEqual(spawned.map((e) => ({ letter: 'A', color: e.letter.color, lit: true })));
+  });
+
+  describe('the keyboard hint', () => {
+    /** Steps until a letter is on screen, then returns its target event's `lit` at each step until it lands. */
+    function litWhileFalling(r: Round): { y: number; lit: boolean }[] {
+      const seen: { y: number; lit: boolean }[] = [];
+      let lit = false;
+      for (let t = 0; t < 20 && seen.length < 400; t += CLOCK.stepSeconds) {
+        for (const e of r.step(CLOCK.stepSeconds, WIDTH)) {
+          if (e.type === 'targetChanged') lit = e.lit;
+          if (e.type === 'miss') return seen;
+        }
+        const lowest = [...r.letters].sort((a, b) => b.y - a.y)[0];
+        if (lowest !== undefined) seen.push({ y: lowest.y, lit });
+      }
+      return seen;
+    }
+
+    it('lights the key only once the letter is past the level’s line', () => {
+      // Reto level 4 lights at three quarters of the way down.
+      const seen = litWhileFalling(round('challenge', ['A'], 1, rewardsRandom(1), 4));
+      expect(seen.some((s) => s.lit)).toBe(true);
+      for (const s of seen) expect(s.lit).toBe(s.y >= 0.75);
+    });
+
+    it('never lights it at a level with no lighting', () => {
+      const seen = litWhileFalling(round('challenge', ['A'], 1, rewardsRandom(1), 5));
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.every((s) => !s.lit)).toBe(true);
+    });
+
+    it('lights it at once at every level with "Always lit"', () => {
+      const r = new Round(createRandom(1), 'challenge', ['A'], rewardsRandom(1), { startLevel: 5, hintFades: false });
+      const seen = litWhileFalling(r);
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.every((s) => s.lit)).toBe(true);
+    });
+
+    it('helps after 2 misses in a row, lighting at once, and stops after 3 hits in a row', () => {
+      // Relajado level 6, which never lights the key on its own.
+      const r = round('relaxed', VOWELS, 1, rewardsRandom(1), 6);
+      const events: RoundEvent[] = [];
+      for (let t = 0; t < 60 && events.filter((e) => e.type === 'miss').length < 2; t += CLOCK.stepSeconds) {
+        events.push(...r.step(CLOCK.stepSeconds, WIDTH));
+      }
+      // The help comes on with the second miss, not before, and the lowest letter's key lights at once.
+      const secondMiss = events.map((e) => e.type).lastIndexOf('miss');
+      const helped = events.findIndex((e) => e.type === 'targetChanged' && e.help);
+      expect(helped).toBeGreaterThan(secondMiss);
+      const lowest = [...r.letters].sort((a, b) => b.y - a.y)[0];
+      const target = events.filter((e) => e.type === 'targetChanged').at(-1);
+      expect(target).toMatchObject({ letter: lowest?.letter ?? null, lit: lowest !== undefined, help: true });
+      // Three hits in a row end the help.
+      const after: RoundEvent[] = [];
+      for (let t = 0; t < 60 && r.progress.score < 3; t += CLOCK.stepSeconds) {
+        after.push(...r.step(CLOCK.stepSeconds, WIDTH), ...typeLowest(r));
+      }
+      expect(r.progress.score).toBe(3);
+      const last = after.filter((e) => e.type === 'targetChanged').at(-1);
+      expect(last).toMatchObject({ help: false });
+    });
   });
 
   describe('typing', () => {
@@ -106,7 +171,7 @@ describe('Round', () => {
       const { fancy } = rewardAfterHit(startRewards(), rewardsRandom(1));
       expect(events).toEqual([
         { type: 'hit', letter, score: 1, fancy },
-        { type: 'targetChanged', letter: null, color: null },
+        { type: 'targetChanged', letter: null, color: null, lit: false, help: false },
       ]);
       expect(r.letters).toEqual([]);
       expect(r.progress.score).toBe(1);
@@ -256,7 +321,8 @@ describe('Round', () => {
       expect(over).toEqual([{ type: 'gameOver', mode: 'challenge', score: 0 }]);
       expect(r.over).toBe(true);
       expect(r.letters).toEqual([]);
-      expect(events.at(-1)).toEqual({ type: 'targetChanged', letter: null, color: null });
+      // Misses in a row brought the hint's help on.
+      expect(events.at(-1)).toEqual({ type: 'targetChanged', letter: null, color: null, lit: false, help: true });
       expect(r.step(1, WIDTH)).toEqual([]);
       expect(r.type('A')).toEqual([]);
     });

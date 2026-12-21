@@ -54,14 +54,22 @@ describe('playLayout', () => {
 });
 
 describe('keyboardKind', () => {
-  it('is the tap keyboard in tap mode, even with the hint off', () => {
-    expect(keyboardKind(true, true)).toBe('tap');
-    expect(keyboardKind(false, true)).toBe('tap');
+  it('is the tap keyboard in tap mode, even with the hint off or a level with none', () => {
+    expect(keyboardKind('on', true)).toBe('tap');
+    expect(keyboardKind('off', true)).toBe('tap');
+    expect(keyboardKind('on', true, 'none')).toBe('tap');
   });
 
   it('follows the hint setting out of tap mode', () => {
-    expect(keyboardKind(true, false)).toBe('hint');
-    expect(keyboardKind(false, false)).toBe('none');
+    expect(keyboardKind('on', false)).toBe('hint');
+    expect(keyboardKind('always', false)).toBe('hint');
+    expect(keyboardKind('off', false)).toBe('none');
+  });
+
+  it('keeps no space for a hint that a game’s starting level doesn’t show, unless it’s always lit', () => {
+    expect(keyboardKind('on', false, 'none')).toBe('none');
+    expect(keyboardKind('on', false, 'row')).toBe('hint');
+    expect(keyboardKind('always', false, 'none')).toBe('hint');
   });
 });
 

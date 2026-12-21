@@ -13,6 +13,7 @@ import { DEFAULT_RECORDS, type RecordsState } from './recordsSlice';
 import {
   DEFAULT_SETTINGS,
   isUsableName,
+  type KeyboardHintSetting,
   type LetterCase,
   type LetterSetChoice,
   type SettingsState,
@@ -46,6 +47,7 @@ const LETTER_SETS = options<LetterSetChoice>({
 const MODES = options<Mode>({ relaxed: true, challenge: true });
 const VOICE_TIMINGS = options<VoiceTiming>({ off: true, onCatch: true });
 const TAP_MODES = options<TapModeSetting>({ auto: true, on: true, off: true });
+const KEYBOARD_HINTS = options<KeyboardHintSetting>({ off: true, on: true, always: true });
 
 function options<T extends string>(all: Readonly<Record<T, true>>): readonly T[] {
   return Object.keys(all) as T[];
@@ -127,7 +129,7 @@ export function loadSettings(storage: KeyValueStorage | null): SettingsState {
     voiceTiming: oneOf(VOICE_TIMINGS, saved.voiceTiming, d.voiceTiming),
     voice: voiceChoice(saved.voice),
     sound: bool(saved.sound, d.sound),
-    keyboardHint: bool(saved.keyboardHint, d.keyboardHint),
+    keyboardHint: keyboardHint(saved.keyboardHint, d.keyboardHint),
     tapMode: oneOf(TAP_MODES, saved.tapMode, d.tapMode),
     usageStats: bool(saved.usageStats, d.usageStats),
   };
@@ -157,4 +159,11 @@ export function loadLevels(storage: KeyValueStorage | null): LevelsState {
     relaxed: level(saved.relaxed, DEFAULT_LEVELS.relaxed),
     challenge: level(saved.challenge, DEFAULT_LEVELS.challenge),
   };
+}
+
+/** The keyboard hint setting; a saved true or false is from before "Always lit", and means on or off. */
+function keyboardHint(value: unknown, fallback: KeyboardHintSetting): KeyboardHintSetting {
+  if (value === true) return 'on';
+  if (value === false) return 'off';
+  return oneOf(KEYBOARD_HINTS, value, fallback);
 }

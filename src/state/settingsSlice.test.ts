@@ -32,7 +32,7 @@ describe('settings slice', () => {
       voiceTiming: 'onCatch',
       voice: { es: null, en: null },
       sound: true,
-      keyboardHint: true,
+      keyboardHint: 'on',
       tapMode: 'auto',
       usageStats: true,
     });
@@ -118,8 +118,10 @@ describe('settings slice', () => {
     expect(reduce(DEFAULT_SETTINGS, soundChanged(false)).sound).toBe(false);
   });
 
-  it('turns the keyboard hint off', () => {
-    expect(reduce(DEFAULT_SETTINGS, keyboardHintChanged(false)).keyboardHint).toBe(false);
+  it('sets the keyboard hint: on by default, off, or always lit', () => {
+    expect(DEFAULT_SETTINGS.keyboardHint).toBe('on');
+    expect(reduce(DEFAULT_SETTINGS, keyboardHintChanged('off')).keyboardHint).toBe('off');
+    expect(reduce(DEFAULT_SETTINGS, keyboardHintChanged('always')).keyboardHint).toBe('always');
   });
 });
 

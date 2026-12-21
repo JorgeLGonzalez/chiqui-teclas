@@ -31,15 +31,21 @@ Add `?seed=123` to replay the same game, `?speed=10` to speed it up, and
    Edge. Nothing to install and no account; settings stay in this browser.
 2. Tap the gear in the top-right corner to open **Ajustes** (Setup). Changes are
    saved as you make them:
-   - **Modo:** **Relajado** has no lives and never ends; the letters speed up a
-     little, but only to level 3, and slow back down after 3 misses in a row.
-     **Reto** has 5 lives and keeps a best score.
+   - **Modo:** **Relajado** has no lives and never ends; every 50 letters
+     caught it goes up a gentle level, and it steps back down after 3 misses in
+     a row. **Reto** has 5 lives, gets faster, and keeps a best score.
+   - **Niveles:** each game starts one level below the best your child has
+     reached in that mode on this device. **Volver al nivel 1** starts both
+     modes over.
    - **Letras:** all letters, the vowels, one keyboard row, or **Mi nombre**: type
      your child's name and only its letters fall.
    - **El teclado tiene Ñ:** turn it on if the keyboard has an Ñ key.
    - **Idioma** (Español or English) sets both the on-screen words and the voice.
-   - Uppercase or lowercase, when the voice speaks, the keyboard hint at the
-     bottom, and sound.
+   - **Teclado de ayuda** (the keyboard hint at the bottom): **Se va quitando**
+     (the default) helps less at each level: the key lights later, then not at
+     all, and in Reto the keys go away; two misses in a row bring the help
+     back. **Siempre** keeps the key lit at every level; **Apagado** hides it.
+   - Uppercase or lowercase, when the voice speaks, and sound.
    - **Qué voz:** voices differ by device. **Automático** picks a Latin
      American one if it can; if the letters don't sound right, choose another
      voice from the list and press **Probar** to hear a few letter names.
@@ -166,7 +172,8 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
 - [ ] Misses bring clouds over the sun in the top-right corner and dim the sky;
       in Relajado 5 hits in a row blow one away, and in Reto it rains on the
       fifth, behind the game over screen.
-- [ ] The keyboard hint lights the key of the lowest letter.
+- [ ] The keyboard hint lights the key of the lowest letter. At higher levels it
+      lights later, then not at all, and two misses in a row light it at once.
 - [ ] Sound: the pop, bonk, boop, level-up chime and game-over sound all play,
       softly, with no harsh buzzer. Turning **Sonido** off silences them.
 - [ ] Voice in Español: caught letters are spoken by their names (*bé*, *hache*,

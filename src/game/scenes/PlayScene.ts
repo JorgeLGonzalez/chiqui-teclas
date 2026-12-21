@@ -233,7 +233,10 @@ export class PlayScene extends Scene {
     this.#clearTexts();
     this.#sky?.reset();
     this.#setup = setup;
-    this.#round = new Round(createRandom(setup.seed), setup.mode, setup.letters, rewardsRandom(setup.seed), setup.startLevel);
+    this.#round = new Round(createRandom(setup.seed), setup.mode, setup.letters, rewardsRandom(setup.seed), {
+      startLevel: setup.startLevel,
+      hintFades: setup.hintFades,
+    });
     this.#paused = false;
     this.#accumulator = 0;
   }
@@ -324,7 +327,9 @@ export class PlayScene extends Scene {
         case 'targetChanged':
           this.#bus.emit(
             'targetChanged',
-            event.letter === null ? { letter: null, color: null } : { letter: event.letter, color: event.color },
+            event.letter === null
+              ? { letter: null, color: null, lit: false, help: event.help }
+              : { letter: event.letter, color: event.color, lit: event.lit, help: event.help },
           );
           break;
       }

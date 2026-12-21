@@ -3,6 +3,7 @@
  * Persisted to `localStorage` by the store's listener middleware.
  */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import type { KeyboardHintSetting } from '../logic/hint';
 import type { Mode } from '../config';
 import type { Language } from '../logic/letterNames';
 import { letterSet, nameLetters, type FixedLetterSet, type Letter } from '../logic/letters';
@@ -38,12 +39,18 @@ export interface SettingsState {
   readonly voiceTiming: VoiceTiming;
   readonly voice: VoiceChoice;
   readonly sound: boolean;
-  readonly keyboardHint: boolean;
+  /**
+   * The keyboard hint (SPEC: Mechanics, Keyboard hint): off; on, with its help
+   * fading as she levels up (the default); or always lit, at every level.
+   */
+  readonly keyboardHint: KeyboardHintSetting;
   /** Tap mode: Automatic, On or Off (SPEC: Input, Tap mode). */
   readonly tapMode: TapModeSetting;
   /** Whether usage rows go to the family's sheet (SPEC: Analytics). On by default. */
   readonly usageStats: boolean;
 }
+
+export type { KeyboardHintSetting };
 
 export const DEFAULT_SETTINGS: SettingsState = {
   language: 'es',
@@ -55,7 +62,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   voiceTiming: 'onCatch',
   voice: { es: null, en: null },
   sound: true,
-  keyboardHint: true,
+  keyboardHint: 'on',
   tapMode: 'auto',
   usageStats: true,
 };
@@ -118,7 +125,7 @@ export const settingsSlice = createSlice({
     soundChanged(state, action: PayloadAction<boolean>) {
       state.sound = action.payload;
     },
-    keyboardHintChanged(state, action: PayloadAction<boolean>) {
+    keyboardHintChanged(state, action: PayloadAction<KeyboardHintSetting>) {
       state.keyboardHint = action.payload;
     },
     tapModeChanged(state, action: PayloadAction<TapModeSetting>) {
