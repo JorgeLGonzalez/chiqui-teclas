@@ -4,7 +4,8 @@
  * (the scene uses device pixels, React CSS pixels); the results come back in
  * the same unit.
  */
-import { KEYBOARD_HINT_KEYS, KEYBOARD_HINT_SPACE, LETTER_SIZE, TAP_KEYBOARD, WEATHER } from '../config';
+import { KEYBOARD_HINT_KEYS, KEYBOARD_HINT_SPACE, LETTER_SIZE, TAP_KEYBOARD, WEATHER, type HintKeys } from '../config';
+import type { KeyboardHintSetting } from './hint';
 import { keyboardRows, keyboardWidth, type KeyRow } from './keyboard';
 import { sunPlace } from './weather';
 
@@ -15,9 +16,16 @@ import { sunPlace } from './weather';
 export type KeyboardKind = 'none' | 'hint' | 'tap';
 
 /** The keyboard a game shows: tap mode shows it even when Setup turned the hint off. */
-export function keyboardKind(keyboardHint: boolean, tapMode: boolean): KeyboardKind {
+export function keyboardKind(
+  keyboardHint: KeyboardHintSetting,
+  tapMode: boolean,
+  startKeys: HintKeys = 'all',
+): KeyboardKind {
   if (tapMode) return 'tap';
-  return keyboardHint ? 'hint' : 'none';
+  if (keyboardHint === 'off') return 'none';
+  // A game that starts at a level with no hint keeps no space for it; one that
+  // gets there by leveling up keeps the space, and the keys fade out.
+  return keyboardHint === 'on' && startKeys === 'none' ? 'none' : 'hint';
 }
 
 export interface PlayLayout {

@@ -35,7 +35,7 @@ const SAVED: SettingsState = {
   voiceTiming: 'off',
   voice: { es: 'Google español', en: null },
   sound: false,
-  keyboardHint: false,
+  keyboardHint: 'always',
   tapMode: 'on',
   usageStats: false,
 };
@@ -52,6 +52,12 @@ describe('loadSettings', () => {
   it('uses the defaults when nothing is saved or there is no storage', () => {
     expect(loadSettings(memoryStorage())).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings(null)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('reads a keyboard hint saved as on or off before "Always lit" came', () => {
+    expect(loadSettings(withSettings({ keyboardHint: true })).keyboardHint).toBe('on');
+    expect(loadSettings(withSettings({ keyboardHint: false })).keyboardHint).toBe('off');
+    expect(loadSettings(withSettings({ keyboardHint: 'sometimes' })).keyboardHint).toBe('on');
   });
 
   it('uses the defaults when storage throws', () => {

@@ -10,6 +10,7 @@
  */
 import { LOOK, type Mode } from '../config';
 import { difficulty, letterFallSpeed } from './difficulty';
+import { helpAfterHit, helpAfterMiss, isLit, lightLine, NO_HELP, type HintHelp } from './hint';
 import { letterMissed, nobodyPlaying, seen, type Idle } from './idle';
 import { matchLetter } from './input';
 import type { Letter } from './letters';
@@ -85,13 +86,31 @@ export type RoundEvent =
   | { readonly type: 'idle' }
   /** The weather changed: a cloud came or went, or the rain started (SPEC: Rewards, Weather). */
   | ({ readonly type: 'weather' } & WeatherView)
-  /** The lowest letter on screen changed (with its color, for the keyboard hint), or there is none. */
+  /**
+   * The lowest letter on screen changed (with its color, for the keyboard
+   * hint), or there is none; or its key lit up; or the hint's help came or went.
+   */
   | ({ readonly type: 'targetChanged' } & Target);
 
-/** The lowest letter on screen and its color, or nulls when there is none. */
-export type Target =
-  | { readonly letter: Letter; readonly color: string }
-  | { readonly letter: null; readonly color: null };
+/**
+ * The lowest letter on screen and its color, or nulls when there is none,
+ * for the keyboard hint (SPEC: Mechanics, Keyboard hint). `lit` is whether
+ * its key lights now, which can come only once it has fallen far enough at
+ * higher levels. `help` is the hint's safety net: every key shows and the
+ * key lights at once.
+ */
+export type Target = (
+  | { readonly letter: Letter; readonly color: string; readonly lit: boolean }
+  | { readonly letter: null; readonly color: null; readonly lit: false }
+) & { readonly help: boolean };
+
+/** How a round starts, beyond its mode and letters. */
+export interface RoundOptions {
+  /** The level the game starts at (`startingLevel()`); 1 by default. */
+  readonly startLevel?: number;
+  /** Whether the keyboard hint's help fades with the level; false for Setup's "Always lit". True by default. */
+  readonly hintFades?: boolean;
+}
 
 export class Round {
   readonly mode: Mode;
@@ -106,22 +125,33 @@ export class Round {
   #nextId = 1;
   /** Seconds since the last spawn. Starts high, so the first letter comes at once. */
   #sinceSpawn = Number.POSITIVE_INFINITY;
-  /** The id of the lowest letter on screen, or null when there is none. */
-  #targetId: number | null = null;
   /** Game seconds stepped so far: the clock key mashing is measured on. */
   #clock = 0;
   #mashing: Mashing = NOT_MASHING;
   /** Whether anyone is playing, on the same clock. */
   #idle: Idle = seen(0);
+  readonly #hintFades: boolean;
+  #help: HintHelp = NO_HELP;
+  /** What `targetChanged` last said, to send it again only when it changes. */
+  #target: { readonly id: number | null; readonly lit: boolean; readonly help: boolean } = {
+    id: null,
+    lit: false,
+    help: false,
+  };
 
   /**
    * @param random the letters' stream: which letter, spot, color and speed
    * @param activeSet the letters this game uses; must not be empty
    * @param rewardsRandom the rewards' own stream (`rewardsRandom()` from the
    *   game's seed); which phrase a cheer says, and which hits are fancy
-   * @param startLevel the level the game starts at (`startingLevel()`); 1 by default
    */
-  constructor(random: Random, mode: Mode, activeSet: readonly Letter[], rewardsRandom: Random, startLevel = 1) {
+  constructor(
+    random: Random,
+    mode: Mode,
+    activeSet: readonly Letter[],
+    rewardsRandom: Random,
+    { startLevel = 1, hintFades = true }: RoundOptions = {},
+  ) {
     if (activeSet.length === 0) {
       throw new RangeError('A round needs a non-empty letter set');
     }
@@ -130,6 +160,7 @@ export class Round {
     this.mode = mode;
     this.activeSet = activeSet;
     this.#progress = startProgress(mode, startLevel);
+    this.#hintFades = hintFades;
   }
 
   /** The letters on screen, in spawn order. */
@@ -190,6 +221,7 @@ export class Round {
       this.#progress = result.progress;
       events.push({ type: 'miss', letter, lives: result.progress.lives, level: result.progress.level });
       this.#idle = letterMissed(this.#idle);
+      this.#help = helpAfterMiss(this.#help);
       this.#changeWeather(weatherAfterMiss(this.mode, this.#weather), events);
       if (result.gameOver) {
         this.#letters = [];
@@ -246,6 +278,7 @@ export class Round {
     this.#remove(letter.id);
     const result = scoreHit(this.#progress);
     this.#progress = result.progress;
+    this.#help = helpAfterHit(this.#help);
     const reward = rewardAfterHit(this.#rewards, this.#rewardsRandom);
     this.#rewards = reward.rewards;
     const events: RoundEvent[] = [{ type: 'hit', letter, score: this.#progress.score, fancy: reward.fancy }];
@@ -370,8 +403,10 @@ export class Round {
   }
 
   /**
-   * Emits `targetChanged` when the lowest letter on screen is a different one.
-   * It goes by id, so a letter that falls again with a new color counts.
+   * Emits `targetChanged` when the lowest letter on screen is a different one,
+   * when its key lights up (it has fallen past the level's line), or when
+   * the hint's help comes or goes. It goes by id, so a letter that falls
+   * again with a new color counts.
    */
   #checkTarget(events: RoundEvent[]): void {
     let lowest: FallingLetter | undefined;
@@ -380,14 +415,19 @@ export class Round {
         lowest = letter;
       }
     }
+    const help = this.#help.helping;
+    const line = lightLine(difficulty(this.mode, this.#progress.level), this.#help, this.#hintFades);
     const id = lowest?.id ?? null;
-    if (id !== this.#targetId) {
-      this.#targetId = id;
-      events.push(
-        lowest === undefined
-          ? { type: 'targetChanged', letter: null, color: null }
-          : { type: 'targetChanged', letter: lowest.letter, color: lowest.color },
-      );
+    const lit = lowest !== undefined && isLit(lowest.y, line);
+    const last = this.#target;
+    if (id === last.id && lit === last.lit && help === last.help) {
+      return;
     }
+    this.#target = { id, lit, help };
+    events.push(
+      lowest === undefined
+        ? { type: 'targetChanged', letter: null, color: null, lit: false, help }
+        : { type: 'targetChanged', letter: lowest.letter, color: lowest.color, lit, help },
+    );
   }
 }

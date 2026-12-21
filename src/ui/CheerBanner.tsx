@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LOOK, REWARDS } from '../config';
 import type { EventBus } from '../game/bus';
-import { cheerBand, keyboardKind } from '../logic/layout';
+import { cheerBand } from '../logic/layout';
 import type { CheerPhrase } from '../logic/rewards';
 import { useAppSelector } from '../state/hooks';
 import { cheerText } from './strings';
@@ -64,12 +64,11 @@ export function CheerBanner({ bus }: { bus: EventBus }) {
   const layer = useRef<HTMLDivElement>(null);
   const size = useSize(layer);
   const language = useAppSelector((state) => state.settings.language);
-  const tapMode = useAppSelector((state) => state.session.tapMode);
-  const hintOn = useAppSelector((state) => state.settings.keyboardHint);
+  const keyboard = useAppSelector((state) => state.session.keyboard);
 
   const banner = (() => {
     if (shown === null || size === null || size.width <= 0 || size.height <= 0) return null;
-    const band = cheerBand(size.width, size.height, keyboardKind(hintOn, tapMode));
+    const band = cheerBand(size.width, size.height, keyboard);
     const fontSize = Math.min(
       Math.min(size.width, size.height) * REWARDS.bannerOfShorterSide,
       (band.bottom - band.top) * REWARDS.bannerOfBand,

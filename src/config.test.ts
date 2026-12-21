@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import spec from '../SPEC.md?raw';
-import { FALLING, LEVEL_UP, LEVELS, LOOK, MASHING, MODES, REWARDS, WEATHER, type Mode } from './config';
+import { FALLING, HINT, LEVEL_UP, LEVELS, LOOK, MASHING, MODES, REWARDS, WEATHER, type Mode } from './config';
 
 /** The text of a `###` section of SPEC.md, up to the next heading. */
 function section(heading: string): string {
@@ -172,8 +172,8 @@ describe('config matches key mashing in SPEC.md', () => {
   });
 });
 
-/** The rows of the level table under `**<name>**` in the Levels section, as numbers. */
-function levelTable(name: string): number[][] {
+/** The cells of each row of the level table under `**<name>**` in the Levels section. */
+function levelTable(name: string): string[][] {
   const levels = section('Levels');
   const start = levels.indexOf(`\n**${name}**\n`);
   expect(start, `the Levels section has a **${name}** table`).toBeGreaterThanOrEqual(0);
@@ -186,8 +186,15 @@ function levelTable(name: string): number[][] {
       line
         .split('|')
         .slice(1, -1)
-        .map((cell) => firstNumber(cell)),
+        .map((cell) => cell.trim()),
     );
+}
+
+/** A Key lights cell: "at once" is 0, "never" is null, and "25% down" is 0.25. */
+function keyLights(cell: string): number | null {
+  if (cell === 'at once') return 0;
+  if (cell === 'never') return null;
+  return capture(/^(\d+)% down$/, cell) / 100;
 }
 
 describe('config matches the level tables in SPEC.md', () => {
@@ -199,15 +206,23 @@ describe('config matches the level tables in SPEC.md', () => {
   it.each(tables)('has %s’s table row for row', (mode, name) => {
     const rows = levelTable(name);
     expect(rows).toHaveLength(LEVELS[mode].length);
-    rows.forEach(([level, fall, gap, most, spread], index) => {
-      expect(level).toBe(index + 1);
+    rows.forEach(([level = '', fall = '', gap = '', most = '', spread = '', lights = '', keys = ''], index) => {
+      expect(firstNumber(level)).toBe(index + 1);
       expect(LEVELS[mode][index]).toEqual({
-        fallSeconds: fall,
-        spawnGapSeconds: gap,
-        maxLetters: most,
-        speedSpread: (spread ?? Number.NaN) / 100,
+        fallSeconds: firstNumber(fall),
+        spawnGapSeconds: firstNumber(gap),
+        maxLetters: firstNumber(most),
+        speedSpread: firstNumber(spread) / 100,
+        hintLight: keyLights(lights),
+        hintKeys: keys,
       });
     });
+  });
+
+  it('has the keyboard hint’s safety net', () => {
+    const net = spec.split('\n').find((line) => line.startsWith('  - **The safety net:**')) ?? '';
+    expect(HINT.helpAfterMisses).toBe(capture(/(\d+) misses in a row bring the help back/, net));
+    expect(HINT.helpUntilHits).toBe(capture(/until (\d+) hits in a row/, net));
   });
 
   it('levels up every N hits, as the Levels section says', () => {

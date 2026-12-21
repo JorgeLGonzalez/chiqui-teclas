@@ -32,7 +32,7 @@ describe('game control', () => {
     store.dispatch(modeChanged('challenge'));
     store.dispatch(fixedLetterSetChosen('vowels'));
     store.dispatch(letterCaseChanged('lower'));
-    store.dispatch(keyboardHintChanged(false));
+    store.dispatch(keyboardHintChanged('off'));
     store.dispatch(soundChanged(false));
     control.start();
     expect(status()).toBe('playing');
@@ -46,6 +46,7 @@ describe('game control', () => {
           letters: ['A', 'E', 'I', 'O', 'U'],
           letterCase: 'lower',
           keyboard: 'none',
+          hintFades: true,
           sound: false,
           seed: 42,
           speed: 3,
@@ -75,7 +76,7 @@ describe('game control', () => {
   it('starts in tap mode on a touch screen, with the tap keyboard even when the hint is off', () => {
     const { store, events, control } = setUp();
     store.dispatch(pointerChanged({ coarse: true }));
-    store.dispatch(keyboardHintChanged(false));
+    store.dispatch(keyboardHintChanged('off'));
     control.start();
     expect(store.getState().session.tapMode).toBe(true);
     expect(events[0]).toMatchObject({ name: 'start', payload: { keyboard: 'tap' } });

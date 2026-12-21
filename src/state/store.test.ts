@@ -25,7 +25,7 @@ describe('store', () => {
     before.dispatch(languageChanged('en'));
     before.dispatch(modeChanged('challenge'));
     before.dispatch(nameChosen('José'));
-    before.dispatch(keyboardHintChanged(false));
+    before.dispatch(keyboardHintChanged('off'));
     before.dispatch(started('challenge'));
     before.dispatch(hit({ score: 8 }));
     before.dispatch(leveledUp({ mode: 'challenge', level: 2 }));

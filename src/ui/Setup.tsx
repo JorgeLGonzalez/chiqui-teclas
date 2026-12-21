@@ -22,6 +22,7 @@ import {
   usageStatsChanged,
   voiceChosen,
   voiceTimingChanged,
+  type KeyboardHintSetting,
   type LetterCase,
   type LetterSetChoice,
   type VoiceTiming,
@@ -195,10 +196,18 @@ export function Setup({ onDone }: { onDone: () => void }) {
           ]}
         />
 
+        <Choice<KeyboardHintSetting>
+          legend={text.keyboardHint}
+          value={settings.keyboardHint}
+          onChange={(hint) => dispatch(keyboardHintChanged(hint))}
+          options={[
+            { value: 'off', label: text.keyboardHintOff, help: text.keyboardHintOffHelp },
+            { value: 'on', label: text.keyboardHintOn, help: text.keyboardHintOnHelp },
+            { value: 'always', label: text.keyboardHintAlways, help: text.keyboardHintAlwaysHelp },
+          ]}
+        />
+
         <div className="setting toggles">
-          <Toggle checked={settings.keyboardHint} onChange={(on) => dispatch(keyboardHintChanged(on))}>
-            {text.keyboardHint}
-          </Toggle>
           <Toggle checked={settings.sound} onChange={(on) => dispatch(soundChanged(on))}>
             {text.sound}
           </Toggle>

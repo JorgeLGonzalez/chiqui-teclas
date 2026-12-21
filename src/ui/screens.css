@@ -599,7 +599,13 @@
   line-height: 1;
   transition:
     background-color 150ms ease-out,
-    transform 150ms ease-out;
+    transform 150ms ease-out,
+    opacity 500ms ease-out;
+}
+
+/* A key the hint no longer shows at this level: it fades out, and its space stays. */
+.key.hidden {
+  opacity: 0;
 }
 
 .key.lit {

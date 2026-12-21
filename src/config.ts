@@ -39,7 +39,21 @@ export interface LevelConfig {
    * starts falling. Wider at higher levels, so some letters are clearly faster.
    */
   readonly speedSpread: number;
+  /**
+   * When the keyboard hint lights the lowest letter's key (SPEC: Mechanics,
+   * Keyboard hint): once the letter has fallen this fraction of the play
+   * area, so 0 is at once; or null for not at all.
+   */
+  readonly hintLight: number | null;
+  /**
+   * How much of the keyboard hint a physical keyboard shows: all of it, only
+   * the row with the lowest letter, or none. Tap mode always shows every key.
+   */
+  readonly hintKeys: HintKeys;
 }
+
+/** How much of the keyboard hint shows (`LevelConfig.hintKeys`). */
+export type HintKeys = 'all' | 'row' | 'none';
 
 /**
  * The level tables in SPEC.md (Mechanics, Leveling up): row 1 is level 1.
@@ -48,22 +62,22 @@ export interface LevelConfig {
  */
 export const LEVELS: Readonly<Record<Mode, readonly LevelConfig[]>> = {
   relaxed: [
-    { fallSeconds: 10, spawnGapSeconds: 2.5, maxLetters: 1, speedSpread: 0.15 },
-    { fallSeconds: 9.5, spawnGapSeconds: 2.3, maxLetters: 2, speedSpread: 0.2 },
-    { fallSeconds: 9, spawnGapSeconds: 2.2, maxLetters: 2, speedSpread: 0.25 },
-    { fallSeconds: 8.5, spawnGapSeconds: 2, maxLetters: 3, speedSpread: 0.3 },
-    { fallSeconds: 8, spawnGapSeconds: 1.9, maxLetters: 3, speedSpread: 0.35 },
-    { fallSeconds: 7.5, spawnGapSeconds: 1.8, maxLetters: 3, speedSpread: 0.35 },
+    { fallSeconds: 10, spawnGapSeconds: 2.5, maxLetters: 1, speedSpread: 0.15, hintLight: 0, hintKeys: 'all' },
+    { fallSeconds: 9.5, spawnGapSeconds: 2.3, maxLetters: 2, speedSpread: 0.2, hintLight: 0, hintKeys: 'all' },
+    { fallSeconds: 9, spawnGapSeconds: 2.2, maxLetters: 2, speedSpread: 0.25, hintLight: 0.25, hintKeys: 'all' },
+    { fallSeconds: 8.5, spawnGapSeconds: 2, maxLetters: 3, speedSpread: 0.3, hintLight: 0.5, hintKeys: 'all' },
+    { fallSeconds: 8, spawnGapSeconds: 1.9, maxLetters: 3, speedSpread: 0.35, hintLight: 0.75, hintKeys: 'all' },
+    { fallSeconds: 7.5, spawnGapSeconds: 1.8, maxLetters: 3, speedSpread: 0.35, hintLight: null, hintKeys: 'all' },
   ],
   challenge: [
-    { fallSeconds: 6, spawnGapSeconds: 1.8, maxLetters: 2, speedSpread: 0.15 },
-    { fallSeconds: 5.4, spawnGapSeconds: 1.6, maxLetters: 3, speedSpread: 0.2 },
-    { fallSeconds: 4.9, spawnGapSeconds: 1.45, maxLetters: 3, speedSpread: 0.25 },
-    { fallSeconds: 4.4, spawnGapSeconds: 1.3, maxLetters: 4, speedSpread: 0.3 },
-    { fallSeconds: 4, spawnGapSeconds: 1.15, maxLetters: 4, speedSpread: 0.35 },
-    { fallSeconds: 3.6, spawnGapSeconds: 1, maxLetters: 5, speedSpread: 0.4 },
-    { fallSeconds: 3.3, spawnGapSeconds: 0.9, maxLetters: 5, speedSpread: 0.4 },
-    { fallSeconds: 3, spawnGapSeconds: 0.8, maxLetters: 6, speedSpread: 0.4 },
+    { fallSeconds: 6, spawnGapSeconds: 1.8, maxLetters: 2, speedSpread: 0.15, hintLight: 0, hintKeys: 'all' },
+    { fallSeconds: 5.4, spawnGapSeconds: 1.6, maxLetters: 3, speedSpread: 0.2, hintLight: 0.25, hintKeys: 'all' },
+    { fallSeconds: 4.9, spawnGapSeconds: 1.45, maxLetters: 3, speedSpread: 0.25, hintLight: 0.5, hintKeys: 'all' },
+    { fallSeconds: 4.4, spawnGapSeconds: 1.3, maxLetters: 4, speedSpread: 0.3, hintLight: 0.75, hintKeys: 'all' },
+    { fallSeconds: 4, spawnGapSeconds: 1.15, maxLetters: 4, speedSpread: 0.35, hintLight: null, hintKeys: 'all' },
+    { fallSeconds: 3.6, spawnGapSeconds: 1, maxLetters: 5, speedSpread: 0.4, hintLight: null, hintKeys: 'row' },
+    { fallSeconds: 3.3, spawnGapSeconds: 0.9, maxLetters: 5, speedSpread: 0.4, hintLight: null, hintKeys: 'none' },
+    { fallSeconds: 3, spawnGapSeconds: 0.8, maxLetters: 6, speedSpread: 0.4, hintLight: null, hintKeys: 'none' },
   ],
 };
 
@@ -76,6 +90,14 @@ export const LEVEL_UP = {
    * mode on this device (never below 1).
    */
   startBelowBest: 1,
+} as const;
+
+/** The keyboard hint's safety net (SPEC: Mechanics, Keyboard hint). */
+export const HINT = {
+  /** Misses in a row that bring the hint's help back: every key, lit at once. */
+  helpAfterMisses: 2,
+  /** Hits in a row that end the help, so the hint fades again. */
+  helpUntilHits: 3,
 } as const;
 
 /** How each letter's fall varies around its level's speed (SPEC: Mechanics, Falling). */

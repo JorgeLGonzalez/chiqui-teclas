@@ -2,13 +2,15 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { KEYBOARD_HINT_KEYS, TAP_KEYBOARD } from '../config';
 import type { EventBus } from '../game/bus';
 import { keyboardRows } from '../logic/keyboard';
-import { keyboardKind, keySizes, playLayout } from '../logic/layout';
+import { difficulty } from '../logic/difficulty';
+import { keysShown } from '../logic/hint';
+import { keySizes, playLayout } from '../logic/layout';
 import { toLetter, type Letter } from '../logic/letters';
 import type { Target } from '../logic/round';
 import { useAppSelector } from '../state/hooks';
 import { useSize } from './useSize';
 
-const NO_TARGET: Target = { letter: null, color: null };
+const NO_TARGET: Target = { letter: null, color: null, lit: false, help: false };
 
 /**
  * The lowest letter on screen, from the scene's `targetChanged` events.
@@ -90,12 +92,14 @@ export function KeyboardHint({ bus }: { bus: EventBus }) {
   const layer = useRef<HTMLDivElement>(null);
   const size = useSize(layer);
   const status = useAppSelector((state) => state.session.status);
-  const tapMode = useAppSelector((state) => state.session.tapMode);
-  const hintOn = useAppSelector((state) => state.settings.keyboardHint);
+  const kind = useAppSelector((state) => state.session.keyboard);
+  const mode = useAppSelector((state) => state.session.mode);
+  const level = useAppSelector((state) => state.session.level);
+  const hintSetting = useAppSelector((state) => state.settings.keyboardHint);
   const hasEnye = useAppSelector((state) => state.settings.hasEnye);
   const letterCase = useAppSelector((state) => state.settings.letterCase);
   const inGame = status === 'playing' || status === 'paused';
-  const kind = keyboardKind(hintOn, tapMode);
+  const shown = keysShown(difficulty(mode, level), kind === 'tap', hintSetting !== 'always', target.help);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     // Only a finger, a pen or a mouse's main button; and no focus, selection or mouse events after it.
@@ -130,13 +134,18 @@ export function KeyboardHint({ bus }: { bus: EventBus }) {
           {rows.map((row) => (
             <div key={row.keys[0]} className="keyboard-row" style={{ gap: gapX, paddingLeft: row.offset * pitchX }}>
               {row.keys.map((letter) => {
-                const lit = letter === target.letter;
+                const lit = target.lit && letter === target.letter;
+                // At higher levels a physical keyboard shows only the lowest letter's row, then no keys.
+                const hidden =
+                  shown === 'none' ||
+                  (shown === 'row' && (target.letter === null || !row.keys.includes(target.letter)));
                 return (
                   <div
                     key={letter}
-                    className={lit ? 'key lit' : 'key'}
+                    className={['key', lit && 'lit', hidden && 'hidden'].filter(Boolean).join(' ')}
                     data-key={letter}
                     data-lit={lit ? '' : undefined}
+                    data-hidden={hidden ? '' : undefined}
                     style={{
                       width: keyWidth,
                       height: keyHeight,

@@ -13,6 +13,7 @@
  */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { Mode } from '../config';
+import type { KeyboardKind } from '../logic/layout';
 import { startProgress } from '../logic/scoring';
 
 export type SessionStatus = 'idle' | 'playing' | 'paused' | 'over';
@@ -26,6 +27,12 @@ export type PauseReason = 'player' | 'idle';
 
 export interface SessionState {
   readonly status: SessionStatus;
+  /**
+   * The keyboard at the bottom of the screen this game (none, the hint or tap
+   * mode's), decided when it starts and kept to its end, so the play area
+   * never changes size mid-game.
+   */
+  readonly keyboard: KeyboardKind;
   readonly mode: Mode;
   readonly score: number;
   /** Lives left, or null in a mode without lives. */
@@ -79,11 +86,12 @@ export interface StartPayload {
   readonly tapMode: boolean;
   /** The level the game starts at (`startingLevel()`). */
   readonly level: number;
+  readonly keyboard: KeyboardKind;
 }
 
 function fresh(mode: Mode, startLevel = 1): SessionState {
   const { score, lives, level } = startProgress(mode, startLevel);
-  return { status: 'idle', mode, score, lives, level, misses: 0, wrongKeys: 0, calmDowns: 0, pauseReason: null, idlePauses: 0, tapMode: false };
+  return { status: 'idle', keyboard: 'none', mode, score, lives, level, misses: 0, wrongKeys: 0, calmDowns: 0, pauseReason: null, idlePauses: 0, tapMode: false };
 }
 
 const initialState: SessionState = fresh('relaxed');
@@ -96,13 +104,13 @@ export const sessionSlice = createSlice({
     started: {
       reducer(state, action: PayloadAction<StartPayload>) {
         if (state.status === 'idle' || state.status === 'over') {
-          const { mode, tapMode, level } = action.payload;
-          return { ...fresh(mode, level), status: 'playing' as const, tapMode };
+          const { mode, tapMode, level, keyboard } = action.payload;
+          return { ...fresh(mode, level), status: 'playing' as const, tapMode, keyboard };
         }
         return state;
       },
-      prepare(mode: Mode, tapMode = false, level = 1) {
-        return { payload: { mode, tapMode, level } };
+      prepare(mode: Mode, tapMode = false, level = 1, keyboard: KeyboardKind = tapMode ? 'tap' : 'hint') {
+        return { payload: { mode, tapMode, level, keyboard } };
       },
     },
     hit(state, action: PayloadAction<HitPayload>) {
