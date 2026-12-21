@@ -119,7 +119,8 @@ export interface SpeechEvents {
    * What became of something handed to the browser to say: it started, it
    * ended, or it failed. `error` is the browser's error code (`canceled` when
    * the voice itself cut it short, which isn't a failure), or `noStart` when
-   * it never started in time or ended without starting.
+   * it never started in time or ended without starting. An `end` has the
+   * error `noEnd` when the browser never said it ended and it was cut short.
    */
   utterance: {
     readonly text: string;

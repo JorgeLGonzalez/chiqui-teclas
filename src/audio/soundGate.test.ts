@@ -8,6 +8,8 @@ class FakeContext implements GateContext {
   #since = 0;
   calls: string[] = [];
   wakeMs: number | null = 0;
+  /** Its clock stands still while it says it runs, as seen on the iPad. */
+  frozen = false;
   constructor(private readonly time: ReturnType<typeof fakeTime>) {}
   get state() {
     return this.#state;
@@ -18,7 +20,7 @@ class FakeContext implements GateContext {
     this.#state = next;
   }
   get currentTime() {
-    const runningMs = this.#state === 'running' ? this.time.now() - this.#since : 0;
+    const runningMs = this.#state === 'running' && !this.frozen ? this.time.now() - this.#since : 0;
     return (this.#playedMs + runningMs) / 1000;
   }
   resume() {
@@ -198,6 +200,27 @@ describe('sleepingGate', () => {
     gate.gesture();
     expect(gate.canPlay()).toBe(true);
     expect(ctx.calls).toEqual(['suspend', 'resume']);
+  });
+
+  it('puts to sleep a context whose clock stands still while it says it runs', () => {
+    const { ctx, time, gate, notes } = setup();
+    ctx.state = 'running';
+    gate.canPlay();
+    gate.played(120);
+    ctx.frozen = true;
+    // First seen standing still at 220 ms, when the pop would have ended.
+    time.tick(719);
+    expect(ctx.state).toBe('running');
+    time.tick(1);
+    expect(ctx.state).toBe('suspended');
+    expect(notes).toEqual(['clock stuck at 0.00s']);
+    // The next sound wakes it, and it sleeps as usual once its clock runs.
+    ctx.frozen = false;
+    expect(gate.canPlay()).toBe(true);
+    gate.played(120);
+    time.tick(220);
+    expect(ctx.state).toBe('suspended');
+    expect(notes.at(-1)).toBe('asleep');
   });
 
   it('says no for a closed context', () => {

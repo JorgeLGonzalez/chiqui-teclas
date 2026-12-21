@@ -7,6 +7,7 @@ import {
   speakCalmDowns,
   speakCaughtLetters,
   speakCheers,
+  speakingTimeoutMs,
   type SpeechDeps,
   type SpeechReport,
   type SynthLike,
@@ -280,25 +281,49 @@ describe('createSpeech', () => {
       ]);
     });
 
-    it('reports an end if the browser never says it ended', () => {
-      const { speech, synth, clock } = setup();
+    it('gives longer text longer to speak', () => {
+      expect(speakingTimeoutMs('equis')).toBe(2500);
+      expect(speakingTimeoutMs('Presiona Espacio para jugar')).toBe(4700);
+    });
+
+    it('reports an end, marked noEnd, if the browser never says it ended', () => {
+      const { speech, synth, clock, named } = setup();
       const report = vi.fn();
       speech.start();
       speech.test('a', 'es', report);
       synth?.last.events.onStart();
-      clock.tick(SPEECH.speakingTimeoutMs);
-      expect(report).toHaveBeenLastCalledWith({ outcome: 'end', error: null, voice: 'Paulina' });
+      clock.tick(speakingTimeoutMs('a') - 1);
+      expect(report).toHaveBeenLastCalledWith({ outcome: 'start', error: null, voice: 'Paulina' });
+      clock.tick(1);
+      expect(report).toHaveBeenLastCalledWith({ outcome: 'end', error: 'noEnd', voice: 'Paulina' });
+      expect(named('utterance').at(-1)).toEqual({ text: 'a', outcome: 'end', error: 'noEnd' });
     });
 
-    it('goes on if the browser never says it ended', () => {
+    it('cuts short what never says it ended, then says the next after the cancel gap', () => {
       const { speech, synth, clock } = setup();
       speech.start();
       speech.say('a', 'es');
       clock.tick();
       synth?.last.events.onStart();
       speech.say('be', 'es');
-      clock.tick(SPEECH.speakingTimeoutMs);
+      clock.tick(speakingTimeoutMs('a'));
+      expect(synth?.cancels).toBe(1);
+      expect(synth?.texts).toEqual(['a']);
+      clock.tick(SPEECH.cancelGapMs);
       expect(synth?.texts).toEqual(['a', 'be']);
+    });
+
+    it('never gives up over things that spoke but never said they ended', () => {
+      const { speech, synth, clock, named } = setup();
+      speech.start();
+      for (let i = 0; i < SPEECH.giveUpAfter + 1; i += 1) {
+        speech.say('a', 'es');
+        clock.tick(SPEECH.cancelGapMs);
+        synth?.last.events.onStart();
+        clock.tick(speakingTimeoutMs('a'));
+      }
+      expect(named('speechGaveUp')).toEqual([]);
+      expect(speech.status('es')).toBe('ready');
     });
   });
 

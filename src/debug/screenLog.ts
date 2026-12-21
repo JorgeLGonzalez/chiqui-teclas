@@ -61,7 +61,7 @@ function describe(entry: object): string | null {
     case 'utterance':
       return payload.outcome === 'error'
         ? `  ✗ ${String(payload.error)} ${quoted('text')}`
-        : `  ${payload.outcome === 'start' ? '▶ start' : '■ end'} ${quoted('text')}`;
+        : `  ${payload.outcome === 'start' ? '▶ start' : '■ end'} ${quoted('text')}${payload.error ? ` (${String(payload.error)})` : ''}`;
     case 'speechGaveUp':
       return `VOICE GAVE UP after ${String(payload.failures)} failures`;
     case 'voices':
