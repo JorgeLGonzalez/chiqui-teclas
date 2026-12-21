@@ -52,6 +52,10 @@ function describe(entry: object): string | null {
   switch (entry.name) {
     case 'hit':
       return `hit ${String(payload.letter)}`;
+    case 'sound':
+      return `♪ ${String(payload.cue)}`;
+    case 'audio':
+      return `  ♪ ${String(payload.note)}`;
     case 'speak':
       return `say ${quoted('text')} ${String(payload.voice ?? 'no voice')} ${String(payload.voiceLang ?? '')}`.trimEnd();
     case 'utterance':

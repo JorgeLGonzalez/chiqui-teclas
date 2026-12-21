@@ -61,6 +61,7 @@ export function createGame(
               const id = window.setInterval(run, ms);
               return () => window.clearInterval(id);
             },
+            note: (note) => bus.emit('audio', { note }),
           },
           SOUND_GATE.idleMarginMs,
           SOUND_GATE.idleCheckMs,
@@ -78,9 +79,17 @@ export function createGame(
   });
 
   // The first key press, click or tap lets the sound effects play (SPEC: Audio).
-  // Done once the context has run: in `idle` the gate then wakes it for each sound, not every tap.
+  // Done once the context has run. In `idle` every later gesture also lets the
+  // gate wake a sleeping context, inside the gesture, as iOS may require.
   const unlockWebAudio = webAudioUnlocker(context);
   const stopUnlock = audioUnlock.add(() => gate.unlocked() || unlockWebAudio());
+  const stopGestures =
+    sfx === 'idle'
+      ? audioUnlock.add(() => {
+          gate.gesture();
+          return false;
+        })
+      : () => undefined;
 
   let disposed = false;
   const fit = () => {
@@ -125,6 +134,7 @@ export function createGame(
     dispose() {
       disposed = true;
       stopUnlock();
+      stopGestures();
       gate.stop();
       resizes.disconnect();
       ratioQuery?.removeEventListener('change', onRatioChange);

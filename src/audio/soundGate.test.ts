@@ -1,13 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { runningGate, sleepingGate, type GateContext } from './soundGate';
 
+/** A context whose clock runs only while it runs. `resume()` waits `wakeMs` of fake time (or forever, with null). */
 class FakeContext implements GateContext {
-  state = 'suspended';
+  #state = 'suspended';
+  #playedMs = 0;
+  #since = 0;
   calls: string[] = [];
+  wakeMs: number | null = 0;
+  constructor(private readonly time: ReturnType<typeof fakeTime>) {}
+  get state() {
+    return this.#state;
+  }
+  set state(next: string) {
+    if (this.#state === 'running') this.#playedMs += this.time.now() - this.#since;
+    this.#since = this.time.now();
+    this.#state = next;
+  }
+  get currentTime() {
+    const runningMs = this.#state === 'running' ? this.time.now() - this.#since : 0;
+    return (this.#playedMs + runningMs) / 1000;
+  }
   resume() {
     this.calls.push('resume');
-    this.state = 'running';
-    return Promise.resolve();
+    const { wakeMs } = this;
+    if (wakeMs === null) return new Promise<void>(() => undefined);
+    if (wakeMs === 0) {
+      this.state = 'running';
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      this.time.schedule(() => {
+        this.state = 'running';
+        resolve();
+      }, wakeMs);
+    });
   }
   suspend() {
     this.calls.push('suspend');
@@ -15,6 +42,9 @@ class FakeContext implements GateContext {
     return Promise.resolve();
   }
 }
+
+/** Lets settled promises run their callbacks. */
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 function fakeTime() {
   let now = 0;
@@ -52,7 +82,7 @@ function fakeTime() {
 
 describe('runningGate', () => {
   it('lets a sound play once the context runs, or with no context', () => {
-    const ctx = new FakeContext();
+    const ctx = new FakeContext(fakeTime());
     expect(runningGate(() => ctx).canPlay()).toBe(false);
     ctx.state = 'running';
     expect(runningGate(() => ctx).canPlay()).toBe(true);
@@ -62,10 +92,11 @@ describe('runningGate', () => {
 
 describe('sleepingGate', () => {
   const setup = () => {
-    const ctx = new FakeContext();
     const time = fakeTime();
-    const gate = sleepingGate({ context: () => ctx, ...time }, 100, 500);
-    return { ctx, time, gate };
+    const ctx = new FakeContext(time);
+    const notes: string[] = [];
+    const gate = sleepingGate({ context: () => ctx, ...time, note: (text) => notes.push(text) }, 100, 500);
+    return { ctx, time, gate, notes };
   };
 
   it('says no while the context is still locked, and never wakes it then', () => {
@@ -115,6 +146,67 @@ describe('sleepingGate', () => {
     time.tick(500);
     expect(ctx.state).toBe('suspended');
     expect(gate.unlocked()).toBe(true);
+  });
+
+  it('counts a sound from when the context wakes, however long waking takes', async () => {
+    const { ctx, time, gate, notes } = setup();
+    ctx.state = 'running';
+    time.tick(500); // Asleep, with nothing to play.
+    ctx.wakeMs = 600; // Longer than the pop and the margin, and than a check.
+    expect(gate.canPlay()).toBe(true);
+    gate.played(120);
+    time.tick(600);
+    await settle();
+    expect(ctx.state).toBe('running');
+    time.tick(219);
+    expect(ctx.state).toBe('running');
+    time.tick(1);
+    expect(ctx.state).toBe('suspended');
+    expect(notes).toEqual(['asleep', 'wake (suspended, sound)', 'awake after 600ms (running)', 'asleep']);
+  });
+
+  it('wakes an interrupted context for a sound', () => {
+    const { ctx, gate } = setup();
+    ctx.state = 'running';
+    gate.canPlay();
+    ctx.state = 'interrupted';
+    expect(gate.canPlay()).toBe(true);
+    expect(ctx.calls).toEqual(['resume']);
+  });
+
+  it('asks to wake only once while a wake is pending, and again if it never settles', () => {
+    const { ctx, time, gate } = setup();
+    ctx.state = 'running';
+    gate.canPlay();
+    ctx.state = 'suspended';
+    ctx.wakeMs = null;
+    gate.canPlay();
+    gate.canPlay();
+    expect(ctx.calls).toEqual(['resume']);
+    time.tick(2000);
+    gate.canPlay();
+    expect(ctx.calls).toEqual(['resume', 'resume']);
+  });
+
+  it('wakes a sleeping context on a gesture once unlocked, and the sound then waits for that wake', () => {
+    const { ctx, time, gate } = setup();
+    gate.gesture();
+    expect(ctx.calls).toEqual([]); // Locked: the unlocker's job, not the gate's.
+    ctx.state = 'running';
+    time.tick(500);
+    ctx.wakeMs = 300;
+    gate.gesture();
+    expect(gate.canPlay()).toBe(true);
+    expect(ctx.calls).toEqual(['suspend', 'resume']);
+  });
+
+  it('says no for a closed context', () => {
+    const { ctx, gate, notes } = setup();
+    ctx.state = 'running';
+    gate.canPlay();
+    ctx.state = 'closed';
+    expect(gate.canPlay()).toBe(false);
+    expect(notes).toEqual(["can't play: closed"]);
   });
 
   it('stops its timers', () => {
