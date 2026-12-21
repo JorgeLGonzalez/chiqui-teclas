@@ -176,6 +176,24 @@ export const KEYBOARD_HINT_SPACE = {
   mostHeightShare: 0.3,
 } as const;
 
+/**
+ * Gold keys (SPEC: Rewards, Gold keys): a key on the keyboard hint turns gold
+ * once its letter has been caught this many times on this device.
+ */
+export const GOLD = {
+  /** Catches of a letter, over every game and both modes, that turn its key gold. */
+  catches: 30,
+  /** The shine when a key turns gold during a game. Not in the spec; tunable. */
+  shineMs: 1200,
+  /** How much the key grows at the top of its shine. */
+  shineScale: 1.35,
+  /** A gold key's fill, from its top to its bottom, its border, and its label. */
+  fillTop: '#ffe680',
+  fillBottom: '#f5b301',
+  border: '#b07800',
+  label: '#7a4a00',
+} as const;
+
 /** How the keyboard hint's keys sit in its space (SPEC: Mechanics, Keyboard hint). Not in the spec; tunable. */
 export const KEYBOARD_HINT_KEYS = {
   /** Room left around the keys, in key widths across and key heights down, for the lit key's glow. */

@@ -180,6 +180,8 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
 - [ ] Every 50th hit is a level-up: the letters hold for a moment, flowers
       fall, the coquí jumps, the jingle plays, "¡Nivel N!" shows, and the
       voice says it. Nothing stutters on the first one.
+- [ ] Gold keys: a letter caught 30 times turns its key gold, with a shine.
+      Setup's Teclas de oro row lists the gold letters and starts them over.
 - [ ] The keyboard hint lights the key of the lowest letter. At higher levels it
       lights later, then not at all, and two misses in a row light it at once.
 - [ ] Sound: the pop, bonk, boop, level-up jingle, the coquí's song at a cheer

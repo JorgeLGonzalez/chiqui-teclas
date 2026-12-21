@@ -14,6 +14,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { Mode } from '../config';
 import type { KeyboardKind } from '../logic/layout';
+import type { Letter } from '../logic/letters';
 import { startProgress } from '../logic/scoring';
 
 export type SessionStatus = 'idle' | 'playing' | 'paused' | 'over';
@@ -57,6 +58,8 @@ export interface SessionState {
 }
 
 export interface HitPayload {
+  /** The letter caught, which the `caught` slice counts. */
+  readonly letter: Letter;
   /** The score after the hit. */
   readonly score: number;
 }

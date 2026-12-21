@@ -17,17 +17,18 @@ describe('store', () => {
     expect(state.settings).toEqual(DEFAULT_SETTINGS);
     expect(state.records).toEqual(DEFAULT_RECORDS);
     expect(state.levels).toEqual(DEFAULT_LEVELS);
+    expect(state.caught).toEqual({});
     expect(state.session.status).toBe('idle');
   });
 
-  it('keeps settings, records and levels across a reload, but not the session', () => {
+  it('keeps settings, records, levels and catches across a reload, but not the session', () => {
     const before = createAppStore();
     before.dispatch(languageChanged('en'));
     before.dispatch(modeChanged('challenge'));
     before.dispatch(nameChosen('José'));
     before.dispatch(keyboardHintChanged('off'));
     before.dispatch(started('challenge'));
-    before.dispatch(hit({ score: 8 }));
+    before.dispatch(hit({ letter: 'E', score: 8 }));
     before.dispatch(leveledUp({ mode: 'challenge', level: 2 }));
     before.dispatch(gameOver({ mode: 'challenge', score: 8 }));
 
@@ -37,6 +38,7 @@ describe('store', () => {
     expect(after.settings).toMatchObject({ language: 'en', mode: 'challenge', letterSet: 'name', name: 'José' });
     expect(after.records).toEqual({ relaxed: 0, challenge: 8 });
     expect(after.levels).toEqual({ relaxed: 1, challenge: 2 });
+    expect(after.caught).toEqual({ E: 1 });
     expect(after.session.status).toBe('idle');
   });
 
@@ -48,11 +50,13 @@ describe('store', () => {
     expect(state.records).toEqual(DEFAULT_RECORDS);
   });
 
-  it('saves nothing for session actions', () => {
+  it('saves nothing for session actions but a hit’s catch', () => {
     const store = createAppStore();
     store.dispatch(started('relaxed'));
-    store.dispatch(hit({ score: 1 }));
     expect(localStorage.length).toBe(0);
+    store.dispatch(hit({ letter: 'A', score: 1 }));
+    expect(localStorage.length).toBe(1);
+    expect(localStorage.getItem(STORAGE_KEYS.caught)).toBe('{"A":1}');
   });
 
   it('works without storage', () => {

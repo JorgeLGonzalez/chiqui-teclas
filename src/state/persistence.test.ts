@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LEVELS } from './levelsSlice';
-import { loadLevels, loadRecords, loadSettings, STORAGE_KEYS, writeJson, type KeyValueStorage } from './persistence';
+import { loadCaught, loadLevels, loadRecords, loadSettings, STORAGE_KEYS, writeJson, type KeyValueStorage } from './persistence';
 import { DEFAULT_RECORDS } from './recordsSlice';
 import { DEFAULT_SETTINGS, type SettingsState } from './settingsSlice';
 
@@ -139,6 +139,26 @@ describe('loadRecords', () => {
       const storage = memoryStorage({ [STORAGE_KEYS.records]: JSON.stringify({ relaxed: 4, challenge: bad }) });
       expect(loadRecords(storage)).toEqual({ relaxed: 4, challenge: 0 });
     }
+  });
+});
+
+describe('loadCaught', () => {
+  it('reads the saved catches per letter', () => {
+    const storage = memoryStorage({ [STORAGE_KEYS.caught]: '{"A":31,"Ñ":2}' });
+    expect(loadCaught(storage)).toEqual({ A: 31, Ñ: 2 });
+  });
+
+  it('has none when nothing is saved, there is no storage, storage throws, or it isn’t an object', () => {
+    expect(loadCaught(memoryStorage())).toEqual({});
+    expect(loadCaught(null)).toEqual({});
+    expect(loadCaught(brokenStorage)).toEqual({});
+    expect(loadCaught(memoryStorage({ [STORAGE_KEYS.caught]: '[1,2]' }))).toEqual({});
+  });
+
+  it('drops an entry that isn’t a game letter with a whole count above 0', () => {
+    const saved = { A: 5, a: 3, '7': 2, AB: 1, E: 0, I: -2, O: 2.5, U: '4', B: null, C: Number.MAX_VALUE };
+    const storage = memoryStorage({ [STORAGE_KEYS.caught]: JSON.stringify(saved) });
+    expect(loadCaught(storage)).toEqual({ A: 5 });
   });
 });
 

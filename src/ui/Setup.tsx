@@ -1,12 +1,14 @@
 import { useId, useState, type ReactNode } from 'react';
-import type { Mode } from '../config';
+import { GOLD, type Mode } from '../config';
 import { speech, type SpeechReport, type VoiceStatus } from '../audio/speech';
+import { goldLetters } from '../logic/gold';
 import { voiceSample, type Language } from '../logic/letterNames';
 import { nameLetters, type FixedLetterSet } from '../logic/letters';
 import type { TapModeSetting } from '../logic/tapMode';
 import { findChosenVoice, voiceId, type VoiceInfo } from '../logic/voices';
 import { startingLevel } from '../logic/difficulty';
 import { useAppDispatch, useAppSelector } from '../state/hooks';
+import { caughtReset } from '../state/caughtSlice';
 import { levelsReset } from '../state/levelsSlice';
 import {
   activeLetters,
@@ -51,6 +53,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
   const dispatch = useAppDispatch();
   const settings = useAppSelector((state) => state.settings);
   const levels = useAppSelector((state) => state.levels);
+  const caught = useAppSelector((state) => state.caught);
   const [nameDraft, setNameDraft] = useState(settings.name);
   // "My name" was picked, even if the name typed so far can't be used yet.
   const [wantsName, setWantsName] = useState(settings.letterSet === 'name');
@@ -98,6 +101,14 @@ export function Setup({ onDone }: { onDone: () => void }) {
           relaxed={startingLevel(levels.relaxed)}
           challenge={startingLevel(levels.challenge)}
           onReset={() => dispatch(levelsReset())}
+        />
+
+        <GoldSetting
+          text={text}
+          letters={goldLetters(caught).map((letter) =>
+            settings.letterCase === 'lower' ? letter.toLocaleLowerCase('es') : letter,
+          )}
+          onReset={() => dispatch(caughtReset())}
         />
 
         <fieldset className="setting">
@@ -259,6 +270,39 @@ function LevelsSetting({
         disabled={relaxed === 1 && challenge === 1}
       >
         {text.levelsReset}
+      </button>
+    </fieldset>
+  );
+}
+
+/** A gold key's look, from the config, for the gold letters in Setup. */
+const GOLD_STYLE = {
+  background: `linear-gradient(${GOLD.fillTop}, ${GOLD.fillBottom})`,
+  borderColor: GOLD.border,
+  color: GOLD.label,
+} as const;
+
+/**
+ * The letters whose keys are gold, for the parent to see which she knows and
+ * which still need practice, and a button that starts them over (SPEC:
+ * Rewards, Gold keys).
+ */
+function GoldSetting({ text, letters, onReset }: { text: Strings; letters: readonly string[]; onReset: () => void }) {
+  return (
+    <fieldset className="setting">
+      <legend>{text.gold}</legend>
+      <p className="gold-help">{text.goldHelp.replace('{catches}', String(GOLD.catches))}</p>
+      <p className="gold-letters" data-testid="gold-letters">
+        {letters.length === 0
+          ? text.goldNone
+          : letters.map((letter) => (
+              <span key={letter} className="gold-letter" style={GOLD_STYLE}>
+                {letter}
+              </span>
+            ))}
+      </p>
+      <button type="button" className="try-voice-button" onClick={onReset} disabled={letters.length === 0}>
+        {text.goldReset}
       </button>
     </fieldset>
   );

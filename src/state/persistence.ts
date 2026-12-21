@@ -1,12 +1,14 @@
 /**
- * Saving and loading settings and records in `localStorage` (SPEC: Redux
+ * Saving and loading settings, records, levels and catches in `localStorage` (SPEC: Redux
  * slices). Saved data is checked field by field: a field that is missing or
  * not valid falls back to its default, and the other fields keep their saved
  * values. Storage that can't be read or written (private browsing, a full
  * quota, no `localStorage` at all) is treated as empty and never throws.
  */
 import type { Mode } from '../config';
+import type { CatchCounts } from '../logic/gold';
 import type { Language } from '../logic/letterNames';
+import { isLetter, type Letter } from '../logic/letters';
 import type { TapModeSetting } from '../logic/tapMode';
 import { DEFAULT_LEVELS, type LevelsState } from './levelsSlice';
 import { DEFAULT_RECORDS, type RecordsState } from './recordsSlice';
@@ -28,6 +30,8 @@ export const STORAGE_KEYS = {
   settings: 'chiqui-teclas:settings',
   records: 'chiqui-teclas:records',
   levels: 'chiqui-teclas:levels',
+  /** How many times each letter has been caught, for the gold keys. */
+  caught: 'chiqui-teclas:caught',
   /** The anonymous visitor ID for usage analytics, made the first time a row goes out. */
   visitor: 'chiqui-teclas:visitor',
 } as const;
@@ -159,6 +163,17 @@ export function loadLevels(storage: KeyValueStorage | null): LevelsState {
     relaxed: level(saved.relaxed, DEFAULT_LEVELS.relaxed),
     challenge: level(saved.challenge, DEFAULT_LEVELS.challenge),
   };
+}
+
+/** The saved catches per letter; an entry that isn't one of the game's letters with a whole count is dropped. */
+export function loadCaught(storage: KeyValueStorage | null): CatchCounts {
+  const counts: Partial<Record<Letter, number>> = {};
+  for (const [key, count] of Object.entries(asRecord(readJson(storage, STORAGE_KEYS.caught)))) {
+    if (isLetter(key) && typeof count === 'number' && Number.isSafeInteger(count) && count > 0) {
+      counts[key] = count;
+    }
+  }
+  return counts;
 }
 
 /** The keyboard hint setting; a saved true or false is from before "Always lit", and means on or off. */
