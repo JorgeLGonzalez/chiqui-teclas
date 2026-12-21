@@ -88,8 +88,11 @@ for (const e of c.events(500)) counts[e.name] = (counts[e.name] ?? 0) + 1;
 - `session.wrongKeys` is 1; a miss never counts as a wrong key.
 - Reto: `session.lives` is 5 minus the misses, and at 0 the status is `over`
   with a `gameOver` event. Relajado: `lives` is null and it never ends.
-- Every 10 hits there is a `levelUp`, and `level` follows it (Relajado stops
-  at 3 and steps down after 3 misses in a row).
+- Every 50 hits there is a `levelUp` with the mode, and `level` follows it
+  (Relajado steps down after 3 misses in a row). A game starts one level
+  below `state().levels[mode]`, the best saved on the page; clear
+  `chiqui-teclas:levels` in `localStorage` to start at 1. Every 10th hit
+  is a `cheer`.
 - `read_console_messages` with `onlyErrors: true` shows nothing. Each bus
   event is also a `[chiqui] {json}` line there.
 - Replay: reload with the same seed and run the script again; the counts

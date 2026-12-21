@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { loadRecords, loadSettings, STORAGE_KEYS, writeJson, type KeyValueStorage } from './persistence';
+import { DEFAULT_LEVELS } from './levelsSlice';
+import { loadLevels, loadRecords, loadSettings, STORAGE_KEYS, writeJson, type KeyValueStorage } from './persistence';
 import { DEFAULT_RECORDS } from './recordsSlice';
 import { DEFAULT_SETTINGS, type SettingsState } from './settingsSlice';
 
@@ -131,6 +132,26 @@ describe('loadRecords', () => {
     for (const bad of [-1, 2.5, '7', null, Number.MAX_VALUE]) {
       const storage = memoryStorage({ [STORAGE_KEYS.records]: JSON.stringify({ relaxed: 4, challenge: bad }) });
       expect(loadRecords(storage)).toEqual({ relaxed: 4, challenge: 0 });
+    }
+  });
+});
+
+describe('loadLevels', () => {
+  it('reads the saved highest levels', () => {
+    const storage = memoryStorage({ [STORAGE_KEYS.levels]: '{"relaxed":3,"challenge":7}' });
+    expect(loadLevels(storage)).toEqual({ relaxed: 3, challenge: 7 });
+  });
+
+  it('uses level 1 when nothing is saved, there is no storage, or storage throws', () => {
+    expect(loadLevels(memoryStorage())).toEqual(DEFAULT_LEVELS);
+    expect(loadLevels(null)).toEqual(DEFAULT_LEVELS);
+    expect(loadLevels(brokenStorage)).toEqual(DEFAULT_LEVELS);
+  });
+
+  it('replaces each level that is not a whole number of 1 or more', () => {
+    for (const bad of [0, -1, 2.5, '7', null, Number.MAX_VALUE]) {
+      const storage = memoryStorage({ [STORAGE_KEYS.levels]: JSON.stringify({ relaxed: 4, challenge: bad }) });
+      expect(loadLevels(storage)).toEqual({ relaxed: 4, challenge: 1 });
     }
   });
 });

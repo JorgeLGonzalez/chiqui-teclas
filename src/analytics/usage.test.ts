@@ -118,7 +118,7 @@ describe('usage analytics', () => {
     const t = setUp();
     t.store.dispatch(started('challenge', true));
     playSome(t);
-    t.bus.emit('levelUp', { level: 2 });
+    t.bus.emit('levelUp', { mode: 'relaxed', level: 2 });
     t.bus.emit('cheer', { phrase: CHEER, hits: 10 });
     t.bus.emit('calmDown');
     t.bus.emit('calmOver');

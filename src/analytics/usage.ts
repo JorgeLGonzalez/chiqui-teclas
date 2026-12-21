@@ -180,6 +180,7 @@ export function startUsage(deps: UsageDeps): () => void {
             letterSet: settings.letterSet,
             letterCase: settings.letterCase,
             tapMode: action.payload.tapMode,
+            startLevel: action.payload.level,
             now: deps.now(),
           });
           return;

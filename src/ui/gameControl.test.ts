@@ -10,6 +10,8 @@ import {
   tapModeChanged,
 } from '../state/settingsSlice';
 import { letterKeyPressed, pointerChanged } from '../state/deviceSlice';
+import { levelsReset } from '../state/levelsSlice';
+import { backToTitle, gameOver, leveledUp } from '../state/sessionSlice';
 import { createAppStore } from '../state/store';
 import { createGameControl } from './gameControl';
 
@@ -40,6 +42,7 @@ describe('game control', () => {
         name: 'start',
         payload: {
           mode: 'challenge',
+          startLevel: 1,
           letters: ['A', 'E', 'I', 'O', 'U'],
           letterCase: 'lower',
           keyboard: 'none',
@@ -49,6 +52,24 @@ describe('game control', () => {
         },
       },
     ]);
+  });
+
+  it('starts each game one level below the best in its mode, and at 1 after a reset', () => {
+    const { store, events, control } = setUp();
+    store.dispatch(modeChanged('challenge'));
+    control.start();
+    store.dispatch(leveledUp({ mode: 'challenge', level: 2 }));
+    store.dispatch(leveledUp({ mode: 'challenge', level: 3 }));
+    store.dispatch(gameOver({ mode: 'challenge', score: 100 }));
+    control.start();
+    expect(store.getState().session).toMatchObject({ status: 'playing', mode: 'challenge', level: 2 });
+    const starts = events.flatMap((e) => (e.name === 'start' ? [e.payload.startLevel] : []));
+    expect(starts).toEqual([1, 2]);
+
+    store.dispatch(backToTitle());
+    store.dispatch(levelsReset());
+    control.start();
+    expect(store.getState().session.level).toBe(1);
   });
 
   it('starts in tap mode on a touch screen, with the tap keyboard even when the hint is off', () => {

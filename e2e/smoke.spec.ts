@@ -242,25 +242,27 @@ test('the keyboard hint follows Setup: no Ñ by default, and none at all when it
   await expect(page.locator('.keyboard-hint')).toHaveCount(0);
 });
 
-test('Relajado levels up to 3 and no further, and drops a level after 3 misses in a row (which pause it too)', async ({
+test('Relajado levels up every 50 hits, drops a level after 3 misses in a row (which pause it too), and the next game starts one below the best', async ({
   page,
 }) => {
   await startWithSettings(page, { mode: 'relaxed' });
 
-  // Types every letter until 15 hits past level 3, then lets 3 fall in a row.
+  // Types every letter until 5 hits into level 3, then lets 3 fall in a row.
   const played = await page.evaluate(() => {
     const c = window.__chiqui;
     if (!c) throw new Error('No debug hook');
     const session = () => c.state().session;
-    const levelsSeen: number[] = [];
+    const levelsSeen: number[] = [session().level];
+    const scoreAtLevelUp: number[] = [];
     let hitsAtLevel3 = 0;
-    for (let t = 0; t < 600_000 && hitsAtLevel3 < 15; t += 100) {
+    for (let t = 0; t < 900_000 && hitsAtLevel3 < 5; t += 100) {
       c.step(100);
       for (const letter of c.letters()) {
         const before = session();
         window.dispatchEvent(new KeyboardEvent('keydown', { key: letter.letter }));
         const after = session();
         if (after.score > before.score && before.level === 3) hitsAtLevel3 += 1;
+        if (after.level > before.level) scoreAtLevelUp.push(after.score);
         if (!levelsSeen.includes(after.level)) levelsSeen.push(after.level);
       }
     }
@@ -274,17 +276,28 @@ test('Relajado levels up to 3 and no further, and drops a level after 3 misses i
         if (event.name === 'idlePause') idleAfterMisses.push(levelAfterMiss.length);
       }
     }
-    return { levelsSeen, hitsAtLevel3, top, levelAfterMiss, idleAfterMisses, end: session() };
+    return { levelsSeen, scoreAtLevelUp, top, levelAfterMiss, idleAfterMisses, end: session(), best: c.state().levels };
   });
 
   expect(played.levelsSeen).toEqual([1, 2, 3]);
-  expect(played.hitsAtLevel3).toBe(15);
-  expect(played.top).toMatchObject({ status: 'playing', level: 3, misses: 0, lives: null });
+  expect(played.scoreAtLevelUp).toEqual([50, 100]);
+  expect(played.top).toMatchObject({ status: 'playing', level: 3, score: 105, misses: 0, lives: null });
   // Two misses keep the level; the third in a row drops it to 2.
   expect(played.levelAfterMiss).toEqual([3, 3, 2]);
   // Three letters in a row untouched is also nobody playing: the game pauses itself, on the third.
   expect(played.idleAfterMisses).toEqual([3]);
   expect(played.end).toMatchObject({ status: 'paused', pauseReason: 'idle', level: 2, misses: 3, lives: null });
+  // The best level stays at 3 through the drop, and is saved.
+  expect(played.best).toEqual({ relaxed: 3, challenge: 1 });
+  expect(await page.evaluate(() => localStorage.getItem('chiqui-teclas:levels'))).toBe(
+    JSON.stringify({ relaxed: 3, challenge: 1 }),
+  );
+
+  // After a reload, the next Relajado game starts one level below the best; Reto's still at 1.
+  await page.reload();
+  await expect(page.locator('.title-screen')).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect.poll(() => session(page)).toMatchObject({ status: 'playing', mode: 'relaxed', level: 2 });
 });
 
 test('Reto’s weather: a cloud per miss, rain on the fifth, and no hearts', async ({ page }) => {
@@ -339,11 +352,12 @@ test('Reto’s weather: a cloud per miss, rain on the fifth, and no hearts', asy
   expect(await page.evaluate(() => window.__chiqui?.weather())).toEqual({ clouds: 0, raining: false });
 });
 
-test('the 10th hit brings a cheer, after the hit and its level-up, with its banner', async ({ page }) => {
-  // Reto, where the 10th hit also levels up: one chime for both.
+test('a cheer every 10th hit, with its banner; on the 50th the level-up comes with it, with one chime', async ({
+  page,
+}) => {
   await startWithSettings(page, { mode: 'challenge' });
 
-  // Types the lowest letter as each comes, keeping every event, until 10 hits.
+  // Types the lowest letter as each comes, keeping every event, until 50 hits.
   const played = await page.evaluate(() => {
     const c = window.__chiqui;
     if (!c) throw new Error('No debug hook');
@@ -354,7 +368,7 @@ test('the 10th hit brings a cheer, after the hit and its level-up, with its bann
       events.push(...fresh);
       lastSeq = fresh.at(-1)?.seq ?? lastSeq;
     };
-    for (let t = 0; t < 120_000 && c.state().session.score < 10; t += 100) {
+    for (let t = 0; t < 300_000 && c.state().session.score < 50; t += 100) {
       c.step(100);
       collect();
       const lowest = [...c.letters()].sort((a, b) => b.y - a.y)[0];
@@ -366,20 +380,27 @@ test('the 10th hit brings a cheer, after the hit and its level-up, with its bann
     return { events, session: c.state().session };
   });
 
-  expect(played.session).toMatchObject({ status: 'playing', score: 10, level: 2 });
+  expect(played.session).toMatchObject({ status: 'playing', score: 50, level: 2 });
   const cheers = played.events.filter((e) => e.name === 'cheer');
-  expect(cheers.map((e) => e.payload)).toEqual([{ phrase: expect.any(String), hits: 10 }]);
-  // Each sound is logged just before its event: the 10th hit's pop, the
-  // level-up's chime, then the cheer, with no second chime.
-  const tenth = played.events.findIndex((e) => e.name === 'hit' && e.payload.score === 10);
-  const around = played.events
-    .slice(tenth - 1)
-    .filter((e) => ['hit', 'sound', 'levelUp', 'cheer'].includes(e.name))
-    .map((e) => (e.name === 'sound' ? `sound:${e.payload.cue}` : e.name));
-  expect(around).toEqual(['sound:pop', 'hit', 'sound:chime', 'levelUp', 'cheer']);
+  expect(cheers.map((e) => e.payload)).toEqual(
+    [10, 20, 30, 40, 50].map((hits) => ({ phrase: expect.any(String), hits })),
+  );
+  // Each sound is logged just before its event.
+  const aroundHit = (score: number) => {
+    const at = played.events.findIndex((e) => e.name === 'hit' && e.payload.score === score);
+    const next = played.events.findIndex((e, i) => i > at && e.name === 'hit');
+    return played.events
+      .slice(at - 1, next === -1 ? undefined : next - 1)
+      .filter((e) => ['hit', 'sound', 'levelUp', 'cheer'].includes(e.name))
+      .map((e) => (e.name === 'sound' ? `sound:${e.payload.cue}` : e.name));
+  };
+  // The 10th hit's pop, then the cheer's chime; no level-up.
+  expect(aroundHit(10)).toEqual(['sound:pop', 'hit', 'sound:chime', 'cheer']);
+  // The 50th: the level-up's chime, then the cheer, with no second chime.
+  expect(aroundHit(50)).toEqual(['sound:pop', 'hit', 'sound:chime', 'levelUp', 'cheer']);
 
-  // The banner shows the phrase from the string table, and takes no taps.
-  const cheer = cheers[0];
+  // The banner shows the last phrase from the string table, and takes no taps.
+  const cheer = cheers.at(-1);
   if (cheer?.name !== 'cheer') throw new Error('No cheer');
   const phrase = cheerText(cheer.payload.phrase, 'es');
   const banner = page.locator('.cheer-banner');

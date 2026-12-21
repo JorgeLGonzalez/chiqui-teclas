@@ -106,7 +106,7 @@ describe('session slice', () => {
     });
 
     it('can step the level down in Relajado', () => {
-      const up = reduce(playing('relaxed'), leveledUp({ level: 2 }));
+      const up = reduce(playing('relaxed'), leveledUp({ mode: 'relaxed', level: 2 }));
       expect(reduce(up, missed({ lives: null, level: 1 })).level).toBe(1);
     });
 
@@ -155,11 +155,11 @@ describe('session slice', () => {
 
   describe('leveledUp', () => {
     it('takes the new level from the scene', () => {
-      expect(reduce(playing(), leveledUp({ level: 2 })).level).toBe(2);
+      expect(reduce(playing(), leveledUp({ mode: 'relaxed', level: 2 })).level).toBe(2);
     });
 
     it('does nothing unless playing', () => {
-      expect(reduce(idle, leveledUp({ level: 2 }))).toBe(idle);
+      expect(reduce(idle, leveledUp({ mode: 'relaxed', level: 2 }))).toBe(idle);
     });
   });
 

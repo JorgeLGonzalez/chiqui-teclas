@@ -233,7 +233,7 @@ export class PlayScene extends Scene {
     this.#clearTexts();
     this.#sky?.reset();
     this.#setup = setup;
-    this.#round = new Round(createRandom(setup.seed), setup.mode, setup.letters, rewardsRandom(setup.seed));
+    this.#round = new Round(createRandom(setup.seed), setup.mode, setup.letters, rewardsRandom(setup.seed), setup.startLevel);
     this.#paused = false;
     this.#accumulator = 0;
   }
@@ -291,7 +291,7 @@ export class PlayScene extends Scene {
         case 'levelUp':
           this.#play('chime');
           chimed = true;
-          this.#bus.emit('levelUp', { level: event.level });
+          this.#bus.emit('levelUp', { mode: event.mode, level: event.level });
           break;
         case 'cheer':
           this.#burstStars(event.letter);

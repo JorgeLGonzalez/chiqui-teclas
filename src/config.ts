@@ -1,91 +1,90 @@
 /**
  * Every tuning number in the game lives here (SPEC: Modes, Mechanics).
- * `config.test.ts` checks the Modes table and level-up steps against SPEC.md,
- * so change both together.
+ * `config.test.ts` checks the Modes table, the level tables and the level-up
+ * rules against SPEC.md, so change both together.
  */
 
 export type Mode = 'relaxed' | 'challenge';
 
 export interface ModeConfig {
-  /** Seconds for a letter to fall the full play area at level 1. */
-  readonly fallSeconds: number;
-  /** Seconds between new letters at level 1. */
-  readonly spawnGapSeconds: number;
-  /** Most letters allowed on screen at level 1. */
-  readonly startingMaxLetters: number;
-  /** Highest level, or null for no limit beyond the level-up caps. */
-  readonly maxLevel: number | null;
   /** Misses in a row that drop the level by one, or null if it never drops. */
   readonly stepDownAfterMisses: number | null;
   /** Lives at the start, or null if the game never ends. */
   readonly lives: number | null;
 }
 
-/** The Modes table in SPEC.md. */
+/** The Modes table in SPEC.md; how fast each level is lives in `LEVELS`. */
 export const MODES: Readonly<Record<Mode, ModeConfig>> = {
   relaxed: {
-    fallSeconds: 10,
-    spawnGapSeconds: 2.5,
-    startingMaxLetters: 1,
-    maxLevel: 3,
     stepDownAfterMisses: 3,
     lives: null,
   },
   challenge: {
-    fallSeconds: 6,
-    spawnGapSeconds: 1.8,
-    startingMaxLetters: 2,
-    maxLevel: null,
     stepDownAfterMisses: null,
     lives: 5,
   },
 };
 
+/** How hard one level is: a row of a mode's level table. */
+export interface LevelConfig {
+  /** Seconds for a letter to fall the full play area, at the level's base speed. */
+  readonly fallSeconds: number;
+  /** Seconds between new letters. */
+  readonly spawnGapSeconds: number;
+  /** Most letters allowed on screen at once. */
+  readonly maxLetters: number;
+  /**
+   * How much each letter's speed varies around the base: it falls at the
+   * base speed times a random factor in [1 - this, 1 + this), set when it
+   * starts falling. Wider at higher levels, so some letters are clearly faster.
+   */
+  readonly speedSpread: number;
+}
+
 /**
- * What each level-up changes, and how far it can go (SPEC: Mechanics, Leveling up).
- * Every step applies once per level and stops at its cap.
+ * The level tables in SPEC.md (Mechanics, Leveling up): row 1 is level 1.
+ * Past the last row the level keeps counting up, but the difficulty stays
+ * at the last row.
  */
+export const LEVELS: Readonly<Record<Mode, readonly LevelConfig[]>> = {
+  relaxed: [
+    { fallSeconds: 10, spawnGapSeconds: 2.5, maxLetters: 1, speedSpread: 0.15 },
+    { fallSeconds: 9.5, spawnGapSeconds: 2.3, maxLetters: 2, speedSpread: 0.2 },
+    { fallSeconds: 9, spawnGapSeconds: 2.2, maxLetters: 2, speedSpread: 0.25 },
+    { fallSeconds: 8.5, spawnGapSeconds: 2, maxLetters: 3, speedSpread: 0.3 },
+    { fallSeconds: 8, spawnGapSeconds: 1.9, maxLetters: 3, speedSpread: 0.35 },
+    { fallSeconds: 7.5, spawnGapSeconds: 1.8, maxLetters: 3, speedSpread: 0.35 },
+  ],
+  challenge: [
+    { fallSeconds: 6, spawnGapSeconds: 1.8, maxLetters: 2, speedSpread: 0.15 },
+    { fallSeconds: 5.4, spawnGapSeconds: 1.6, maxLetters: 3, speedSpread: 0.2 },
+    { fallSeconds: 4.9, spawnGapSeconds: 1.45, maxLetters: 3, speedSpread: 0.25 },
+    { fallSeconds: 4.4, spawnGapSeconds: 1.3, maxLetters: 4, speedSpread: 0.3 },
+    { fallSeconds: 4, spawnGapSeconds: 1.15, maxLetters: 4, speedSpread: 0.35 },
+    { fallSeconds: 3.6, spawnGapSeconds: 1, maxLetters: 5, speedSpread: 0.4 },
+    { fallSeconds: 3.3, spawnGapSeconds: 0.9, maxLetters: 5, speedSpread: 0.4 },
+    { fallSeconds: 3, spawnGapSeconds: 0.8, maxLetters: 6, speedSpread: 0.4 },
+  ],
+};
+
+/** When the level changes (SPEC: Mechanics, Leveling up). */
 export const LEVEL_UP = {
   /** Hits needed for each level-up. */
-  hitsPerLevel: 10,
-  fallSpeed: {
-    /** Fall speed is multiplied by this each level (about 10% faster). */
-    multiplier: 1.1,
-    /**
-     * Cap: a letter never takes less than this many seconds to fall.
-     * Not in the spec; tunable.
-     */
-    shortestFallSeconds: 3,
-  },
-  spawnGap: {
-    /** Time between new letters is multiplied by this each level (about 10% shorter). */
-    multiplier: 0.9,
-    /**
-     * Cap: never less than this many seconds between new letters.
-     * Not in the spec; tunable.
-     */
-    shortestSeconds: 0.8,
-  },
-  lettersOnScreen: {
-    /** Letters added to the most allowed on screen each level. */
-    step: 1,
-    /**
-     * Cap: never more than this many letters on screen.
-     * Not in the spec; tunable.
-     */
-    most: 6,
-  },
+  hitsPerLevel: 50,
+  /**
+   * A game starts this many levels below the highest level reached in its
+   * mode on this device (never below 1).
+   */
+  startBelowBest: 1,
 } as const;
 
 /** How each letter's fall varies around its level's speed (SPEC: Mechanics, Falling). */
 export const FALLING = {
   /**
-   * Each letter falls at the level's speed times a random factor in
-   * [1 - this, 1 + this), so letters don't move in lockstep. Still never faster
-   * than `LEVEL_UP.fallSpeed.shortestFallSeconds` allows.
-   * Not in the spec; tunable.
+   * Cap: no letter takes less than this many seconds to fall, however wide
+   * the level's speed spread. Not in the spec; tunable.
    */
-  speedVariation: 0.15,
+  shortestFallSeconds: 2.5,
 } as const;
 
 /** The play scene's clock (SPEC: Built for AI agents, Repeatable games; Mechanics, Pausing). */
@@ -169,7 +168,7 @@ export const LOOK = {
   /**
    * Letter colors, picked at random for each letter, never one already on
    * screen. Bright and warm so they stand out on sky blue; no blues or cyans.
-   * There are more colors than the most letters on screen (`LEVEL_UP.lettersOnScreen.most`).
+   * There are more colors than the most letters on screen (the highest `maxLetters` in `LEVELS`).
    */
   letterColors: ['#ff4a4a', '#ff9f1c', '#ffe03a', '#8be33c', '#ff6fcf', '#b77bff', '#ffffff', '#2bd97c'],
   /** Every letter's outline, so light colors like yellow and white still read clearly. */

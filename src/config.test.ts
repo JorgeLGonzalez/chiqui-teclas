@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import spec from '../SPEC.md?raw';
-import { LEVEL_UP, MASHING, MODES, REWARDS, WEATHER } from './config';
+import { FALLING, LEVEL_UP, LEVELS, LOOK, MASHING, MODES, REWARDS, WEATHER, type Mode } from './config';
 
 /** The text of a `###` section of SPEC.md, up to the next heading. */
 function section(heading: string): string {
@@ -60,30 +60,30 @@ describe('config matches the Modes table in SPEC.md', () => {
     expect(row('Setting')).toEqual(['Relaxed (Relajado)', 'Challenge (Reto)']);
   });
 
-  it('has the time for a letter to fall the screen', () => {
-    const [relaxed, challenge] = row('Time for a letter to fall the screen');
-    expect(MODES.relaxed.fallSeconds).toBe(firstNumber(relaxed));
-    expect(MODES.challenge.fallSeconds).toBe(firstNumber(challenge));
+  it('has level 1’s time for a letter to fall the screen', () => {
+    const [relaxed, challenge] = row('Time for a letter to fall the screen at level 1');
+    expect(LEVELS.relaxed[0]?.fallSeconds).toBe(firstNumber(relaxed));
+    expect(LEVELS.challenge[0]?.fallSeconds).toBe(firstNumber(challenge));
   });
 
-  it('has the time between new letters', () => {
-    const [relaxed, challenge] = row('Time between new letters');
-    expect(MODES.relaxed.spawnGapSeconds).toBe(firstNumber(relaxed));
-    expect(MODES.challenge.spawnGapSeconds).toBe(firstNumber(challenge));
+  it('has level 1’s time between new letters', () => {
+    const [relaxed, challenge] = row('Time between new letters at level 1');
+    expect(LEVELS.relaxed[0]?.spawnGapSeconds).toBe(firstNumber(relaxed));
+    expect(LEVELS.challenge[0]?.spawnGapSeconds).toBe(firstNumber(challenge));
   });
 
-  it('has the most letters on screen at the start', () => {
-    const [relaxed, challenge] = row('Most letters on screen at the start');
-    expect(MODES.relaxed.startingMaxLetters).toBe(firstNumber(relaxed));
-    expect(MODES.challenge.startingMaxLetters).toBe(firstNumber(challenge));
+  it('has level 1’s most letters on screen', () => {
+    const [relaxed, challenge] = row('Most letters on screen at level 1');
+    expect(LEVELS.relaxed[0]?.maxLetters).toBe(firstNumber(relaxed));
+    expect(LEVELS.challenge[0]?.maxLetters).toBe(firstNumber(challenge));
   });
 
-  it('has the highest level and the step down after misses', () => {
-    const [relaxed, challenge] = row('Highest level');
-    expect(MODES.relaxed.maxLevel).toBe(firstNumber(relaxed));
+  it('has the size of each level table and the step down after misses', () => {
+    const [relaxed, challenge] = row('Levels');
+    expect(LEVELS.relaxed).toHaveLength(capture(/table of (\d+) rows/, relaxed));
     expect(MODES.relaxed.stepDownAfterMisses).toBe(capture(/after (\d+) misses in a row/, relaxed));
-    expect(challenge).toMatch(/^no limit/);
-    expect(MODES.challenge.maxLevel).toBeNull();
+    expect(LEVELS.challenge).toHaveLength(capture(/table of (\d+) rows/, challenge));
+    expect(challenge).toMatch(/never drops$/);
     expect(MODES.challenge.stepDownAfterMisses).toBeNull();
   });
 
@@ -103,18 +103,14 @@ describe('config matches the level-up steps in SPEC.md', () => {
     expect(LEVEL_UP.hitsPerLevel).toBe(capture(/every (\d+) hits/, bullet));
   });
 
-  it('speeds up the fall by the spec percentage', () => {
-    const percent = capture(/fall speed goes up about (\d+)%/i, bullet);
-    expect(LEVEL_UP.fallSpeed.multiplier).toBeCloseTo(1 + percent / 100);
+  it('starts a game the spec’s number of levels below the best', () => {
+    const starting = spec.split('\n').find((line) => line.startsWith('  - **Starting level:**')) ?? '';
+    expect(LEVEL_UP.startBelowBest).toBe(capture(/each game starts (\d+) level below it/, starting));
   });
 
-  it('shortens the time between letters by the spec percentage', () => {
-    const percent = capture(/time between letters goes down about (\d+)%/i, bullet);
-    expect(LEVEL_UP.spawnGap.multiplier).toBeCloseTo(1 - percent / 100);
-  });
-
-  it('adds letters on screen by the spec step', () => {
-    expect(LEVEL_UP.lettersOnScreen.step).toBe(capture(/on screen goes up by (\d+)/, bullet));
+  it('caps the fastest fall at the spec’s seconds', () => {
+    const falling = spec.split('\n').find((line) => line.startsWith('- **Falling:**')) ?? '';
+    expect(FALLING.shortestFallSeconds).toBe(capture(/never takes less than (\d+(?:\.\d+)?) seconds/, falling));
   });
 
   it('steps relaxed back down after the spec number of misses', () => {
@@ -176,12 +172,59 @@ describe('config matches key mashing in SPEC.md', () => {
   });
 });
 
-describe('level-up caps', () => {
-  it('sit beyond each mode’s starting values, so leveling up can change them', () => {
-    for (const mode of Object.values(MODES)) {
-      expect(LEVEL_UP.fallSpeed.shortestFallSeconds).toBeLessThan(mode.fallSeconds);
-      expect(LEVEL_UP.spawnGap.shortestSeconds).toBeLessThan(mode.spawnGapSeconds);
-      expect(LEVEL_UP.lettersOnScreen.most).toBeGreaterThan(mode.startingMaxLetters);
+/** The rows of the level table under `**<name>**` in the Levels section, as numbers. */
+function levelTable(name: string): number[][] {
+  const levels = section('Levels');
+  const start = levels.indexOf(`\n**${name}**\n`);
+  expect(start, `the Levels section has a **${name}** table`).toBeGreaterThanOrEqual(0);
+  const end = levels.indexOf('\n**', start + 1);
+  return levels
+    .slice(start, end === -1 ? undefined : end)
+    .split('\n')
+    .filter((line) => /^\| \d/.test(line))
+    .map((line) =>
+      line
+        .split('|')
+        .slice(1, -1)
+        .map((cell) => firstNumber(cell)),
+    );
+}
+
+describe('config matches the level tables in SPEC.md', () => {
+  const tables: readonly [Mode, string][] = [
+    ['relaxed', 'Relajado'],
+    ['challenge', 'Reto'],
+  ];
+
+  it.each(tables)('has %s’s table row for row', (mode, name) => {
+    const rows = levelTable(name);
+    expect(rows).toHaveLength(LEVELS[mode].length);
+    rows.forEach(([level, fall, gap, most, spread], index) => {
+      expect(level).toBe(index + 1);
+      expect(LEVELS[mode][index]).toEqual({
+        fallSeconds: fall,
+        spawnGapSeconds: gap,
+        maxLetters: most,
+        speedSpread: (spread ?? Number.NaN) / 100,
+      });
+    });
+  });
+
+  it('levels up every N hits, as the Levels section says', () => {
+    expect(LEVEL_UP.hitsPerLevel).toBe(capture(/A level comes every (\d+) hits/, section('Levels')));
+  });
+
+  it('has more letter colors than the most letters any level allows', () => {
+    const most = Math.max(...Object.values(LEVELS).flatMap((table) => table.map((row) => row.maxLetters)));
+    expect(LOOK.letterColors.length).toBeGreaterThan(most);
+  });
+
+  it('keeps every speed spread from 0 up to 1', () => {
+    for (const table of Object.values(LEVELS)) {
+      for (const row of table) {
+        expect(row.speedSpread).toBeGreaterThanOrEqual(0);
+        expect(row.speedSpread).toBeLessThan(1);
+      }
     }
   });
 });

@@ -14,8 +14,9 @@ function round(
   letters: readonly Letter[] = VOWELS,
   seed = 1,
   rewards: Random = rewardsRandom(seed),
+  startLevel = 1,
 ): Round {
-  return new Round(createRandom(seed), mode, letters, rewards);
+  return new Round(createRandom(seed), mode, letters, rewards, startLevel);
 }
 
 /** Steps on the fixed clock for `seconds`, collecting every event. */
@@ -119,14 +120,25 @@ describe('Round', () => {
       expect(r.progress).toMatchObject({ score: 0, lives: MODES.challenge.lives });
     });
 
-    it('levels up every 10 hits', () => {
+    it('levels up every 50 hits, saying the mode', () => {
       const r = round('challenge');
       const events: RoundEvent[] = [];
       while (r.progress.score < LEVEL_UP.hitsPerLevel) {
         run(r, CLOCK.stepSeconds);
         events.push(...typeLowest(r));
       }
-      expect(events.filter((e) => e.type === 'levelUp')).toEqual([{ type: 'levelUp', level: 2 }]);
+      expect(events.filter((e) => e.type === 'levelUp')).toEqual([{ type: 'levelUp', mode: 'challenge', level: 2 }]);
+    });
+
+    it('can start at a higher level, and levels up from there', () => {
+      const r = round('relaxed', VOWELS, 1, rewardsRandom(1), 4);
+      expect(r.progress.level).toBe(4);
+      const events: RoundEvent[] = [];
+      while (r.progress.score < LEVEL_UP.hitsPerLevel) {
+        run(r, CLOCK.stepSeconds);
+        events.push(...typeLowest(r));
+      }
+      expect(events.filter((e) => e.type === 'levelUp')).toEqual([{ type: 'levelUp', mode: 'relaxed', level: 5 }]);
     });
   });
 
@@ -160,22 +172,22 @@ describe('Round', () => {
       expect(cheers[2]?.phrase).not.toBe(cheers[1]?.phrase);
     });
 
-    it('comes with the level-up when the 10th hit also levels up: hit, levelUp, cheer', () => {
-      const events = catchUntil(round('challenge'), 10);
+    it('comes with the level-up when its hit also levels up: hit, levelUp, cheer', () => {
+      const events = catchUntil(round('challenge'), LEVEL_UP.hitsPerLevel);
       const tail = types(events).filter((t) => t === 'hit' || t === 'levelUp' || t === 'cheer');
       expect(tail.slice(-3)).toEqual(['hit', 'levelUp', 'cheer']);
     });
 
     it('counts the game’s hits, so a level that drops doesn’t delay it', () => {
       const r = round('relaxed');
-      catchUntil(r, 13);
+      catchUntil(r, LEVEL_UP.hitsPerLevel + 3);
       expect(r.progress.level).toBe(2);
       // Three misses in a row drop the level, and the hits toward the next one start over.
       const missed = run(r, 60);
       expect(missed.filter((e) => e.type === 'miss').length).toBeGreaterThanOrEqual(3);
       expect(r.progress.level).toBe(1);
-      const events = catchUntil(r, 20);
-      expect(events.flatMap((e) => (e.type === 'cheer' ? [e.hits] : []))).toEqual([20]);
+      const events = catchUntil(r, LEVEL_UP.hitsPerLevel + 10);
+      expect(events.flatMap((e) => (e.type === 'cheer' ? [e.hits] : []))).toEqual([LEVEL_UP.hitsPerLevel + 10]);
       expect(events.filter((e) => e.type === 'levelUp')).toEqual([]);
     });
 
@@ -231,7 +243,7 @@ describe('Round', () => {
   describe('misses', () => {
     it('a letter that reaches the bottom is a miss and costs a life in Reto', () => {
       const r = round('challenge');
-      const misses = run(r, MODES.challenge.fallSeconds * 1.25).filter((e) => e.type === 'miss');
+      const misses = run(r, (1 / difficulty('challenge', 1).fallSpeed) * 1.25).filter((e) => e.type === 'miss');
       expect(misses.length).toBeGreaterThan(0);
       expect(misses[0]).toMatchObject({ lives: (MODES.challenge.lives ?? 0) - 1, level: 1 });
     });
@@ -591,7 +603,8 @@ describe('Round', () => {
 
 describe('Round colors', () => {
   it('gives each letter a palette color that no other letter on screen has', () => {
-    const r = round('challenge', [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'] as Letter[], 5);
+    // At Reto's top level, where the most letters fall at once.
+    const r = round('challenge', [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'] as Letter[], 5, rewardsRandom(5), 8);
     let most = 0;
     for (let t = 0; t < 120; t += CLOCK.stepSeconds) {
       r.step(CLOCK.stepSeconds, WIDTH);

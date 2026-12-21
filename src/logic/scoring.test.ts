@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVEL_UP, MODES } from '../config';
+import { LEVEL_UP } from '../config';
 import { scoreHit, scoreMiss, startProgress, type Progress } from './scoring';
 
 function hits(progress: Progress, count: number): Progress {
@@ -22,6 +22,17 @@ describe('startProgress', () => {
   it('starts at level 1 with no score and the mode’s lives', () => {
     expect(startProgress('challenge')).toMatchObject({ score: 0, level: 1, lives: 5, missStreak: 0, over: false });
     expect(startProgress('relaxed')).toMatchObject({ score: 0, level: 1, lives: null, missStreak: 0, over: false });
+  });
+
+  it('can start at a higher level, with the hits toward the next one at 0', () => {
+    expect(startProgress('challenge', 4)).toMatchObject({ score: 0, level: 4, lives: 5, hitsTowardLevel: 0 });
+    expect(hits(startProgress('relaxed', 3), LEVEL_UP.hitsPerLevel).level).toBe(4);
+  });
+
+  it('refuses a level that isn’t a whole number of 1 or more', () => {
+    for (const bad of [0, -1, 1.5, Number.NaN]) {
+      expect(() => startProgress('relaxed', bad)).toThrow(RangeError);
+    }
   });
 });
 
@@ -47,10 +58,9 @@ describe('scoreHit', () => {
     expect(hits(startProgress('challenge'), 50 * LEVEL_UP.hitsPerLevel).level).toBe(51);
   });
 
-  it('stops relaxed mode at its highest level, 3, and keeps scoring', () => {
+  it('keeps leveling up in relaxed mode too, past the end of its level table', () => {
     const progress = hits(startProgress('relaxed'), 10 * LEVEL_UP.hitsPerLevel);
-    expect(MODES.relaxed.maxLevel).toBe(3);
-    expect(progress.level).toBe(3);
+    expect(progress.level).toBe(11);
     expect(progress.score).toBe(10 * LEVEL_UP.hitsPerLevel);
   });
 

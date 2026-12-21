@@ -44,10 +44,11 @@ describe('bus adapter', () => {
     expect(store.getState().session).toMatchObject({ status: 'paused', pauseReason: 'idle', idlePauses: 1 });
   });
 
-  it('copies a level-up', () => {
+  it('copies a level-up, and raises the best level for its mode', () => {
     const { bus, store } = setUp();
-    bus.emit('levelUp', { level: 2 });
+    bus.emit('levelUp', { mode: 'challenge', level: 2 });
     expect(store.getState().session.level).toBe(2);
+    expect(store.getState().levels).toEqual({ relaxed: 1, challenge: 2 });
   });
 
   it('ends the game and records the best score', () => {
