@@ -262,6 +262,7 @@ Basic usage, for the family: when she plays, for how long, and how it went. Noth
 
 - A personal GitHub repo named `chiqui-teclas`, served by GitHub Pages. It's public, because Pages on a free personal account needs a public repo, and Actions minutes are free there.
 - Set Vite's `base` to the repo's path on Pages.
+- Licensed under the PolyForm Noncommercial License 1.0.0 (`LICENSE.md`): free for any noncommercial use, not for anything sold or run to make money. Assets with a license of their own (the font, the CC0 sounds) are listed in `CREDITS.md`, and new assets must allow this: our own, or CC0 or similar.
 - A GitHub Actions workflow builds and deploys on every push to `main`.
 - CI also runs `npm run check` on every pull request, and `main` requires it to pass before a merge.
 
