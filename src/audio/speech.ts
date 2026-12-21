@@ -49,6 +49,8 @@ import { letterName, type Language } from '../logic/letterNames';
 import type { Letter } from '../logic/letters';
 import type { CheerPhrase } from '../logic/rewards';
 import { chooseVoice, pickVoice, rankVoices, uniqueVoices, type VoiceInfo } from '../logic/voices';
+import { parseRunParams } from '../logic/runParams';
+import { pageClipVoice, type ClipUtterance } from './clipVoice';
 import { audioUnlock, type AudioUnlock } from './unlock';
 
 /** Whether a language has a voice: still waiting for the list, yes, no, or yes but it kept failing. */
@@ -103,7 +105,8 @@ export interface SpeechReport {
    * Why it failed: the browser's error code, `noStart` (it never started),
    * `dropped` (something else replaced it before its turn), `gaveUp`,
    * `noVoice` (no voice for the language) or `noSpeech` (no speech in this
-   * browser). Null unless it failed.
+   * browser). With an `end`, `noEnd`: it started, but the browser never said
+   * it ended, so it was cut short in time. Otherwise null.
    */
   readonly error: string | null;
   /** The voice that was asked to speak, by name; null when no voice was set (only the language tag) or none was used. */
@@ -155,6 +158,11 @@ const ALLOWING_GESTURES = ['keydown', 'click'] as const;
 
 /** One tap sends several gesture events (pointerup, touchend, click); unlock tries closer together than this count as one. */
 const UNLOCK_SAME_GESTURE_MS = 1000;
+
+/** How long `text` may go on speaking before it is cut short (`SPEECH.speakingBaseMs`). */
+export function speakingTimeoutMs(text: string): number {
+  return SPEECH.speakingBaseMs + SPEECH.speakingMsPerChar * [...text].length;
+}
 
 /** Error codes for an utterance the voice itself cut short with `cancel()`: not a failure. */
 const CANCELLED = new Set(['canceled', 'interrupted']);
@@ -270,13 +278,16 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
     unlocked = true;
     failures = 0;
     turn.stopTimer();
-    // If the browser never says it ended, go on anyway.
+    // If the browser never says it ended, cut it short and go on: what is
+    // handed over while it is still the browser's never starts (the iPad).
+    // It did speak, so it isn't a failure.
     turn.stopTimer = deps.schedule(() => {
       if (turn !== current) return;
       current = null;
-      emitOutcome(turn, 'end', null);
+      emitOutcome(turn, 'end', 'noEnd');
+      cancelWanted = true;
       scheduleFlush();
-    }, SPEECH.speakingTimeoutMs);
+    }, speakingTimeoutMs(turn.request.text));
     emitOutcome(turn, 'start', null);
   };
 
@@ -567,33 +578,52 @@ export function speakCheers(
   });
 }
 
-/** The page's voice. Tests make their own. */
-export const speech: Speech = createSpeech<SpeechSynthesisVoice, SpeechSynthesisUtterance>({
-  synth: typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null,
-  utterance(text, voice, lang, volume, events) {
-    const utterance = new SpeechSynthesisUtterance(text);
-    if (voice !== null) {
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-    } else if (lang !== null) {
-      utterance.lang = lang;
-    }
-    utterance.rate = SPEECH.rate;
-    utterance.pitch = SPEECH.pitch;
-    utterance.volume = volume;
-    utterance.addEventListener('start', () => events.onStart());
-    utterance.addEventListener('end', () => events.onEnd());
-    utterance.addEventListener('error', (event) => events.onError(event.error));
-    return utterance;
-  },
+/** What the page's voice needs besides the speech itself. */
+const pageDeps = {
   bus: gameBus,
   unlock: audioUnlock,
   isActivated: () => ('userActivation' in navigator ? navigator.userActivation.hasBeenActive : true),
   gestures: () => window,
-  schedule(run, ms) {
+  schedule(run: () => void, ms: number) {
     const id = window.setTimeout(run, ms);
     return () => window.clearTimeout(id);
   },
   now: () => performance.now(),
-  warn: (message) => console.warn(message),
-});
+  warn: (message: string) => console.warn(message),
+};
+
+/** The browser's own speech (`?voice=tts`). */
+function browserSpeech(): Speech {
+  return createSpeech<SpeechSynthesisVoice, SpeechSynthesisUtterance>({
+    ...pageDeps,
+    synth: typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null,
+    utterance(text, voice, lang, volume, events) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      if (voice !== null) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+      } else if (lang !== null) {
+        utterance.lang = lang;
+      }
+      utterance.rate = SPEECH.rate;
+      utterance.pitch = SPEECH.pitch;
+      utterance.volume = volume;
+      utterance.addEventListener('start', () => events.onStart());
+      utterance.addEventListener('end', () => events.onEnd());
+      utterance.addEventListener('error', (event) => events.onError(event.error));
+      return utterance;
+    },
+  });
+}
+
+/** The recorded voice (`clipVoice.ts`), the default. */
+function clipSpeech(): Speech {
+  const clips = pageClipVoice();
+  return createSpeech<VoiceInfo, ClipUtterance>({ ...pageDeps, synth: clips.synth, utterance: clips.utterance });
+}
+
+/** The page's voice: the recorded clips, or the browser's speech with `?voice=tts`. Tests make their own. */
+export const speech: Speech =
+  typeof window !== 'undefined' && parseRunParams(window.location.search).params.voice === 'tts'
+    ? browserSpeech()
+    : clipSpeech();

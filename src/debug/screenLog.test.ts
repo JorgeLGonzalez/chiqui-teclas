@@ -32,10 +32,17 @@ describe('screenLine', () => {
       screenLine(line({ longFrame: { ms: 640, events: [{ seq: 9, name: 'hit' }, { seq: 10, name: 'speak' }] } }), 2),
     ).toBe('2.0 LONG FRAME 640ms [hit, speak]');
     expect(screenLine(line({ seq: 11, name: 'idlePause' }), 3)).toBe('3.0 idlePause');
+    expect(screenLine(line({ seq: 12, name: 'sound', payload: { cue: 'pop' } }), 3)).toBe('3.0 ♪ pop');
+    expect(
+      screenLine(line({ seq: 14, name: 'utterance', payload: { text: 'equis', outcome: 'end', error: 'noEnd' } }), 3),
+    ).toBe('3.0   ■ end "equis" (noEnd)');
+    expect(screenLine(line({ seq: 13, name: 'audio', payload: { note: 'wake (suspended, tap)' } }), 3)).toBe(
+      '3.0   ♪ wake (suspended, tap)',
+    );
   });
 
   it('leaves out other events and other lines', () => {
-    expect(screenLine(line({ seq: 1, name: 'sound', payload: { cue: 'pop' } }), 1)).toBeNull();
+    expect(screenLine(line({ seq: 1, name: 'targetChanged', payload: { char: 'a' } }), 1)).toBeNull();
     expect(screenLine('Chiqui Teclas: debug hook on', 1)).toBeNull();
     expect(screenLine('[chiqui] not json', 1)).toBeNull();
   });
@@ -47,7 +54,7 @@ describe('createScreenLog', () => {
     const log = createScreenLog(document, () => now);
     log.add(line({ seq: 1, name: 'hit', payload: { letter: 'A', score: 1 } }));
     now = 2000;
-    log.add(line({ seq: 2, name: 'sound', payload: { cue: 'pop' } }));
+    log.add(line({ seq: 2, name: 'targetChanged', payload: { char: 'b' } }));
     log.add(line({ seq: 3, name: 'hit', payload: { letter: 'B', score: 2 } }));
     const panel = document.querySelector<HTMLElement>('.debug-screen-log');
     expect(panel?.style.pointerEvents).toBe('none');

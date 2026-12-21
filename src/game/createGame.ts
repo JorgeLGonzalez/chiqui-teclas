@@ -1,5 +1,6 @@
 import { AUTO, Core, Game, Scale, Sound } from 'phaser';
 import { runningGate, sleepingGate } from '../audio/soundGate.ts';
+import { sharedAudioContext } from '../audio/audioContext.ts';
 import { audioUnlock, webAudioUnlocker } from '../audio/unlock.ts';
 import { LOOK, SOUND_GATE } from '../config.ts';
 import type { SfxMode } from '../logic/runParams.ts';
@@ -36,9 +37,19 @@ function deviceSize(parent: HTMLElement) {
  * changes; the scene lays everything out again from fractions of the screen.
  *
  * `sfx` (`?sfx=`, SPEC: Debug, Audio switches) is how sound effects play:
- * through Web Audio (the default), Web Audio asleep between effects (`idle`),
- * audio elements (`html5`), or not at all (`off`: no audio context).
+ * through Web Audio always awake (`webaudio`, the default), Web Audio asleep
+ * between effects (`idle`), audio elements (`html5`), or not at all (`off`).
+ * Web Audio is the page's shared context, which the recorded voice plays
+ * through too.
  */
+/** Phaser's audio for a sound mode: none, audio elements, or the page's shared Web Audio context. */
+function audioConfig(sfx: SfxMode) {
+  if (sfx === 'off') return { noAudio: true };
+  if (sfx === 'html5') return { disableWebAudio: true };
+  const context = sharedAudioContext();
+  return context === null ? {} : { context };
+}
+
 export function createGame(
   parent: HTMLElement,
   bus: EventBus,
@@ -60,6 +71,7 @@ export function createGame(
               const id = window.setInterval(run, ms);
               return () => window.clearInterval(id);
             },
+            note: (note) => bus.emit('audio', { note }),
           },
           SOUND_GATE.idleMarginMs,
           SOUND_GATE.idleCheckMs,
@@ -73,13 +85,21 @@ export function createGame(
     backgroundColor: LOOK.sky,
     scale: { mode: Scale.NONE, width: initial.width, height: initial.height, zoom: initial.zoom },
     scene: [scene],
-    ...(sfx === 'off' ? { audio: { noAudio: true } } : sfx === 'html5' ? { audio: { disableWebAudio: true } } : {}),
+    audio: audioConfig(sfx),
   });
 
   // The first key press, click or tap lets the sound effects play (SPEC: Audio).
-  // Done once the context has run: in `idle` the gate then wakes it for each sound, not every tap.
+  // Done once the context has run. In `idle` every later gesture also lets the
+  // gate wake a sleeping context, inside the gesture, as iOS may require.
   const unlockWebAudio = webAudioUnlocker(context);
   const stopUnlock = audioUnlock.add(() => gate.unlocked() || unlockWebAudio());
+  const stopGestures =
+    sfx === 'idle'
+      ? audioUnlock.add(() => {
+          gate.gesture();
+          return false;
+        })
+      : () => undefined;
 
   let disposed = false;
   const fit = () => {
@@ -124,6 +144,7 @@ export function createGame(
     dispose() {
       disposed = true;
       stopUnlock();
+      stopGestures();
       gate.stop();
       resizes.disconnect();
       ratioQuery?.removeEventListener('change', onRatioChange);

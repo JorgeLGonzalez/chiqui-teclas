@@ -5,14 +5,14 @@ import { parseRunParams } from './runParams';
 describe('parseRunParams', () => {
   it('uses the defaults for an empty query', () => {
     expect(parseRunParams('')).toEqual({
-      params: { seed: RUN.defaultSeed, speed: RUN.defaultSpeed, debug: false, session: 'playback', sfx: 'webaudio' },
+      params: { seed: RUN.defaultSeed, speed: RUN.defaultSpeed, debug: false, session: 'playback', sfx: 'webaudio', voice: 'clips' },
       warnings: [],
     });
   });
 
   it('reads seed, speed and debug, with or without the leading ?', () => {
     const expected = {
-      params: { seed: 123, speed: 10, debug: true, session: 'playback', sfx: 'webaudio' },
+      params: { seed: 123, speed: 10, debug: true, session: 'playback', sfx: 'webaudio', voice: 'clips' },
       warnings: [],
     };
     expect(parseRunParams('?seed=123&speed=10&debug=1')).toEqual(expected);
@@ -26,6 +26,13 @@ describe('parseRunParams', () => {
       sfx: 'off',
     });
     expect(parseRunParams('?webaudio=1').params.sfx).toBe('webaudio');
+    expect(parseRunParams('?voice=tts').params).toMatchObject({ voice: 'tts', sfx: 'idle' });
+    expect(parseRunParams('?voice=tts&sfx=webaudio').params).toMatchObject({ voice: 'tts', sfx: 'webaudio' });
+    expect(parseRunParams('?voice=loud')).toMatchObject({
+      params: { voice: 'clips' },
+      warnings: ['?voice=loud is not clips or tts; using clips'],
+    });
+    expect(parseRunParams('?sfx=webaudio').params.sfx).toBe('webaudio');
     expect(parseRunParams('?sfx=idle').params.sfx).toBe('idle');
     expect(parseRunParams('?sfx=html5').params.sfx).toBe('html5');
     expect(parseRunParams('?sfx=off').params.sfx).toBe('off');

@@ -501,7 +501,8 @@ export const SOUND_EFFECTS = {
 export type SoundCue = keyof typeof SOUND_EFFECTS;
 
 /**
- * `?sfx=idle` (SPEC: Debug, Audio switches): the Web Audio context sleeps
+ * The `idle` mode of `?sfx=` (SPEC: Debug, Audio switches): the Web Audio
+ * context sleeps
  * `idleMarginMs` after the last sound effect ends, and every `idleCheckMs` it
  * is put to sleep if a gesture woke it with nothing to play. Not in the spec;
  * tunable.
@@ -530,10 +531,15 @@ export const SPEECH = {
    */
   startTimeoutMs: 3000,
   /**
-   * How long something may go on speaking before the next is said anyway, in
-   * case the browser never says it ended. Longer than anything the game says.
+   * How long something may go on speaking before it is cut short and the
+   * next is said, in case the browser never says it ended (the owner's iPad
+   * does that now and then, and what comes next then never starts):
+   * `speakingBaseMs` plus `speakingMsPerChar` for each character of the text.
+   * Longer than anything the game says takes; "equis" gets 2.5 s, "Presiona
+   * Espacio para jugar" 4.7 s.
    */
-  speakingTimeoutMs: 8000,
+  speakingBaseMs: 2000,
+  speakingMsPerChar: 100,
   /**
    * After this many things in a row fail to speak (an error, or no start),
    * the voice stops trying for the rest of the page's life: a failing voice

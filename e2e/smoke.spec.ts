@@ -542,9 +542,11 @@ test('key mashing brings a calm down: keys do nothing during it, and work again 
     return c.events(50).filter((e) => e.seq > lastSeq);
   });
   // Two wrong keys, then the third is noticed as mashing: no boop for it,
-  // the whoop, and the voice says "¡Despacio!".
-  const voiceLog = ['speak', 'utterance', 'voices', 'speechGaveUp'];
-  const heard = mashed.filter((e) => !voiceLog.includes(e.name));
+  // the whoop, and the voice says "¡Despacio!". The voice's events and the
+  // sound gate's notes (a key press wakes the audio) are only a log, timed
+  // by the browser, so they are left out.
+  const audioLog = ['speak', 'utterance', 'voices', 'speechGaveUp', 'audio'];
+  const heard = mashed.filter((e) => !audioLog.includes(e.name));
   expect(heard.map((e) => (e.name === 'sound' ? `sound:${e.payload.cue}` : e.name))).toEqual([
     'sound:boop',
     'wrongKey',
@@ -576,7 +578,10 @@ test('key mashing brings a calm down: keys do nothing during it, and work again 
     const caused = c.events(50).filter((e) => e.seq > lastSeq);
     return { caused, stillThere: c.letters().some((l) => l.id === lowest.id) };
   });
-  expect(during).toEqual({ caused: [], stillThere: true });
+  expect({ ...during, caused: during.caused.filter((e) => !audioLog.includes(e.name)) }).toEqual({
+    caused: [],
+    stillThere: true,
+  });
   expect(await session(page)).toMatchObject({ score: 0, wrongKeys: 2, calmDowns: 1 });
 
   // Two seconds after it started, it's over: the hint brightens and keys work again.

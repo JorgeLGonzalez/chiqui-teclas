@@ -91,6 +91,12 @@ export interface SceneEvents {
    * check sounds without hearing them.
    */
   sound: { readonly cue: SoundCue };
+  /**
+   * What the `idle` sound gate did to the audio context (SPEC: Debug, Audio
+   * switches): woke it and why, how long waking took, put it to sleep. Emitted
+   * by `createGame`, only for the debug event log.
+   */
+  audio: { readonly note: string };
 }
 
 /** What the voice says, for the debug event log. Emitted by `src/audio/speech.ts`, not the scene. */
@@ -113,7 +119,8 @@ export interface SpeechEvents {
    * What became of something handed to the browser to say: it started, it
    * ended, or it failed. `error` is the browser's error code (`canceled` when
    * the voice itself cut it short, which isn't a failure), or `noStart` when
-   * it never started in time or ended without starting.
+   * it never started in time or ended without starting. An `end` has the
+   * error `noEnd` when the browser never said it ended and it was cut short.
    */
   utterance: {
     readonly text: string;

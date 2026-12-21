@@ -7,7 +7,7 @@
  * and the cheer banner listen to the bus. `calmDown` is only counted; the
  * hint hears it on the bus to dim. `idlePause` pauses the session with the
  * reason `idle`; the scene has already paused itself.
- * Nor are `sound`, `speak`, `weather` and `fancyHit`, which are only for the
+ * Nor are `sound`, `audio`, `speak`, `weather` and `fancyHit`, which are only for the
  * debug event log; the scene draws the weather and the fancy hits itself.
  */
 import type { EventBus } from '../game/bus';

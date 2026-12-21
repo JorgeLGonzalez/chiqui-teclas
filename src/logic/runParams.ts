@@ -2,12 +2,14 @@
  * Reads the run settings from the page's query string (SPEC: Built for AI
  * agents, Repeatable games; Debug hook): `?seed=` fixes the random generator,
  * `?speed=` speeds up the scene's clock, and `?debug=1` turns on the debug
- * hook. Two switches find out what stalls an iPad (SPEC: Debug, Audio
- * switches): `?session=auto` leaves the page's audio session alone, and
- * `?sfx=` picks how sound effects play: `webaudio` (the default), `idle`
- * (Web Audio, asleep between effects), `html5` (audio elements) or `off`
- * (no audio at all; `?webaudio=0` says the same). A value that
- * can't be used falls back to its default, with a warning saying why.
+ * hook. Three switches find out what stalls an iPad (SPEC: Debug, Audio
+ * switches): `?voice=tts` speaks with the browser's speech instead of the
+ * recorded clips; `?session=auto` leaves the page's audio session alone; and
+ * `?sfx=` picks how sound effects play: `webaudio` (always awake; the
+ * default with clips), `idle` (Web Audio, asleep between effects; the
+ * default with `?voice=tts`), `html5` (audio elements) or `off` (none;
+ * `?webaudio=0` says the same). A value that can't be used falls back to
+ * its default, with a warning saying why.
  *
  * Pure: it takes the query string, so it runs in Node.
  */
@@ -22,8 +24,10 @@ export interface RunParams {
   readonly debug: boolean;
   /** `playback` (the default) asks for the playback audio session at load; `auto` leaves the browser's. */
   readonly session: 'playback' | 'auto';
-  /** How sound effects play; `off` makes no audio at all. */
+  /** How sound effects play; `off` plays none. */
   readonly sfx: SfxMode;
+  /** `clips` (the default) plays the recorded voice; `tts` uses the browser's speech. */
+  readonly voice: 'clips' | 'tts';
 }
 
 export type SfxMode = 'webaudio' | 'idle' | 'html5' | 'off';
@@ -78,8 +82,19 @@ export function parseRunParams(search: string): ParsedRunParams {
     warnings.push(`?session=${sessionText} is not playback or auto; using playback`);
   }
 
+  let voice: RunParams['voice'] = 'clips';
+  const voiceText = query.get('voice');
+  if (voiceText === 'clips' || voiceText === 'tts') {
+    voice = voiceText;
+  } else if (voiceText !== null) {
+    warnings.push(`?voice=${voiceText} is not clips or tts; using clips`);
+  }
+
+  // With the browser's speech, Web Audio asleep between effects kept the
+  // iPad from freezing; with the clips, the same audio plays both.
   const webAudioText = query.get('webaudio');
-  let sfx: SfxMode = webAudioText === '0' || webAudioText === 'false' ? 'off' : 'webaudio';
+  const usualSfx: SfxMode = voice === 'tts' ? 'idle' : 'webaudio';
+  let sfx: SfxMode = webAudioText === '0' || webAudioText === 'false' ? 'off' : usualSfx;
   const sfxText = query.get('sfx');
   const named = SFX_MODES.find((mode) => mode === sfxText);
   if (named !== undefined) {
@@ -88,5 +103,5 @@ export function parseRunParams(search: string): ParsedRunParams {
     warnings.push(`?sfx=${sfxText} is not ${SFX_MODES.join(', ')}; using ${sfx}`);
   }
 
-  return { params: { seed, speed, debug, session, sfx }, warnings };
+  return { params: { seed, speed, debug, session, sfx, voice }, warnings };
 }

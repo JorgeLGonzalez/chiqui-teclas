@@ -33,10 +33,14 @@ at most.
 - `src/logic/`: pure logic. No Phaser, React or DOM imports. Fully unit-tested.
 - `src/state/`: Redux Toolkit store, slices, typed hooks, listener middleware.
 - `src/game/`: Phaser only. The play scene, its effects and sounds.
-- `src/audio/`: the shared audio unlock (`unlock.ts`), for sound effects and speech,
-  and the voice (`speech.ts`), which says caught letters and the Title's prompt.
+- `src/audio/`: the shared audio unlock (`unlock.ts`) and Web Audio context
+  (`audioContext.ts`), for sound effects and the voice, and the voice
+  (`speech.ts`), which says caught letters and the Title's prompt with the
+  recorded clips (`voiceClips.ts`, `clipVoice.ts`) or, with `?voice=tts`, the
+  browser's speech.
 - `scripts/`: Node scripts. `sounds.ts` synthesizes the sound effects into
-  `public/sounds/` (`npm run sounds`).
+  `public/sounds/` (`npm run sounds`); `make-voice.ts` makes the voice clips
+  in `public/voice/` with the Mac's voices (`npm run voice`, macOS only).
 - `src/analytics/`: usage analytics in the browser: the listener that turns
   session actions and page visibility into rows, and the beacon. The rows
   themselves are built and checked in `src/logic/analytics.ts`.
