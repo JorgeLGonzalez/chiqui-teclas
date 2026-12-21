@@ -2,7 +2,8 @@ import { useAppSelector } from '../state/hooks';
 import { useText } from './useText';
 
 /**
- * The in-game corner: the score (SPEC: Screens, Play). Reto's lives show as
+ * The in-game corner: the score, and the level under it, small, for a
+ * parent (SPEC: Screens, Play). Reto's lives show as
  * the scene's clouds rather than hearts (SPEC: Rewards, Weather), so here
  * they are only read out to screen readers. In tap mode it also has a pause
  * button, since there's no Esc to press.
@@ -10,6 +11,7 @@ import { useText } from './useText';
 export function Hud({ onPause }: { onPause: () => void }) {
   const text = useText();
   const score = useAppSelector((state) => state.session.score);
+  const level = useAppSelector((state) => state.session.level);
   const lives = useAppSelector((state) => state.session.lives);
   // Only while playing: paused, the Pause screen has its own buttons.
   const pauseButton = useAppSelector((state) => state.session.tapMode && state.session.status === 'playing');
@@ -18,6 +20,9 @@ export function Hud({ onPause }: { onPause: () => void }) {
       <div className="hud">
         <div className="hud-score" aria-label={`${text.score}: ${score}`}>
           <span className="hud-label">{text.score}</span> {score}
+        </div>
+        <div className="hud-level" aria-label={`${text.level}: ${level}`} data-testid="hud-level">
+          {text.level} {level}
         </div>
         {lives !== null && (
           <div className="hud-lives visually-hidden">

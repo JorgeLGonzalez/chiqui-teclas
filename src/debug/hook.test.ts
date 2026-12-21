@@ -13,6 +13,7 @@ function fakeScene(onAdvance: (seconds: number) => void = () => {}) {
   const scene: DebuggableScene = {
     letters: () => onScreen,
     weather: () => ({ clouds: 2, raining: false }),
+    garden: () => ['helecho', 'bromelia'],
     holdClock: (value) => held.push(value),
     advance: onAdvance,
     spawn: (letter: Letter, x = 0.3) => {
@@ -86,6 +87,13 @@ describe('debug hook', () => {
     expect(hook.weather()).toEqual({ clouds: 0, raining: false });
     link.attach(fakeScene().scene);
     expect(hook.weather()).toEqual({ clouds: 2, raining: false });
+  });
+
+  it('gives no garden before the scene starts, then the scene’s plants', () => {
+    const { hook, link } = setUp();
+    expect(hook.garden()).toEqual([]);
+    link.attach(fakeScene().scene);
+    expect(hook.garden()).toEqual(['helecho', 'bromelia']);
   });
 
   it('holds the clock, even for a scene that starts later', () => {

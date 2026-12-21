@@ -13,6 +13,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "sounds": "node scripts/make-sounds.ts",
+    "garden": "node scripts/make-garden.ts",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
