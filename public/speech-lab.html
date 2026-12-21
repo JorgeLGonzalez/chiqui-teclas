@@ -84,6 +84,7 @@
         <button data-game="beep">H. Beep (Web Audio)</button>
         <button data-game="beep-word">I. Beep, then word, in the same tap</button>
         <button data-game="word-beep">J. Word in the tap, then a beep 0.3 s later</button>
+        <button data-game="pace">K. Game pace: 8 letter names from timers, one every 0.7 s, each with a beep</button>
       </div>
     </div>
 
@@ -150,6 +151,21 @@
           `${s} | session=${session} | webaudio=${audio ? audio.state : 'none'} | tapped=${active} | voices=${voices.length}`;
       }
       setInterval(showState, 100);
+
+      // Freezes: any gap between animation frames over 100 ms is logged.
+      // Only one after a normal frame counts, so a hidden page doesn't flood it.
+      let lastFrame = null;
+      let lastWasLong = false;
+      function onFrame(time) {
+        const long = lastFrame !== null && time - lastFrame > 100;
+        if (long && !lastWasLong && document.visibilityState === 'visible') {
+          write(`LONG FRAME ${Math.round(time - lastFrame)}ms; speaking=${synth ? synth.speaking : '?'}`, 'bad');
+        }
+        lastWasLong = long;
+        lastFrame = time;
+        requestAnimationFrame(onFrame);
+      }
+      requestAnimationFrame(onFrame);
 
       const spanish = () => voices.filter((v) => /^es([-_]|$)/i.test(v.lang));
 
@@ -344,6 +360,15 @@
         'beep-word': () => {
           beep();
           run('I word in the tap after a beep', {});
+        },
+        pace: () => {
+          const names = ['a', 'bé', 'ce', 'de', 'e', 'efe', 'ge', 'hache'];
+          names.forEach((text, i) => {
+            setTimeout(() => {
+              if (audio) beep();
+              run(`K letter ${i + 1}`, { text, when: 0 });
+            }, i * 700);
+          });
         },
         'word-beep': () => {
           run('J word in the tap, beep to follow', {});
