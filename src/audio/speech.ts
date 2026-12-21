@@ -103,7 +103,8 @@ export interface SpeechReport {
    * Why it failed: the browser's error code, `noStart` (it never started),
    * `dropped` (something else replaced it before its turn), `gaveUp`,
    * `noVoice` (no voice for the language) or `noSpeech` (no speech in this
-   * browser). Null unless it failed.
+   * browser). With an `end`, `noEnd`: it started, but the browser never said
+   * it ended, so it was cut short in time. Otherwise null.
    */
   readonly error: string | null;
   /** The voice that was asked to speak, by name; null when no voice was set (only the language tag) or none was used. */
@@ -155,6 +156,11 @@ const ALLOWING_GESTURES = ['keydown', 'click'] as const;
 
 /** One tap sends several gesture events (pointerup, touchend, click); unlock tries closer together than this count as one. */
 const UNLOCK_SAME_GESTURE_MS = 1000;
+
+/** How long `text` may go on speaking before it is cut short (`SPEECH.speakingBaseMs`). */
+export function speakingTimeoutMs(text: string): number {
+  return SPEECH.speakingBaseMs + SPEECH.speakingMsPerChar * [...text].length;
+}
 
 /** Error codes for an utterance the voice itself cut short with `cancel()`: not a failure. */
 const CANCELLED = new Set(['canceled', 'interrupted']);
@@ -270,13 +276,16 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
     unlocked = true;
     failures = 0;
     turn.stopTimer();
-    // If the browser never says it ended, go on anyway.
+    // If the browser never says it ended, cut it short and go on: what is
+    // handed over while it is still the browser's never starts (the iPad).
+    // It did speak, so it isn't a failure.
     turn.stopTimer = deps.schedule(() => {
       if (turn !== current) return;
       current = null;
-      emitOutcome(turn, 'end', null);
+      emitOutcome(turn, 'end', 'noEnd');
+      cancelWanted = true;
       scheduleFlush();
-    }, SPEECH.speakingTimeoutMs);
+    }, speakingTimeoutMs(turn.request.text));
     emitOutcome(turn, 'start', null);
   };
 

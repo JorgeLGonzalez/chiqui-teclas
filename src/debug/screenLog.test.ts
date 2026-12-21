@@ -33,6 +33,9 @@ describe('screenLine', () => {
     ).toBe('2.0 LONG FRAME 640ms [hit, speak]');
     expect(screenLine(line({ seq: 11, name: 'idlePause' }), 3)).toBe('3.0 idlePause');
     expect(screenLine(line({ seq: 12, name: 'sound', payload: { cue: 'pop' } }), 3)).toBe('3.0 ♪ pop');
+    expect(
+      screenLine(line({ seq: 14, name: 'utterance', payload: { text: 'equis', outcome: 'end', error: 'noEnd' } }), 3),
+    ).toBe('3.0   ■ end "equis" (noEnd)');
     expect(screenLine(line({ seq: 13, name: 'audio', payload: { note: 'wake (suspended, tap)' } }), 3)).toBe(
       '3.0   ♪ wake (suspended, tap)',
     );

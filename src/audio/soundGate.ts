@@ -78,6 +78,10 @@ export function runningGate(context: () => GateContext | null): SoundGate {
  * lasts), and a sound asked for meanwhile only starts once the context runs;
  * counted on the wall clock, its time would run out before it was heard, and
  * the context would be put back to sleep as soon as it woke.
+ *
+ * A context that says it runs but whose clock stands still for `checkMs`
+ * (seen on the iPad, after which it never slept again) is noted as stuck and
+ * put to sleep, so the next sound wakes it afresh.
  */
 export function sleepingGate(deps: GateDeps, marginMs: number, checkMs: number): SoundGate {
   let unlocked = false;
@@ -88,18 +92,37 @@ export function sleepingGate(deps: GateDeps, marginMs: number, checkMs: number):
   let cancelSleep: () => void = () => undefined;
   const note = (text: string) => deps.note?.(text);
 
+  /** The context's clock when last seen running, and when that was (`deps.now()`). */
+  let lastClock: { readonly time: number; readonly at: number } | null = null;
+
+  const sleep = (ctx: GateContext, why: string) => {
+    lastClock = null;
+    note(why);
+    ctx.suspend().catch(() => undefined);
+  };
+
   const sleepIfIdle = () => {
     cancelSleep();
     const ctx = deps.context();
-    if (ctx === null || ctx.state !== 'running') return;
+    if (ctx === null || ctx.state !== 'running') {
+      lastClock = null;
+      return;
+    }
     unlocked = true;
+    const now = deps.now();
+    if (lastClock === null || lastClock.time !== ctx.currentTime) {
+      lastClock = { time: ctx.currentTime, at: now };
+    } else if (now - lastClock.at >= checkMs) {
+      busyUntil = 0;
+      sleep(ctx, `clock stuck at ${ctx.currentTime.toFixed(2)}s`);
+      return;
+    }
     const leftMs = (busyUntil - ctx.currentTime) * 1000;
     if (leftMs > 0) {
       cancelSleep = deps.schedule(sleepIfIdle, leftMs);
       return;
     }
-    note('asleep');
-    ctx.suspend().catch(() => undefined);
+    sleep(ctx, 'asleep');
   };
   const stopChecks = deps.every(sleepIfIdle, checkMs);
 
