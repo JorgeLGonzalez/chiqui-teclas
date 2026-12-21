@@ -4,8 +4,8 @@
  * `?speed=` speeds up the scene's clock, and `?debug=1` turns on the debug
  * hook. Two switches find out what stalls an iPad (SPEC: Debug, Audio
  * switches): `?session=auto` leaves the page's audio session alone, and
- * `?sfx=` picks how sound effects play: `webaudio` (the default), `idle`
- * (Web Audio, asleep between effects), `html5` (audio elements) or `off`
+ * `?sfx=` picks how sound effects play: `idle` (the default: Web Audio,
+ * asleep between effects), `webaudio` (always awake), `html5` (audio elements) or `off`
  * (no audio at all; `?webaudio=0` says the same). A value that
  * can't be used falls back to its default, with a warning saying why.
  *
@@ -79,7 +79,7 @@ export function parseRunParams(search: string): ParsedRunParams {
   }
 
   const webAudioText = query.get('webaudio');
-  let sfx: SfxMode = webAudioText === '0' || webAudioText === 'false' ? 'off' : 'webaudio';
+  let sfx: SfxMode = webAudioText === '0' || webAudioText === 'false' ? 'off' : 'idle';
   const sfxText = query.get('sfx');
   const named = SFX_MODES.find((mode) => mode === sfxText);
   if (named !== undefined) {

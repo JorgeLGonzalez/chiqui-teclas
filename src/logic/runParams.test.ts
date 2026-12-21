@@ -5,14 +5,14 @@ import { parseRunParams } from './runParams';
 describe('parseRunParams', () => {
   it('uses the defaults for an empty query', () => {
     expect(parseRunParams('')).toEqual({
-      params: { seed: RUN.defaultSeed, speed: RUN.defaultSpeed, debug: false, session: 'playback', sfx: 'webaudio' },
+      params: { seed: RUN.defaultSeed, speed: RUN.defaultSpeed, debug: false, session: 'playback', sfx: 'idle' },
       warnings: [],
     });
   });
 
   it('reads seed, speed and debug, with or without the leading ?', () => {
     const expected = {
-      params: { seed: 123, speed: 10, debug: true, session: 'playback', sfx: 'webaudio' },
+      params: { seed: 123, speed: 10, debug: true, session: 'playback', sfx: 'idle' },
       warnings: [],
     };
     expect(parseRunParams('?seed=123&speed=10&debug=1')).toEqual(expected);
@@ -25,13 +25,14 @@ describe('parseRunParams', () => {
       session: 'playback',
       sfx: 'off',
     });
-    expect(parseRunParams('?webaudio=1').params.sfx).toBe('webaudio');
+    expect(parseRunParams('?webaudio=1').params.sfx).toBe('idle');
+    expect(parseRunParams('?sfx=webaudio').params.sfx).toBe('webaudio');
     expect(parseRunParams('?sfx=idle').params.sfx).toBe('idle');
     expect(parseRunParams('?sfx=html5').params.sfx).toBe('html5');
     expect(parseRunParams('?sfx=off').params.sfx).toBe('off');
     expect(parseRunParams('?sfx=loud')).toMatchObject({
-      params: { sfx: 'webaudio' },
-      warnings: ['?sfx=loud is not webaudio, idle, html5, off; using webaudio'],
+      params: { sfx: 'idle' },
+      warnings: ['?sfx=loud is not webaudio, idle, html5, off; using idle'],
     });
     expect(parseRunParams('?session=loud')).toMatchObject({
       params: { session: 'playback' },

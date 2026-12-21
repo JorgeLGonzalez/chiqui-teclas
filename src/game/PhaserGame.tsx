@@ -7,7 +7,7 @@ import { createGame } from './createGame.ts';
 // again in development, so the cleanup destroys the game and the next mount
 // creates a fresh one.
 // `sfx` (`?sfx=`) is how sound effects play.
-export function PhaserGame({ bus, sfx = 'webaudio' }: { bus: EventBus; sfx?: SfxMode }) {
+export function PhaserGame({ bus, sfx = 'idle' }: { bus: EventBus; sfx?: SfxMode }) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
