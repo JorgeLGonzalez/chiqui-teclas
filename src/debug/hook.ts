@@ -3,7 +3,7 @@
  * agents, Debug hook). Agents read and drive the game here instead of from
  * canvas pixels:
  *
- * - `state()`: the Redux state (settings, session, records, levels, caught).
+ * - `state()`: the Redux state (settings, session, records, levels, caught, stickers).
  * - `letters()`: the letters on screen; `x` and `y` are fractions of the
  *   play area (y runs from 0 at the top to 1, a miss), `speed` is play-area
  *   heights per second, and `color` is the letter's fill color.

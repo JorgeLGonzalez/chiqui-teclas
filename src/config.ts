@@ -176,6 +176,22 @@ export const KEYBOARD_HINT_SPACE = {
   mostHeightShare: 0.3,
 } as const;
 
+/** The sticker book (SPEC: Rewards, Sticker book). */
+export const STICKERS = {
+  /** Hits in a row with no miss that earn a sticker: at this many, then each this many more. */
+  runOf: 30,
+  /** How long a new sticker shows during a game; several in a row take turns. */
+  toastMs: 2200,
+  /** The new sticker's height, as a share of the screen's shorter side. */
+  toastOfShorterSide: 0.2,
+  /** Its turn as it pops in, in degrees, before it settles at `tilt`. */
+  popTurn: -25,
+  /** How much it tilts, in degrees, once it settles. */
+  tilt: -6,
+  /** A sticker tapped in the book wiggles this long. */
+  wiggleMs: 600,
+} as const;
+
 /**
  * Gold keys (SPEC: Rewards, Gold keys): a key on the keyboard hint turns gold
  * once its letter has been caught this many times on this device.

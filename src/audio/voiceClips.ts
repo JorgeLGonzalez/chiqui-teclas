@@ -13,7 +13,7 @@
 import { LETTER_NAMES, voiceSample, type Language } from '../logic/letterNames.ts';
 import type { Letter } from '../logic/letters.ts';
 import { CELEBRATION } from '../config.ts';
-import { CHEER_KEYS, levelUpText, STRINGS, type StringKey } from '../ui/strings.ts';
+import { CHEER_KEYS, levelUpText, STICKER_KEYS, STRINGS, type StringKey } from '../ui/strings.ts';
 
 /** The voice that made a language's clips, as Setup lists it. */
 export const CLIP_VOICES: Readonly<Record<Language, { readonly name: string; readonly lang: string }>> = {
@@ -37,6 +37,7 @@ const PHRASES: readonly (readonly [string, StringKey])[] = [
   ['slow-down', 'slowDown'],
   ['level-up', 'levelUpPast'],
   ...Object.entries(CHEER_KEYS).map(([phrase, key]): readonly [string, StringKey] => [`cheer-${kebab(phrase)}`, key]),
+  ...Object.entries(STICKER_KEYS).map(([sticker, key]): readonly [string, StringKey] => [`sticker-${sticker}`, key]),
 ];
 
 function kebab(name: string): string {

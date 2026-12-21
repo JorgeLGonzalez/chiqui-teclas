@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LEVELS } from './levelsSlice';
-import { loadCaught, loadLevels, loadRecords, loadSettings, STORAGE_KEYS, writeJson, type KeyValueStorage } from './persistence';
+import { loadCaught, loadLevels, loadStickers, loadRecords, loadSettings, STORAGE_KEYS, writeJson, type KeyValueStorage } from './persistence';
 import { DEFAULT_RECORDS } from './recordsSlice';
 import { DEFAULT_SETTINGS, type SettingsState } from './settingsSlice';
 
@@ -159,6 +159,15 @@ describe('loadCaught', () => {
     const saved = { A: 5, a: 3, '7': 2, AB: 1, E: 0, I: -2, O: 2.5, U: '4', B: null, C: Number.MAX_VALUE };
     const storage = memoryStorage({ [STORAGE_KEYS.caught]: JSON.stringify(saved) });
     expect(loadCaught(storage)).toEqual({ A: 5 });
+  });
+});
+
+describe('loadStickers', () => {
+  it('reads the saved stickers, dropping any that aren’t in the book or have no whole count', () => {
+    const saved = { sol: 2, luna: 1, dragon: 3, pez: 0, mango: 1.5, globo: '2' };
+    expect(loadStickers(memoryStorage({ [STORAGE_KEYS.stickers]: JSON.stringify(saved) }))).toEqual({ sol: 2, luna: 1 });
+    expect(loadStickers(memoryStorage())).toEqual({});
+    expect(loadStickers(brokenStorage)).toEqual({});
   });
 });
 

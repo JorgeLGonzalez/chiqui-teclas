@@ -286,6 +286,51 @@ test('gold keys: a letter caught 30 times turns its key gold, saved for the next
   expect(await page.evaluate(() => localStorage.getItem('chiqui-teclas:caught'))).toBe('{}');
 });
 
+test('stickers: 30 hits in a row earn the next one, which pops in, then shows in the book from the title screen', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded') !== null) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('chiqui-teclas:stickers', JSON.stringify({ sol: 1 }));
+  });
+  await startWithSettings(page, { letterSet: 'vowels' });
+
+  // Catch each letter as it comes, with no miss, to the 30th.
+  const played = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    for (let t = 0; t < 120_000 && c.state().session.score < 30; t += 200) {
+      c.step(200);
+      const lowest = [...c.letters()].sort((a, b) => b.y - a.y)[0];
+      if (lowest !== undefined && lowest.y > 0.2) window.dispatchEvent(new KeyboardEvent('keydown', { key: lowest.letter }));
+    }
+    return { session: c.state().session, stickers: c.state().stickers };
+  });
+  expect(played.session).toMatchObject({ score: 30, misses: 0, stickers: ['estrella'] });
+  expect(played.stickers).toEqual({ sol: 1, estrella: 1 });
+  await expect(page.locator('.sticker-toast')).toHaveAttribute('data-sticker', 'estrella');
+  await expect(page.locator('.sticker-toast')).toContainText(STRINGS.es.newSticker);
+
+  // Back on the title screen, the book has both, and the rest are still to come.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: STRINGS.es.backToTitle }).click();
+  await expect(page.getByTestId('title-sticker-count')).toHaveText('2/16');
+  await page.getByRole('button', { name: new RegExp(STRINGS.es.stickerBook) }).click();
+  await expect(page.getByTestId('sticker-count')).toHaveText('2 de 16');
+  await expect(page.locator('.sticker-slot:not(.empty)')).toHaveCount(2);
+  await expect(page.locator('.sticker-slot[data-sticker="estrella"]')).toContainText(STRINGS.es.stickerEstrella);
+  await expect(page.locator('.sticker-slot[data-sticker="corazon"]')).toHaveClass(/empty/);
+
+  // A tap says the sticker's name; Esc goes back to the title screen.
+  await page.locator('.sticker-slot[data-sticker="estrella"] button').click();
+  await expect
+    .poll(() => page.evaluate(() => window.__chiqui?.events(5).some((e) => e.name === 'speak' && e.payload.text === 'Estrella')))
+    .toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.title-screen')).toBeVisible();
+});
+
 test('the hint fades with the level: lit late at level 4, lit at once after 2 misses, one row at 6, none at 7', async ({
   page,
 }) => {

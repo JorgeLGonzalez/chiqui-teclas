@@ -1,5 +1,5 @@
 /**
- * Saving and loading settings, records, levels and catches in `localStorage` (SPEC: Redux
+ * Saving and loading settings, records, levels, catches and stickers in `localStorage` (SPEC: Redux
  * slices). Saved data is checked field by field: a field that is missing or
  * not valid falls back to its default, and the other fields keep their saved
  * values. Storage that can't be read or written (private browsing, a full
@@ -9,6 +9,7 @@ import type { Mode } from '../config';
 import type { CatchCounts } from '../logic/gold';
 import type { Language } from '../logic/letterNames';
 import { isLetter, type Letter } from '../logic/letters';
+import { isStickerName, type StickerCounts, type StickerName } from '../logic/stickers';
 import type { TapModeSetting } from '../logic/tapMode';
 import { DEFAULT_LEVELS, type LevelsState } from './levelsSlice';
 import { DEFAULT_RECORDS, type RecordsState } from './recordsSlice';
@@ -32,6 +33,8 @@ export const STORAGE_KEYS = {
   levels: 'chiqui-teclas:levels',
   /** How many times each letter has been caught, for the gold keys. */
   caught: 'chiqui-teclas:caught',
+  /** How many of each sticker she has, for the sticker book. */
+  stickers: 'chiqui-teclas:stickers',
   /** The anonymous visitor ID for usage analytics, made the first time a row goes out. */
   visitor: 'chiqui-teclas:visitor',
 } as const;
@@ -170,6 +173,17 @@ export function loadCaught(storage: KeyValueStorage | null): CatchCounts {
   const counts: Partial<Record<Letter, number>> = {};
   for (const [key, count] of Object.entries(asRecord(readJson(storage, STORAGE_KEYS.caught)))) {
     if (isLetter(key) && typeof count === 'number' && Number.isSafeInteger(count) && count > 0) {
+      counts[key] = count;
+    }
+  }
+  return counts;
+}
+
+/** The saved stickers; an entry that isn't one of the book's stickers with a whole count is dropped. */
+export function loadStickers(storage: KeyValueStorage | null): StickerCounts {
+  const counts: Partial<Record<StickerName, number>> = {};
+  for (const [key, count] of Object.entries(asRecord(readJson(storage, STORAGE_KEYS.stickers)))) {
+    if (isStickerName(key) && typeof count === 'number' && Number.isSafeInteger(count) && count > 0) {
       counts[key] = count;
     }
   }

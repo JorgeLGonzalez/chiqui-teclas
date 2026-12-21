@@ -11,6 +11,8 @@ import { IdlePause } from './IdlePause';
 import { KeyboardHint } from './KeyboardHint';
 import { Pause } from './Pause';
 import { Setup } from './Setup';
+import { StickerBook } from './StickerBook';
+import { StickerToast } from './StickerToast';
 import { Title } from './Title';
 import { useText } from './useText';
 import './screens.css';
@@ -19,9 +21,10 @@ import './screens.css';
  * Every React screen over the play scene (SPEC: Screens; Input). The session
  * status picks the screen, except that Title can open Setup.
  *
- * React owns Space and Esc. Space starts a game from Title or game over and
- * resumes from Pause (or "¿Sigues ahí?", when the game paused itself because
- * nobody was playing); Esc pauses, or closes Setup. A hidden tab or a window
+ * React owns Space and Esc. Space starts a game from Title, the sticker book
+ * or game over and resumes from Pause (or "¿Sigues ahí?", when the game paused
+ * itself because nobody was playing); Esc pauses, or closes Setup or the
+ * sticker book. A hidden tab or a window
  * that loses focus pauses too. The scene handles only letter keys.
  */
 export function Screens({ bus, run }: { bus: EventBus; run: RunParams }) {
@@ -31,9 +34,11 @@ export function Screens({ bus, run }: { bus: EventBus; run: RunParams }) {
   const language = useAppSelector((state) => state.settings.language);
   const text = useText();
   const [setupOpen, setSetupOpen] = useState(false);
+  const [bookOpen, setBookOpen] = useState(false);
   const { seed, speed } = run;
   const control = useMemo(() => createGameControl(store, bus, { seed, speed }), [store, bus, seed, speed]);
   const inSetup = setupOpen && status === 'idle';
+  const inBook = bookOpen && status === 'idle';
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -51,6 +56,11 @@ export function Screens({ bus, run }: { bus: EventBus; run: RunParams }) {
         }
         return;
       }
+      if (inBook && command.kind === 'escape') {
+        event.preventDefault();
+        setBookOpen(false);
+        return;
+      }
       if (command.kind === 'escape') {
         event.preventDefault();
         control.pause();
@@ -61,6 +71,8 @@ export function Screens({ bus, run }: { bus: EventBus; run: RunParams }) {
         if (current === 'paused') {
           control.resume();
         } else {
+          // A game from the sticker book comes back to the title screen.
+          setBookOpen(false);
           control.start();
         }
       }
@@ -78,18 +90,21 @@ export function Screens({ bus, run }: { bus: EventBus; run: RunParams }) {
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [control, store, inSetup]);
+  }, [control, store, inSetup, inBook]);
 
   return (
     <div className="screens">
       <KeyboardHint bus={bus} />
       <CheerBanner bus={bus} />
+      <StickerToast />
       {(status === 'playing' || status === 'paused') && <Hud onPause={control.pause} />}
       {status === 'idle' &&
         (inSetup ? (
           <Setup onDone={() => setSetupOpen(false)} />
+        ) : inBook ? (
+          <StickerBook onDone={() => setBookOpen(false)} />
         ) : (
-          <Title onPlay={control.start} onSetup={() => setSetupOpen(true)} />
+          <Title onPlay={control.start} onSetup={() => setSetupOpen(true)} onStickers={() => setBookOpen(true)} />
         ))}
       {status === 'paused' &&
         (pauseReason === 'idle' ? (

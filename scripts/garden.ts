@@ -10,25 +10,26 @@
  * at the bottom center of its picture, where the scene plants it.
  *
  * `make-garden.ts` writes them; run `npm run garden` after changing this file.
+ * The sticker book's stickers (`stickers.ts`) are drawn with the same kit.
  */
 
 /** The letters' outline (`LOOK.outline` in `src/config.ts`). */
-const OUTLINE = '#1f3a5f';
+export const OUTLINE = '#1f3a5f';
 /** The outline's stroke width, in the plants' own units; half of it shows outside each layer. */
 const OUTLINE_WIDTH = 7;
 /** Room left around each picture, so the outline isn't cut off. */
 const MARGIN = 5;
 
-type Point = readonly [number, number];
+export type Point = readonly [number, number];
 
 /** A filled shape, or (with `stroke`) a line drawn on top with no outline. */
-interface Shape {
+export interface Shape {
   readonly svg: string;
   readonly points: readonly Point[];
 }
 
 /** Shapes edged together with one outline around all of them, then the lines drawn on them. */
-interface Layer {
+export interface Layer {
   readonly fills: readonly { readonly shape: Shape; readonly fill: string }[];
   readonly lines?: readonly { readonly shape: Shape; readonly stroke: string; readonly width: number }[];
 }
@@ -42,31 +43,31 @@ export interface Plant {
 }
 
 /** A number for SVG: one decimal, and no "-0". */
-function n(value: number): string {
+export function n(value: number): string {
   const rounded = Math.round(value * 10) / 10;
   return Object.is(rounded, -0) ? '0' : String(rounded);
 }
 
-function radians(degrees: number): number {
+export function radians(degrees: number): number {
   return (degrees * Math.PI) / 180;
 }
 
 /** Turns `[x, y]` by `degrees`, clockwise on screen (y points down). */
-function turn([x, y]: Point, degrees: number): Point {
+export function turn([x, y]: Point, degrees: number): Point {
   const a = radians(degrees);
   return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
 }
 
-function add([x, y]: Point, [dx, dy]: Point): Point {
+export function add([x, y]: Point, [dx, dy]: Point): Point {
   return [x + dx, y + dy];
 }
 
 /** The way `degrees` points: 0 is straight up, 90 to the right. */
-function times([x, y]: Point, k: number): Point {
+export function times([x, y]: Point, k: number): Point {
   return [x * k, y * k];
 }
 
-function heading(degrees: number): Point {
+export function heading(degrees: number): Point {
   return [Math.sin(radians(degrees)), -Math.cos(radians(degrees))];
 }
 
@@ -85,7 +86,7 @@ function normalize([x, y]: Point): Point {
  * `degrees` and moved to `base`. `parts` is the path: "M", "C", "Q" and "L"
  * with their points.
  */
-function localPath(base: Point, degrees: number, parts: readonly (string | Point)[]): Shape {
+export function localPath(base: Point, degrees: number, parts: readonly (string | Point)[]): Shape {
   const points: Point[] = [];
   const d = parts
     .map((part) => {
@@ -103,7 +104,7 @@ function localPath(base: Point, degrees: number, parts: readonly (string | Point
  * `bend` moves the tip sideways (positive to the leaf's right), for leaves
  * that curve.
  */
-function leaf(base: Point, degrees: number, length: number, width: number, bend = 0): Shape {
+export function leaf(base: Point, degrees: number, length: number, width: number, bend = 0): Shape {
   const w = width / 2;
   return localPath(base, degrees, [
     'M',
@@ -120,7 +121,7 @@ function leaf(base: Point, degrees: number, length: number, width: number, bend 
 }
 
 /** A leaf as wide as it is at its base, tapering to a point: a bromeliad's or a stalk. */
-function strap(base: Point, degrees: number, length: number, width: number, bend = 0): Shape {
+export function strap(base: Point, degrees: number, length: number, width: number, bend = 0): Shape {
   const w = width / 2;
   return localPath(base, degrees, [
     'M',
@@ -136,7 +137,7 @@ function strap(base: Point, degrees: number, length: number, width: number, bend
   ]);
 }
 
-function circle([x, y]: Point, r: number): Shape {
+export function circle([x, y]: Point, r: number): Shape {
   return {
     svg: `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}"/>`,
     points: [
@@ -146,7 +147,7 @@ function circle([x, y]: Point, r: number): Shape {
   };
 }
 
-function ellipse([x, y]: Point, rx: number, ry: number): Shape {
+export function ellipse([x, y]: Point, rx: number, ry: number): Shape {
   return {
     svg: `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}"/>`,
     points: [
@@ -157,13 +158,13 @@ function ellipse([x, y]: Point, rx: number, ry: number): Shape {
 }
 
 /** A closed shape through the points, with straight sides. */
-function polygon(points: readonly Point[]): Shape {
+export function polygon(points: readonly Point[]): Shape {
   const d = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${n(x)} ${n(y)}`).join(' ');
   return { svg: `<path d="${d} Z"/>`, points };
 }
 
 /** A line through the points, as a quadratic curve when given three. */
-function line(points: readonly Point[]): Shape {
+export function line(points: readonly Point[]): Shape {
   const [first, ...rest] = points;
   if (first === undefined) throw new Error('A line needs points');
   const d =
@@ -213,7 +214,7 @@ function frond(
 }
 
 /** A hibiscus seen from the front: five round petals, a dark eye, veins and a yellow stamen. */
-function hibiscus(center: Point, r: number, petal: string, eye: string, tilt = 0): Layer {
+export function hibiscus(center: Point, r: number, petal: string, eye: string, tilt = 0): Layer {
   const petals = [0, 72, 144, 216, 288].map((degrees) =>
     circle(add(center, turn([0, -r * 0.5], degrees + tilt)), r * 0.54),
   );
@@ -261,19 +262,33 @@ function bush(center: Point, rx: number, ry: number, leafSize: number, colors: r
   return { fills };
 }
 
-/** Lays out the layers, back to front, as an SVG document whose base point is its bottom center. */
-function picture(base: Point, layers: readonly Layer[]): Plant {
+/**
+ * Lays out the layers, back to front, as an SVG document whose base point is
+ * its bottom center. With `backing`, every shape first gets a white edge that
+ * wide all around, like a sticker's die-cut paper.
+ */
+export function picture(base: Point, layers: readonly Layer[], { backing = 0 }: { backing?: number } = {}): Plant {
   const points = layers.flatMap((layer) => [
     ...layer.fills.flatMap(({ shape }) => shape.points),
     ...(layer.lines ?? []).flatMap(({ shape }) => shape.points),
   ]);
-  const reach = Math.max(...points.map(([x]) => Math.abs(x - base[0]))) + MARGIN;
-  const top = Math.min(...points.map(([, y]) => y)) - MARGIN;
-  const bottom = Math.max(base[1], ...points.map(([, y]) => y)) + MARGIN;
+  const margin = MARGIN + backing;
+  const reach = Math.max(...points.map(([x]) => Math.abs(x - base[0]))) + margin;
+  const top = Math.min(...points.map(([, y]) => y)) - margin;
+  const bottom = Math.max(base[1], ...points.map(([, y]) => y)) + margin;
   const width = Math.ceil(reach * 2);
   const height = Math.ceil(bottom - top);
-  const body = layers
-    .map((layer) => {
+  const paper =
+    backing > 0
+      ? [
+          `<g fill="#ffffff" stroke="#ffffff" stroke-width="${OUTLINE_WIDTH + backing * 2}" stroke-linejoin="round">${layers
+            .flatMap((layer) => layer.fills.map(({ shape }) => shape.svg))
+            .join('')}</g>`,
+        ]
+      : [];
+  const body = [
+    ...paper,
+    ...layers.map((layer) => {
       const outline = `<g fill="${OUTLINE}" stroke="${OUTLINE}" stroke-width="${OUTLINE_WIDTH}" stroke-linejoin="round">${layer.fills.map(({ shape }) => shape.svg).join('')}</g>`;
       const fills = layer.fills.map(({ shape, fill }) => shape.svg.replace(/\/>$/, ` fill="${fill}"/>`)).join('');
       const lines = (layer.lines ?? [])
@@ -282,8 +297,8 @@ function picture(base: Point, layers: readonly Layer[]): Plant {
         )
         .join('');
       return outline + fills + lines;
-    })
-    .join('\n');
+    }),
+  ].join('\n');
   const viewBox = `${n(base[0] - width / 2)} ${n(top)} ${width} ${height}`;
   return {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">\n${body}\n</svg>\n`,
@@ -546,7 +561,7 @@ export type PlantName = keyof typeof PLANTS;
 /** The coquí's colors: a warm brown frog with a cream belly and big golden eyes. */
 const COQUI_COLOR = { body: '#c4935f', legs: '#a8794a', belly: '#f2dfb8', eye: '#e8b13a', pupil: '#1f2a33', line: '#6d4426', cheek: '#f0a08a', sac: '#f7ead0' };
 
-type CoquiFace = 'open' | 'up' | 'singing';
+export type CoquiFace = 'open' | 'up' | 'singing';
 
 /**
  * The coquí, Puerto Rico's little tree frog, sitting and facing her: big
@@ -554,7 +569,7 @@ type CoquiFace = 'open' | 'up' | 'singing';
  * open (sitting, smiling), up (looking up at the clouds) or singing (eyes
  * shut, its throat puffed out in a bubble).
  */
-function coquiPicture(face: CoquiFace): Plant {
+export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}): Plant {
   const base: Point = [0, 0];
   const c = COQUI_COLOR;
   const toes = (points: readonly Point[]) => points.map((point) => ({ shape: circle(point, 4.2), fill: c.legs }));
@@ -631,7 +646,7 @@ function coquiPicture(face: CoquiFace): Plant {
             ]),
     },
   ];
-  return picture(base, layers);
+  return picture(base, layers, options);
 }
 
 /** The coquí, who lives in the bromeliad (SPEC: Rewards, Coquí), in each of its looks. */
