@@ -292,6 +292,7 @@ Basic usage, for the family: when she plays, for how long, and how it went. Noth
 
 - A personal GitHub repo named `chiqui-teclas`, served by GitHub Pages. It's public, because Pages on a free personal account needs a public repo, and Actions minutes are free there.
 - Set Vite's `base` to the repo's path on Pages.
+- Licensed under the PolyForm Noncommercial License 1.0.0 (`LICENSE.md`): free for any noncommercial use, not for anything sold or run to make money. Assets with a license of their own (the font, the CC0 sounds) are listed in `CREDITS.md`, and new assets must allow this: our own, or CC0 or similar.
 - A GitHub Actions workflow builds and deploys on every push to `main`.
 - CI also runs `npm run check` on every pull request, and `main` requires it to pass before a merge.
 
@@ -344,10 +345,20 @@ AI agents will write most of this code, so the repo is set up for them to work i
 
 ## Roadmap (after v2)
 
-The [Later milestone](https://github.com/JorgeLGonzalez/chiqui-teclas/milestone/2) has an issue for each of: a coquí mascot, gold keys for letters she has mastered, a sticker book, letters that turn into things (A → abeja), and a parent sign-in with a profile for each child so progress is kept across devices. Not yet in an issue:
+The [Later milestone](https://github.com/JorgeLGonzalez/chiqui-teclas/milestone/2) has an issue for each of: a coquí mascot, gold keys for letters she has mastered, a sticker book, letters that turn into things (A → abeja), recorded family voices, and a parent sign-in with a profile for each child so progress is kept across devices.
+
+It also has the next big step, from easy to hard, in four issues that build on each other:
+
+1. **Levels** (#62), built: a level every 50 hits rather than 10, set by a table for each mode (see Levels), and each game starts one level below her best.
+2. **Fading hint** (#63): the keyboard hint's help goes away bit by bit as she levels up. First the key lights later, then not at all. On a physical keyboard, only the letter's row shows, then none. A miss brings the help back.
+3. **Garden** (#64): a tropical garden along the bottom that grows a plant each level. It shows the level, and the coquí lives there.
+4. **Level-up celebration** (#65): an animation and a jingle, now that a level-up is rarer.
+
+Levels come first. The hint and the garden can follow in either order, and the celebration comes after the garden and the coquí. Anything that touches sound or speech waits until the iPad voice work (#52) has merged.
+
+Not yet in an issue:
 
 - **Advanced levels:** numbers, then punctuation, then Spanish syllables (ma me mi mo mu) and short words.
-- **Recorded voices:** family members recording the letter names in place of TTS.
 - Background music, and a custom letter picker.
 - An installable web app (PWA) that works offline.
 

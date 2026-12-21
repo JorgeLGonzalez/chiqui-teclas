@@ -256,3 +256,13 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
 - [ ] Usage rows reach the sheet: a `session_start` when the game opens, a
       `game_end` after quitting a game, and a `session_end` when the app is
       closed from the app switcher and when the screen locks.
+
+## License
+
+Chiqui Teclas is free to play, copy, change and share for any noncommercial
+purpose, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Using
+it, or any part of it, in something sold or run to make money is not allowed.
+
+That covers everything in this repo except what `CREDITS.md` lists under a
+license of its own: the Andika font (SIL Open Font License) and the sound
+effects (CC0). The libraries the game is built on keep their own licenses.
