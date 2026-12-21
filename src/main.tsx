@@ -13,7 +13,7 @@ import { connectBusToStore } from './state/busAdapter.ts';
 import { createAppStore } from './state/store.ts';
 import { watchDevice } from './ui/deviceWatch.ts';
 import { loadFonts } from './ui/loadFonts.ts';
-import { cheerText, STRINGS } from './ui/strings.ts';
+import { cheerText, levelUpSpoken, STRINGS } from './ui/strings.ts';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -41,7 +41,7 @@ if (run.session === 'playback') playThroughSilentMode(navigator);
 // and "¡Despacio!" when key mashing starts a calm down.
 speech.start((language) => store.getState().settings.voice[language]);
 speakCaughtLetters(gameBus, () => store.getState().settings, speech);
-speakCheers(gameBus, () => store.getState().settings, speech, cheerText);
+speakCheers(gameBus, () => store.getState().settings, speech, cheerText, levelUpSpoken);
 speakCalmDowns(gameBus, () => store.getState().settings, speech, (language) => STRINGS[language].slowDown);
 
 // Andika first, so the title and the play scene draw their first text in it.

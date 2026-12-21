@@ -4,6 +4,7 @@
  * none is left empty. Spanish is the default and should sound natural to a
  * Puerto Rican family.
  */
+import { CELEBRATION } from '../config.ts';
 import type { Language } from '../logic/letterNames';
 import type { CheerPhrase } from '../logic/rewards';
 
@@ -107,6 +108,10 @@ const es = {
   cheerKeepGoing: '¡Sigue así!',
   cheerEso: '¡Eso!',
 
+  // Level-up: shown in the banner and said by the voice; {level} is the new level
+  levelUp: '¡Nivel {level}!',
+  levelUpPast: '¡Subiste de nivel!',
+
   // Key mashing: said by the voice when a calm down starts
   slowDown: '¡Despacio!',
 } as const;
@@ -208,6 +213,9 @@ const en: Strings = {
   cheerKeepGoing: 'Keep going!',
   cheerEso: 'That’s it!',
 
+  levelUp: 'Level {level}!',
+  levelUpPast: 'Level up!',
+
   slowDown: 'Slow down!',
 };
 
@@ -226,6 +234,20 @@ export const CHEER_KEYS: Readonly<Record<CheerPhrase, StringKey>> = {
 /** A cheer phrase's words in a language, for the banner and the voice. */
 export function cheerText(phrase: CheerPhrase, language: Language): string {
   return STRINGS[language][CHEER_KEYS[phrase]];
+}
+
+/** The level-up banner's words for a level: "¡Nivel 3!" / "Level 3!". */
+export function levelUpText(level: number, language: Language): string {
+  return STRINGS[language].levelUp.replace('{level}', String(level));
+}
+
+/**
+ * What the voice says at a level-up: the banner's words up to
+ * `CELEBRATION.spokenLevels`, which have recorded clips, and "¡Subiste de
+ * nivel!" / "Level up!" past it.
+ */
+export function levelUpSpoken(level: number, language: Language): string {
+  return level <= CELEBRATION.spokenLevels ? levelUpText(level, language) : STRINGS[language].levelUpPast;
 }
 
 /** Each language's name in that language, for the language picker in Setup. */

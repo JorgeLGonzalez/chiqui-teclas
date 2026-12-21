@@ -46,8 +46,16 @@ export interface SceneEvents {
   miss: { readonly letter: Letter; readonly lives: number | null; readonly level: number };
   /** A letter key that matched nothing on screen. No penalty. */
   wrongKey: { readonly key: Letter };
-  /** The level went up, in this mode. The levels slice keeps the highest per mode. */
+  /**
+   * Up a level, in this mode (SPEC: Mechanics, Leveling up); the levels slice
+   * keeps the highest per mode. The celebration starts: the
+   * letters hold and keys do nothing until `celebrationOver`; the scene's
+   * flowers fall and the coquí sings, React shows "¡Nivel N!", and the voice
+   * says it.
+   */
   levelUp: { readonly mode: Mode; readonly level: number };
+  /** The level-up's celebration is over: the letters fall again, and keys work. Nothing listens but the debug event log. */
+  celebrationOver: undefined;
   /**
    * The hit just before it was a cheer, every 10th of the game (SPEC: Rewards,
    * Cheer every 10 hits): the phrase's key and the game's hit count. React's
@@ -86,7 +94,7 @@ export interface SceneEvents {
   weather: WeatherView;
   /**
    * A sound effect was played, with sound on: one for each hit, miss, wrong
-   * key, level-up, cheer (none when it shares its hit's level-up chime),
+   * key, level-up, cheer (none when it shares its hit's level-up jingle),
    * calm down and game over. Nothing listens but the debug event log, so agents can
    * check sounds without hearing them.
    */

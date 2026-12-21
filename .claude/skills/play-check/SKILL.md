@@ -92,7 +92,9 @@ for (const e of c.events(500)) counts[e.name] = (counts[e.name] ?? 0) + 1;
   (Relajado steps down after 3 misses in a row). A game starts one level
   below `state().levels[mode]`, the best saved on the page; clear
   `chiqui-teclas:levels` in `localStorage` to start at 1. Every 10th hit
-  is a `cheer`.
+  is a `cheer`. A level-up's celebration holds the letters and ignores keys
+  for 2.5 s of game time, until `celebrationOver`, so keys typed then don't
+  count.
 - `read_console_messages` with `onlyErrors: true` shows nothing. Each bus
   event is also a `[chiqui] {json}` line there.
 - Replay: reload with the same seed and run the script again; the counts

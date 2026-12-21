@@ -177,9 +177,12 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
       level-up; it fits above tap mode's keyboard in portrait and landscape.
 - [ ] The coquí sits in the bromeliad, hops at each hit, puffs its throat and
       sings "co-quí" at a cheer, and looks up while there are clouds.
+- [ ] Every 50th hit is a level-up: the letters hold for a moment, flowers
+      fall, the coquí jumps, the jingle plays, "¡Nivel N!" shows, and the
+      voice says it. Nothing stutters on the first one.
 - [ ] The keyboard hint lights the key of the lowest letter. At higher levels it
       lights later, then not at all, and two misses in a row light it at once.
-- [ ] Sound: the pop, bonk, boop, level-up chime, the coquí's song at a cheer
+- [ ] Sound: the pop, bonk, boop, level-up jingle, the coquí's song at a cheer
       and the game-over sound all play,
       softly, with no harsh buzzer. Turning **Sonido** off silences them.
 - [ ] Voice in Español: caught letters are spoken by their names (*bé*, *hache*,
@@ -188,7 +191,7 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
 - [ ] Every 10th hit is a cheer: stars burst from the letter, a big colorful
       phrase shows below the sun for about 1.5 seconds, and the voice says it
       *after* the letter's name (*¡Muy bien!*, *Great job!*), in Español and
-      English. In Reto the 10th hit also levels up: one chime, not two. Keys
+      English. Keys
       and taps under the phrase still work.
 - [ ] A Reto game ends after 5 misses and shows the best score.
 - [ ] **Mi nombre** with an accented name (José) drops the accent; with

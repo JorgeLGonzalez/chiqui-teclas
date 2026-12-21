@@ -1,20 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { LOOK, REWARDS } from '../config';
+import { CELEBRATION, LOOK, REWARDS } from '../config';
 import type { EventBus } from '../game/bus';
 import { cheerBand } from '../logic/layout';
 import type { CheerPhrase } from '../logic/rewards';
 import { useAppSelector } from '../state/hooks';
-import { cheerText } from './strings';
+import { cheerText, levelUpText } from './strings';
 import { useSize } from './useSize';
 
-/** The cheer showing now; `id` tells one cheer from the next with the same phrase. */
-interface Shown {
-  readonly phrase: CheerPhrase;
-  readonly id: number;
-}
+/**
+ * The cheer or level-up showing now, and for how long; `id` tells one from
+ * the next with the same words.
+ */
+type Showing = (
+  | { readonly kind: 'cheer'; readonly phrase: CheerPhrase }
+  | { readonly kind: 'level'; readonly level: number }
+) & { readonly ms: number };
+type Shown = Showing & { readonly id: number };
 
 /**
- * The last cheer, from the scene's `cheer` events, for `REWARDS.bannerMs`.
+ * The last cheer, from the scene's `cheer` events, for `REWARDS.bannerMs`,
+ * or the last level-up, for the celebration (`CELEBRATION.ms`). A level-up's
+ * banner isn't replaced by its hit's cheer, which comes just after it.
  * Cleared when a game starts or is quit.
  */
 function useCheer(bus: EventBus): Shown | null {
@@ -22,17 +28,25 @@ function useCheer(bus: EventBus): Shown | null {
   useEffect(() => {
     let id = 0;
     let timer: number | undefined;
+    /** Whether a level-up's banner shows, which a cheer doesn't replace. */
+    let leveling = false;
     const clear = () => {
       window.clearTimeout(timer);
+      leveling = false;
       setShown(null);
+    };
+    const show = (next: Showing) => {
+      window.clearTimeout(timer);
+      id += 1;
+      leveling = next.kind === 'level';
+      setShown({ ...next, id });
+      timer = window.setTimeout(clear, next.ms);
     };
     const stops = [
       bus.on('cheer', ({ phrase }) => {
-        window.clearTimeout(timer);
-        id += 1;
-        setShown({ phrase, id });
-        timer = window.setTimeout(() => setShown(null), REWARDS.bannerMs);
+        if (!leveling) show({ kind: 'cheer', phrase, ms: REWARDS.bannerMs });
       }),
+      bus.on('levelUp', ({ level }) => show({ kind: 'level', level, ms: CELEBRATION.ms })),
       bus.on('start', clear),
       bus.on('quit', clear),
     ];
@@ -52,7 +66,9 @@ function reducedMotion(): boolean {
 /**
  * The cheer's banner (SPEC: Rewards, Cheer every 10 hits): the phrase from
  * the string table, big, in the letters' colors and outline, in the middle
- * of the play area below the sun, for about 1.5 seconds. It pops in, then
+ * of the play area below the sun, for about 1.5 seconds. A level-up shows
+ * "¡Nivel N!" the same way for its whole celebration (SPEC: Rewards,
+ * Level-up celebration). It pops in, then
  * fades out; with reduced motion it only fades. It takes no taps or clicks,
  * so a key of the tap keyboard under it still works.
  *
@@ -74,10 +90,10 @@ export function CheerBanner({ bus }: { bus: EventBus }) {
       (band.bottom - band.top) * REWARDS.bannerOfBand,
       REWARDS.bannerMostPx,
     );
-    const text = cheerText(shown.phrase, language);
+    const text = shown.kind === 'cheer' ? cheerText(shown.phrase, language) : levelUpText(shown.level, language);
     return (
       <div className="cheer-band" style={{ top: band.top, height: band.bottom - band.top }}>
-        <Banner key={shown.id} text={text} fontSize={fontSize} />
+        <Banner key={shown.id} text={text} fontSize={fontSize} ms={shown.ms} />
       </div>
     );
   })();
@@ -90,12 +106,13 @@ export function CheerBanner({ bus }: { bus: EventBus }) {
 }
 
 /** The phrase, each letter in the next letter color, popping in and fading out. */
-function Banner({ text, fontSize }: { text: string; fontSize: number }) {
+function Banner({ text, fontSize, ms }: { text: string; fontSize: number; ms: number }) {
   const ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     const element = ref.current;
     if (element === null || typeof element.animate !== 'function') return;
-    const { bannerMs, bannerInMs, bannerFadeMs, bannerStartScale, bannerOvershoot } = REWARDS;
+    const { bannerInMs, bannerFadeMs, bannerStartScale, bannerOvershoot } = REWARDS;
+    const bannerMs = ms;
     const inAt = bannerInMs / bannerMs;
     const fadeAt = (bannerMs - bannerFadeMs) / bannerMs;
     const still = reducedMotion();
@@ -117,7 +134,7 @@ function Banner({ text, fontSize }: { text: string; fontSize: number }) {
       { duration: bannerMs, easing: 'ease-out', fill: 'forwards' },
     );
     return () => animation.cancel();
-  }, []);
+  }, [ms]);
 
   let colored = 0;
   const words = text.split(' ').map((word, w) => (

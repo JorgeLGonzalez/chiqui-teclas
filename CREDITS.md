@@ -32,14 +32,14 @@ domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 | `pop.wav` | a hit | a quick sine that slides up, like a bubble popping |
 | `bonk.wav` | a miss | a soft, low sine that slides down |
 | `boop.wav` | a wrong key | a short, gentle sine, softer than the others |
-| `chime.wav` | a level-up | four bell tones up a C major chord |
+| `jingle.wav` | a level-up | a little fanfare of bells: up a C major chord to the high C, then G and C again, held |
 | `coqui.wav` | a cheer | the coquí's song: a short steady note, then a higher one sliding up |
 | `whoop.wav` | key mashing (a calm down) | a soft sine that slides down slowly, like a slide whistle |
 | `gameOver.wav` | game over | three mellow notes down a C major chord |
 
 ## Voice
 
-The spoken clips in `public/voice/` (letter names, cheers and prompts, in
+The spoken clips in `public/voice/` (letter names, cheers, levels and prompts, in
 Spanish and English) were made by `scripts/make-voice.ts` (`npm run voice`)
 with macOS's built-in system voices: **Mónica** (Spanish) and **Samantha**
 (English), by Apple. Apple's macOS license allows the system voices for
