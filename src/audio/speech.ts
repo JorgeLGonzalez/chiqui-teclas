@@ -198,6 +198,9 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
   let queue: { readonly request: Request; readonly speaker: Speaker<V> }[] = [];
   /** Voices that failed on this page, not used again. */
   const failedVoices = new Set<V>();
+  // Voices that have spoken on this page: a miss now and then (the iPad
+  // drops one after a quiet spell) never takes one of these away.
+  const spokenVoices = new Set<V>();
   /** What the browser has now: started, or still to start. */
   let current: Turn<V, U> | null = null;
   /** The one pending call into the browser, if any. */
@@ -263,6 +266,7 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
   const onStart = (turn: Turn<V, U>) => {
     if (turn !== current || turn.started) return;
     turn.started = true;
+    if (turn.voice !== null) spokenVoices.add(turn.voice);
     unlocked = true;
     failures = 0;
     turn.stopTimer();
@@ -296,7 +300,7 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
     current = null;
     emitOutcome(turn, 'error', error);
     if (!CANCELLED.has(error)) {
-      if (turn.voice !== null) failedVoices.add(turn.voice);
+      if (turn.voice !== null && !spokenVoices.has(turn.voice)) failedVoices.add(turn.voice);
       failures += 1;
       if (failures >= SPEECH.giveUpAfter) {
         giveUp();

@@ -4,7 +4,8 @@
  * shows the lines that matter for the voice and for freezes right on the
  * page, over the game, newest first: hits, what the voice was asked to say
  * and what became of it, giving up, voice lists, and long frames with the
- * events in them. "Copy" copies every line kept, oldest first.
+ * events in them. "copy log" opens every line kept, oldest first, in a box
+ * to select from, and tries to copy them.
  *
  * It never takes a tap from the game: only its two buttons take taps, and
  * they don't pass them on. Debug-only,
@@ -92,19 +93,19 @@ export function createScreenLog(doc: Document, now: () => number): ScreenLog {
     color: '#1f3a5f',
   });
   const bar = doc.createElement('div');
+  // Keeps the game from taking taps on `element` as play (a tap resumes "¿Sigues ahí?").
+  const keepTaps = (element: HTMLElement) => {
+    for (const name of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'click']) {
+      element.addEventListener(name, (event) => event.stopPropagation());
+    }
+  };
   const button = (label: string, onClick: () => void) => {
     const b = doc.createElement('button');
     b.type = 'button';
     b.textContent = label;
     Object.assign(b.style, { pointerEvents: 'auto', font: 'inherit', marginRight: '6px', padding: '4px 8px' });
-    // Keep the game from taking these taps as play (a tap resumes "¿Sigues ahí?").
-    for (const name of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown']) {
-      b.addEventListener(name, (event) => event.stopPropagation());
-    }
-    b.addEventListener('click', (event) => {
-      event.stopPropagation();
-      onClick();
-    });
+    keepTaps(b);
+    b.addEventListener('click', onClick);
     return b;
   };
   const body = doc.createElement('pre');
@@ -117,9 +118,40 @@ export function createScreenLog(doc: Document, now: () => number): ScreenLog {
     maxHeight: '45vh',
     overflow: 'hidden',
   });
+
+  // "copy log" opens every line kept in a box over the game, and tries to copy
+  // it. A page can't always copy on an iPad, so the box stays open for
+  // selecting and copying by hand, until "close".
+  const sheet = doc.createElement('div');
+  sheet.className = 'debug-screen-log-copy';
+  Object.assign(sheet.style, {
+    display: 'none',
+    position: 'fixed',
+    inset: '5vh 5vw',
+    zIndex: '1001',
+    flexDirection: 'column',
+    gap: '6px',
+    padding: '8px',
+    background: '#ffffff',
+    border: '2px solid #1f3a5f',
+    borderRadius: '8px',
+    pointerEvents: 'auto',
+    font: '13px/1.3 ui-monospace, Menlo, monospace',
+    color: '#1f3a5f',
+  });
+  keepTaps(sheet);
+  const status = doc.createElement('div');
   const copyBox = doc.createElement('textarea');
   copyBox.readOnly = true;
-  Object.assign(copyBox.style, { position: 'absolute', left: '-9999px', width: '1px', height: '1px' });
+  Object.assign(copyBox.style, { flex: '1', font: 'inherit', userSelect: 'text', webkitUserSelect: 'text' });
+  const close = button('close', () => {
+    sheet.style.display = 'none';
+    copyBox.blur();
+  });
+  const sheetBar = doc.createElement('div');
+  sheetBar.append(close, status);
+  Object.assign(sheetBar.style, { display: 'flex', alignItems: 'center', gap: '6px' });
+  sheet.append(sheetBar, copyBox);
 
   const toggle = button('hide log', () => {
     const hidden = body.style.display === 'none';
@@ -127,23 +159,40 @@ export function createScreenLog(doc: Document, now: () => number): ScreenLog {
     toggle.textContent = hidden ? 'hide log' : 'show log';
   });
   const copy = button('copy log', () => {
-    copyBox.value = lines.join('\n');
+    const text = lines.join('\n');
+    copyBox.value = text;
+    sheet.style.display = 'flex';
+    status.textContent = 'copying…';
+    const done = (copied: boolean) => {
+      status.textContent = copied
+        ? 'Copied. If not, select all in the box and copy.'
+        : 'Select all in the box and copy.';
+    };
+    // Both inside the tap: the clipboard API first, then the old way.
+    copyBox.readOnly = false;
     copyBox.focus();
-    copyBox.setSelectionRange(0, copyBox.value.length);
+    copyBox.setSelectionRange(0, text.length);
     let copied: boolean;
     try {
       copied = doc.execCommand('copy');
     } catch {
       copied = false;
     }
-    copy.textContent = copied ? 'copied' : 'copy failed';
-    setTimeout(() => {
-      copy.textContent = 'copy log';
-    }, 1500);
+    copyBox.readOnly = true;
+    copyBox.blur();
+    const clipboard = doc.defaultView?.navigator.clipboard;
+    if (clipboard === undefined) {
+      done(copied);
+      return;
+    }
+    clipboard.writeText(text).then(
+      () => done(true),
+      () => done(copied),
+    );
   });
   bar.append(toggle, copy);
-  panel.append(bar, body, copyBox);
-  doc.body.append(panel);
+  panel.append(bar, body);
+  doc.body.append(panel, sheet);
 
   return {
     add(line) {

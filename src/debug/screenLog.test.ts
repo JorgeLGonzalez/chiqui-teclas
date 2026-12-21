@@ -60,4 +60,19 @@ describe('createScreenLog', () => {
     expect(heard).toBe(0);
     expect(panel?.querySelector('pre')?.style.display).toBe('none');
   });
+
+  it('opens every line kept, oldest first, in a box that stays until closed', () => {
+    const log = createScreenLog(document, () => 1000);
+    log.add(line({ seq: 1, name: 'hit', payload: { letter: 'A', score: 1 } }));
+    log.add(line({ seq: 2, name: 'hit', payload: { letter: 'B', score: 2 } }));
+    const panels = document.querySelectorAll<HTMLElement>('.debug-screen-log');
+    const buttons = [...(panels[panels.length - 1]?.querySelectorAll('button') ?? [])];
+    buttons[1]?.click();
+    const sheets = document.querySelectorAll<HTMLElement>('.debug-screen-log-copy');
+    const sheet = sheets[sheets.length - 1];
+    expect(sheet?.style.display).toBe('flex');
+    expect(sheet?.querySelector('textarea')?.value).toBe('1.0 hit A\n1.0 hit B');
+    sheet?.querySelector('button')?.click();
+    expect(sheet?.style.display).toBe('none');
+  });
 });

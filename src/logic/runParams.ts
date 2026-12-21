@@ -2,8 +2,10 @@
  * Reads the run settings from the page's query string (SPEC: Built for AI
  * agents, Repeatable games; Debug hook): `?seed=` fixes the random generator,
  * `?speed=` speeds up the scene's clock, and `?debug=1` turns on the debug
- * hook. A value that can't be used falls back to its default, with a warning
- * saying why.
+ * hook. Two switches find out what stalls an iPad (SPEC: Debug, Audio
+ * switches): `?session=auto` leaves the page's audio session alone, and
+ * `?webaudio=0` makes the game with no sound effects at all. A value that
+ * can't be used falls back to its default, with a warning saying why.
  *
  * Pure: it takes the query string, so it runs in Node.
  */
@@ -16,6 +18,10 @@ export interface RunParams {
   readonly speed: number;
   /** True with `?debug=1`: `window.__chiqui` and the event log. */
   readonly debug: boolean;
+  /** `playback` (the default) asks for the playback audio session at load; `auto` leaves the browser's. */
+  readonly session: 'playback' | 'auto';
+  /** False with `?webaudio=0`: the game makes no audio context, so no sound effects. */
+  readonly webAudio: boolean;
 }
 
 export interface ParsedRunParams {
@@ -59,5 +65,16 @@ export function parseRunParams(search: string): ParsedRunParams {
   const debugText = query.get('debug');
   const debug = debugText === '1' || debugText === 'true';
 
-  return { params: { seed, speed, debug }, warnings };
+  let session: RunParams['session'] = 'playback';
+  const sessionText = query.get('session');
+  if (sessionText === 'auto' || sessionText === 'playback') {
+    session = sessionText;
+  } else if (sessionText !== null) {
+    warnings.push(`?session=${sessionText} is not playback or auto; using playback`);
+  }
+
+  const webAudioText = query.get('webaudio');
+  const webAudio = webAudioText !== '0' && webAudioText !== 'false';
+
+  return { params: { seed, speed, debug, session, webAudio }, warnings };
 }
