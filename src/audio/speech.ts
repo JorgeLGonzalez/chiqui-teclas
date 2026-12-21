@@ -173,9 +173,14 @@ interface Speaker<V> {
 }
 
 /** Something handed to the browser: started, or still to start, and the timer that gives up on it. */
-interface Turn<V> {
+interface Turn<V, U> {
   readonly request: Request;
   readonly voice: V | null;
+  /**
+   * The utterance, held while it is the browser's: WebKit can drop an
+   * utterance nothing references, with its start and end events.
+   */
+  utterance: U | null;
   started: boolean;
   stopTimer: () => void;
 }
@@ -194,7 +199,7 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
   /** Voices that failed on this page, not used again. */
   const failedVoices = new Set<V>();
   /** What the browser has now: started, or still to start. */
-  let current: Turn<V> | null = null;
+  let current: Turn<V, U> | null = null;
   /** The one pending call into the browser, if any. */
   let flushTimer: (() => void) | null = null;
   /** What is speaking should be cut short at the next flush. */
@@ -238,23 +243,24 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
     const next = queue.shift();
     if (next === undefined) return;
     const { voice, lang } = next.speaker;
-    const turn: Turn<V> = { request: next.request, voice, started: false, stopTimer: () => undefined };
+    const turn: Turn<V, U> = { request: next.request, voice, utterance: null, started: false, stopTimer: () => undefined };
     current = turn;
     const utterance = deps.utterance(next.request.text, voice, voice === null ? lang : null, SPEECH.volume, {
       onStart: () => onStart(turn),
       onEnd: () => onEnd(turn),
       onError: (error) => onFailed(turn, error, false),
     });
+    turn.utterance = utterance;
     turn.stopTimer = deps.schedule(() => onFailed(turn, 'noStart', true), SPEECH.startTimeoutMs);
     synth.speak(utterance);
   };
 
-  const emitOutcome = (turn: Turn<V>, outcome: SpeechReport['outcome'], error: string | null) => {
+  const emitOutcome = (turn: Turn<V, U>, outcome: SpeechReport['outcome'], error: string | null) => {
     deps.bus.emit('utterance', { text: turn.request.text, outcome, error });
     turn.request.report?.({ outcome, error, voice: turn.voice?.name ?? null });
   };
 
-  const onStart = (turn: Turn<V>) => {
+  const onStart = (turn: Turn<V, U>) => {
     if (turn !== current || turn.started) return;
     turn.started = true;
     unlocked = true;
@@ -270,7 +276,7 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
     emitOutcome(turn, 'start', null);
   };
 
-  const onEnd = (turn: Turn<V>) => {
+  const onEnd = (turn: Turn<V, U>) => {
     if (turn !== current) return;
     // WebKit ends an utterance it dropped without starting it.
     if (!turn.started) {
@@ -284,7 +290,7 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
   };
 
   /** `stuck`: it never started in time, so it may still be in the browser's way. */
-  const onFailed = (turn: Turn<V>, error: string, stuck: boolean) => {
+  const onFailed = (turn: Turn<V, U>, error: string, stuck: boolean) => {
     if (turn !== current) return;
     turn.stopTimer();
     current = null;
@@ -421,6 +427,7 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
       if (!settled) deps.schedule(() => update(true), SPEECH.voicesTimeoutMs);
       let tries = 0;
       let lastTry = -Infinity;
+      let unlockUtterance: U | null = null;
       const unlockEvents: UtteranceEvents = {
         onStart: () => {
           unlocked = true;
@@ -434,7 +441,9 @@ export function createSpeech<V extends VoiceInfo, U>(deps: SpeechDeps<V, U>): Sp
         if (deps.now() - lastTry < UNLOCK_SAME_GESTURE_MS) return false;
         lastTry = deps.now();
         tries += 1;
-        synth.speak(deps.utterance(' ', null, null, 0, unlockEvents));
+        // Held until the next try, so its start event can still come.
+        unlockUtterance = deps.utterance(' ', null, null, 0, unlockEvents);
+        synth.speak(unlockUtterance);
         return tries >= SPEECH.unlockGestures;
       });
     },
