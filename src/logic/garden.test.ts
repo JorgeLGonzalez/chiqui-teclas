@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GARDEN, WEATHER } from '../config';
-import { droopAt, gardenLayout, plantCenter, plantsAt } from './garden';
+import { coquiLook, coquiPerch, droopAt, gardenLayout, plantCenter, plantsAt } from './garden';
 
 describe('plantsAt', () => {
   it('has one plant more at each level, in order, and all of them past the last', () => {
@@ -77,5 +77,27 @@ describe('GARDEN', () => {
       expect((spots[i] ?? 0) - (spots[i - 1] ?? 0)).toBeGreaterThanOrEqual(0.06);
     }
     expect(new Set(GARDEN.plants.map((plant) => plant.name)).size).toBe(GARDEN.plants.length);
+  });
+});
+
+describe('coquiLook', () => {
+  it('sings while singing, whatever the weather', () => {
+    expect(coquiLook(true, 0)).toBe('coquiSings');
+    expect(coquiLook(true, 3)).toBe('coquiSings');
+  });
+
+  it('looks up while there are clouds, and smiles in the sun', () => {
+    expect(coquiLook(false, 0)).toBe('coqui');
+    expect(coquiLook(false, 1)).toBe('coquiLooksUp');
+  });
+});
+
+describe('coquiPerch', () => {
+  it('sits on the ground before the bromeliad grows, and up in it as it does', () => {
+    expect(coquiPerch(500, 100, 0)).toBe(500);
+    expect(coquiPerch(500, 100, 1)).toBeCloseTo(500 - 100 * GARDEN.coqui.perchOfBromelia);
+    expect(coquiPerch(500, 100, 0.5)).toBeCloseTo(500 - 50 * GARDEN.coqui.perchOfBromelia);
+    // A grow tween that overshoots doesn't lift it past the bromeliad.
+    expect(coquiPerch(500, 100, 1.1)).toBe(coquiPerch(500, 100, 1));
   });
 });

@@ -351,6 +351,24 @@ export const GARDEN = {
   /** Under the clouds, plants droop by up to this share of their height, and darken toward `dimTint`. */
   droop: 0.08,
   dimTint: '#b8c4b0',
+  /**
+   * The coquí (SPEC: Rewards, Coquí): its height as a multiple of the band;
+   * how far up the bromeliad it sits, as a share of the bromeliad's height;
+   * and how far right of the bromeliad's middle, as a multiple of the band,
+   * on its outer leaves, clear of its flower. Before the bromeliad grows, it
+   * sits on the grass in the same spot.
+   */
+  coqui: {
+    heightOfBand: 0.62,
+    perchOfBromelia: 0.1,
+    rightOfBromeliaOfBand: 0.4,
+    /** A hit: it hops this share of its height, up and down over `hopMs`. */
+    hopOfHeight: 0.35,
+    hopMs: 320,
+    /** A cheer: it sings for this long, its throat puffing out to `puffScale` twice. */
+    singMs: 1000,
+    puffScale: 1.08,
+  },
 } as const;
 
 /**
@@ -492,6 +510,8 @@ export const SOUND_EFFECTS = {
   boop: { file: 'sounds/boop.wav', volume: 0.35 },
   /** A level-up. */
   chime: { file: 'sounds/chime.wav', volume: 0.5 },
+  /** A cheer: the coquí sings "co-quí". */
+  coqui: { file: 'sounds/coqui.wav', volume: 0.4 },
   /** Game over (Reto only). */
   gameOver: { file: 'sounds/gameOver.wav', volume: 0.55 },
   /** Key mashing starts a calm down: a soft falling "whoop". */

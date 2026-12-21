@@ -19,6 +19,8 @@ export interface DebuggableScene {
   weather(): WeatherView;
   /** The garden's plants, in the order she grew them; none when no game is running. */
   garden(): readonly string[];
+  /** How the garden's coquí looks (`coqui`, `coquiLooksUp` or `coquiSings`); null when it's not on screen. */
+  coqui(): string | null;
   /** While held, real frames don't move the game; only `advance()` does. */
   holdClock(held: boolean): void;
   /**

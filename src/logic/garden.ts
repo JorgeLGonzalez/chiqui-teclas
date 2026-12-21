@@ -50,3 +50,21 @@ export function plantCenter(plant: { readonly x: number }, plantWidth: number, w
 export function droopAt(clouds: number): number {
   return Math.min(Math.max(clouds, 0) / WEATHER.darkestAtClouds, 1);
 }
+
+/** How the coquí looks: sitting, looking up at the clouds, or singing (SPEC: Rewards, Coquí). */
+export type CoquiLook = 'coqui' | 'coquiLooksUp' | 'coquiSings';
+
+/** The coquí sings while it's singing, looks up while there are clouds, and otherwise sits and smiles. */
+export function coquiLook(singing: boolean, clouds: number): CoquiLook {
+  if (singing) return 'coquiSings';
+  return clouds > 0 ? 'coquiLooksUp' : 'coqui';
+}
+
+/**
+ * Where the coquí's feet are, down the screen: up in the bromeliad, by as
+ * much of it as has grown (`grown`, 0 before it's there, to 1), or on the
+ * ground before it grows.
+ */
+export function coquiPerch(ground: number, bromeliaHeight: number, grown: number): number {
+  return ground - bromeliaHeight * GARDEN.coqui.perchOfBromelia * Math.min(Math.max(grown, 0), 1);
+}

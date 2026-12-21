@@ -175,9 +175,12 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
       fifth, behind the game over screen.
 - [ ] The garden along the bottom has a plant per level and grows one at a
       level-up; it fits above tap mode's keyboard in portrait and landscape.
+- [ ] The coquí sits in the bromeliad, hops at each hit, puffs its throat and
+      sings "co-quí" at a cheer, and looks up while there are clouds.
 - [ ] The keyboard hint lights the key of the lowest letter. At higher levels it
       lights later, then not at all, and two misses in a row light it at once.
-- [ ] Sound: the pop, bonk, boop, level-up chime and game-over sound all play,
+- [ ] Sound: the pop, bonk, boop, level-up chime, the coquí's song at a cheer
+      and the game-over sound all play,
       softly, with no harsh buzzer. Turning **Sonido** off silences them.
 - [ ] Voice in Español: caught letters are spoken by their names (*bé*, *hache*,
       *doble u*), in a Latin American voice if the device has one.

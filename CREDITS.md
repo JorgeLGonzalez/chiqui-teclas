@@ -15,14 +15,14 @@ The site ships SIL's own unmodified web fonts (`Andika-Regular.woff2` and
 
 The garden's eight plants in `public/garden/` (a fern, a bromeliad, a
 hibiscus, a bougainvillea, a flor de maga, a heliconia, a banana plant and a
-coconut palm) were drawn for this game as SVG shapes in code, by
+coconut palm), and the coquí in its three looks, were drawn for this game as SVG shapes in code, by
 `scripts/garden.ts` (`npm run garden` writes them). No clip art, stock
 images or generated images went into them. They are part of the game and
 under its license (`LICENSE.md`).
 
 ## Sound effects
 
-The six sound effects in `public/sounds/` were synthesized for this game
+The seven sound effects in `public/sounds/` were synthesized for this game
 from sine tones by `scripts/sounds.ts` (`npm run sounds` writes them). No
 recordings or sound packs went into them. They are dedicated to the public
 domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
@@ -33,6 +33,7 @@ domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 | `bonk.wav` | a miss | a soft, low sine that slides down |
 | `boop.wav` | a wrong key | a short, gentle sine, softer than the others |
 | `chime.wav` | a level-up | four bell tones up a C major chord |
+| `coqui.wav` | a cheer | the coquí's song: a short steady note, then a higher one sliding up |
 | `whoop.wav` | key mashing (a calm down) | a soft sine that slides down slowly, like a slide whistle |
 | `gameOver.wav` | game over | three mellow notes down a C major chord |
 
