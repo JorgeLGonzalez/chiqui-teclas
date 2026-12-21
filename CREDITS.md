@@ -26,3 +26,13 @@ domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 | `chime.wav` | a level-up | four bell tones up a C major chord |
 | `whoop.wav` | key mashing (a calm down) | a soft sine that slides down slowly, like a slide whistle |
 | `gameOver.wav` | game over | three mellow notes down a C major chord |
+
+## Voice
+
+The spoken clips in `public/voice/` (letter names, cheers and prompts, in
+Spanish and English) were made by `scripts/make-voice.ts` (`npm run voice`)
+with macOS's built-in system voices: **Mónica** (Spanish) and **Samantha**
+(English), by Apple. Apple's macOS license allows the system voices for
+personal, non-commercial projects; this is a free family game, and the clips
+are a stopgap until the family records its own voices under the same file
+names.
