@@ -36,13 +36,14 @@ function deviceSize(parent: HTMLElement) {
  * changes; the scene lays everything out again from fractions of the screen.
  *
  * `sfx` (`?sfx=`, SPEC: Debug, Audio switches) is how sound effects play:
- * through Web Audio (the default), Web Audio asleep between effects (`idle`),
- * audio elements (`html5`), or not at all (`off`: no audio context).
+ * through Web Audio asleep between effects (`idle`, the default), Web Audio
+ * always awake (`webaudio`), audio elements (`html5`), or not at all (`off`:
+ * no audio context).
  */
 export function createGame(
   parent: HTMLElement,
   bus: EventBus,
-  { sfx = 'webaudio' }: { sfx?: SfxMode } = {},
+  { sfx = 'idle' }: { sfx?: SfxMode } = {},
 ): MountedGame {
   const context = (): AudioContext | null =>
     game.sound instanceof Sound.WebAudioSoundManager ? game.sound.context : null;

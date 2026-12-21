@@ -457,7 +457,8 @@ export const SOUND_EFFECTS = {
 export type SoundCue = keyof typeof SOUND_EFFECTS;
 
 /**
- * `?sfx=idle` (SPEC: Debug, Audio switches): the Web Audio context sleeps
+ * The default `idle` mode of `?sfx=` (SPEC: Audio, Sound effects; Debug,
+ * Audio switches): the Web Audio context sleeps
  * `idleMarginMs` after the last sound effect ends, and every `idleCheckMs` it
  * is put to sleep if a gesture woke it with nothing to play. Not in the spec;
  * tunable.
