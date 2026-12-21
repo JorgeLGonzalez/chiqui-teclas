@@ -17,7 +17,7 @@ import type { AppDispatch } from './store';
 /** Starts forwarding. Returns a function that stops it. */
 export function connectBusToStore(bus: EventBus, dispatch: AppDispatch): () => void {
   const stops = [
-    bus.on('hit', ({ score }) => dispatch(hit({ score }))),
+    bus.on('hit', ({ letter, score }) => dispatch(hit({ letter, score }))),
     bus.on('miss', ({ lives, level }) => dispatch(missed({ lives, level }))),
     bus.on('wrongKey', () => dispatch(wrongKey())),
     bus.on('calmDown', () => dispatch(calmedDown())),

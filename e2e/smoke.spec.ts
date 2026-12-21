@@ -242,6 +242,50 @@ test('the keyboard hint follows Setup: no Ñ by default, and none at all when it
   await expect(page.locator('.keyboard-hint')).toHaveCount(0);
 });
 
+test('gold keys: a letter caught 30 times turns its key gold, saved for the next visit and shown in Setup', async ({
+  page,
+}) => {
+  // Vowels, with A and O already gold and I one catch short.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded') !== null) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('chiqui-teclas:caught', JSON.stringify({ A: 30, O: 45, I: 29, E: 3 }));
+  });
+  await startWithSettings(page, { letterSet: 'vowels' });
+
+  // Catch until an I falls and is caught; it turns gold then.
+  const played = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    for (let t = 0; t < 60_000; t += 200) {
+      c.step(200);
+      const lowest = [...c.letters()].sort((a, b) => b.y - a.y)[0];
+      if (lowest === undefined) continue;
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: lowest.letter }));
+      if (lowest.letter === 'I') break;
+    }
+    return c.state().caught;
+  });
+  expect(played.I).toBe(30);
+  // Gold shows on a key that isn't lit; the lit key takes its letter's color.
+  await expect(page.locator('.keyboard-hint [data-key="I"]')).toHaveAttribute('data-gold');
+  const keys = await page.evaluate(() => ({
+    lit: document.querySelector<HTMLElement>('.keyboard-hint [data-lit]')?.dataset.key ?? null,
+    gold: [...document.querySelectorAll<HTMLElement>('.keyboard-hint [data-gold]')].map((k) => k.dataset.key),
+  }));
+  expect(keys.gold.sort()).toEqual(['A', 'I', 'O'].filter((letter) => letter !== keys.lit));
+  await expect(page.locator('.keyboard-hint [data-key="E"]')).not.toHaveAttribute('data-gold');
+
+  // The counts are saved: after a reload, Setup lists the gold letters, and can start them over.
+  await page.reload();
+  await expect(page.locator('.title-screen')).toBeVisible();
+  await page.getByRole('button', { name: STRINGS.es.openSetup }).click();
+  await expect(page.getByTestId('gold-letters')).toHaveText('AIO');
+  await page.getByRole('button', { name: STRINGS.es.goldReset }).click();
+  await expect(page.getByTestId('gold-letters')).toHaveText(STRINGS.es.goldNone);
+  expect(await page.evaluate(() => localStorage.getItem('chiqui-teclas:caught'))).toBe('{}');
+});
+
 test('the hint fades with the level: lit late at level 4, lit at once after 2 misses, one row at 6, none at 7', async ({
   page,
 }) => {

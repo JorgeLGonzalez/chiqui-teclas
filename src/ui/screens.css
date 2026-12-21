@@ -532,6 +532,33 @@
   color: #43607f;
 }
 
+.gold-help {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: #43607f;
+}
+
+/* The gold letters, each as a little gold key; its colors come from GOLD in src/config.ts. */
+.gold-letters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: 17px;
+  color: #43607f;
+}
+
+.gold-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.7em;
+  height: 1.7em;
+  border: 2px solid;
+  border-radius: 0.35em;
+  font-weight: 700;
+}
+
 .letters-in-play {
   margin: 8px 0 0;
   font-size: 17px;

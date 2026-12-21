@@ -75,7 +75,7 @@ describe('session slice', () => {
     });
 
     it('does nothing while a game is playing or paused', () => {
-      const scored = reduce(playing(), hit({ score: 3 }));
+      const scored = reduce(playing(), hit({ letter: 'A', score: 3 }));
       expect(reduce(scored, started('relaxed'))).toBe(scored);
       const onHold = reduce(scored, paused());
       expect(reduce(onHold, started('relaxed'))).toBe(onHold);
@@ -84,13 +84,13 @@ describe('session slice', () => {
 
   describe('hit', () => {
     it('takes the score from the scene', () => {
-      expect(reduce(playing(), hit({ score: 1 })).score).toBe(1);
+      expect(reduce(playing(), hit({ letter: 'A', score: 1 })).score).toBe(1);
     });
 
     it('does nothing unless playing', () => {
-      expect(reduce(idle, hit({ score: 1 }))).toBe(idle);
+      expect(reduce(idle, hit({ letter: 'A', score: 1 }))).toBe(idle);
       const onHold = reduce(playing(), paused());
-      expect(reduce(onHold, hit({ score: 1 }))).toBe(onHold);
+      expect(reduce(onHold, hit({ letter: 'A', score: 1 }))).toBe(onHold);
     });
   });
 
@@ -219,7 +219,7 @@ describe('session slice', () => {
 
   describe('backToTitle', () => {
     it('leaves a paused game for the title screen', () => {
-      const onHold = reduce(reduce(playing('challenge'), hit({ score: 5 })), paused());
+      const onHold = reduce(reduce(playing('challenge'), hit({ letter: 'A', score: 5 })), paused());
       expect(reduce(onHold, backToTitle())).toEqual({
         status: 'idle',
         keyboard: 'none',

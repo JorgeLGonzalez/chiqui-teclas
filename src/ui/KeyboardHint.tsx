@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { KEYBOARD_HINT_KEYS, TAP_KEYBOARD } from '../config';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { GOLD, KEYBOARD_HINT_KEYS, TAP_KEYBOARD } from '../config';
 import type { EventBus } from '../game/bus';
 import { keyboardRows } from '../logic/keyboard';
 import { difficulty } from '../logic/difficulty';
+import { goldLetters } from '../logic/gold';
 import { keysShown } from '../logic/hint';
 import { keySizes, playLayout } from '../logic/layout';
 import { toLetter, type Letter } from '../logic/letters';
@@ -67,6 +68,48 @@ function pressKey(key: HTMLElement) {
   );
 }
 
+/** Whether the device asks for reduced motion. */
+function reducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** A key that just turned gold shines: it grows with a golden glow, then settles. */
+function shineKey(key: HTMLElement) {
+  if (typeof key.animate !== 'function') return;
+  const keySize = Math.min(key.offsetWidth, key.offsetHeight);
+  const glow = `0 0 ${keySize * 0.6}px ${keySize * 0.25}px ${GOLD.fillTop}`;
+  key.animate(
+    [
+      { scale: '1', boxShadow: 'none' },
+      { scale: String(GOLD.shineScale), boxShadow: glow, offset: 0.3 },
+      { scale: '1', boxShadow: 'none' },
+    ],
+    { duration: GOLD.shineMs, easing: 'ease-in-out' },
+  );
+}
+
+/**
+ * The letters whose keys are gold (SPEC: Rewards, Gold keys), from the
+ * `caught` slice. A key that turns gold while the keyboard shows gets
+ * `shineKey`, not one that was gold when the page loaded.
+ */
+function useGold(layer: RefObject<HTMLDivElement | null>): ReadonlySet<Letter> {
+  const counts = useAppSelector((state) => state.caught);
+  const key = goldLetters(counts).join('');
+  const before = useRef(key);
+  useEffect(() => {
+    const was = before.current;
+    before.current = key;
+    if (reducedMotion()) return;
+    for (const letter of key) {
+      if (was.includes(letter)) continue;
+      const element = layer.current?.querySelector<HTMLElement>(`[data-key="${letter}"]`);
+      if (element) shineKey(element);
+    }
+  }, [key, layer]);
+  return new Set([...key] as Letter[]);
+}
+
 /**
  * A picture of the keyboard along the bottom of the screen, with the key for
  * the lowest letter lit in that letter's color (SPEC: Mechanics, Keyboard
@@ -83,6 +126,9 @@ function pressKey(key: HTMLElement) {
  * During a calm down from key mashing it dims, and a tapped key doesn't
  * press; the scene ignores the tap.
  *
+ * A key whose letter she has caught often enough is gold when it isn't lit
+ * (SPEC: Rewards, Gold keys), and shines when it turns gold.
+ *
  * Always mounted, so it hears every `targetChanged`, even one sent before a
  * game's first render.
  */
@@ -91,6 +137,7 @@ export function KeyboardHint({ bus }: { bus: EventBus }) {
   const calm = useCalm(bus);
   const layer = useRef<HTMLDivElement>(null);
   const size = useSize(layer);
+  const gold = useGold(layer);
   const status = useAppSelector((state) => state.session.status);
   const kind = useAppSelector((state) => state.session.keyboard);
   const mode = useAppSelector((state) => state.session.mode);
@@ -135,6 +182,7 @@ export function KeyboardHint({ bus }: { bus: EventBus }) {
             <div key={row.keys[0]} className="keyboard-row" style={{ gap: gapX, paddingLeft: row.offset * pitchX }}>
               {row.keys.map((letter) => {
                 const lit = target.lit && letter === target.letter;
+                const golden = !lit && gold.has(letter);
                 // At higher levels a physical keyboard shows only the lowest letter's row, then no keys.
                 const hidden =
                   shown === 'none' ||
@@ -142,9 +190,10 @@ export function KeyboardHint({ bus }: { bus: EventBus }) {
                 return (
                   <div
                     key={letter}
-                    className={['key', lit && 'lit', hidden && 'hidden'].filter(Boolean).join(' ')}
+                    className={['key', lit && 'lit', golden && 'gold', hidden && 'hidden'].filter(Boolean).join(' ')}
                     data-key={letter}
                     data-lit={lit ? '' : undefined}
+                    data-gold={golden ? '' : undefined}
                     data-hidden={hidden ? '' : undefined}
                     style={{
                       width: keyWidth,
@@ -155,7 +204,13 @@ export function KeyboardHint({ bus }: { bus: EventBus }) {
                             backgroundColor: target.color,
                             boxShadow: `0 0 ${keySize * 0.35}px ${keySize * 0.12}px ${target.color}, 0 ${keySize * 0.06}px 0 rgb(31 58 95 / 35%)`,
                           }
-                        : {}),
+                        : golden
+                          ? {
+                              background: `linear-gradient(${GOLD.fillTop}, ${GOLD.fillBottom})`,
+                              borderColor: GOLD.border,
+                              color: GOLD.label,
+                            }
+                          : {}),
                     }}
                   >
                     {label(letter)}
