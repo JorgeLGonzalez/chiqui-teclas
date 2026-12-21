@@ -32,8 +32,15 @@ function deviceSize(parent: HTMLElement) {
  * over the pixel ratio): the scene draws everything, text included, at the
  * device's pixel ratio. It is resized whenever the parent or the pixel ratio
  * changes; the scene lays everything out again from fractions of the screen.
+ *
+ * `webAudio: false` (`?webaudio=0`, SPEC: Debug, Audio switches) makes it with
+ * no audio at all: no audio context, so no sound effects.
  */
-export function createGame(parent: HTMLElement, bus: EventBus): MountedGame {
+export function createGame(
+  parent: HTMLElement,
+  bus: EventBus,
+  { webAudio = true }: { webAudio?: boolean } = {},
+): MountedGame {
   const scene = new PlayScene(bus, sceneLink);
   const initial = deviceSize(parent);
   const game = new Game({
@@ -42,6 +49,7 @@ export function createGame(parent: HTMLElement, bus: EventBus): MountedGame {
     backgroundColor: LOOK.sky,
     scale: { mode: Scale.NONE, width: initial.width, height: initial.height, zoom: initial.zoom },
     scene: [scene],
+    ...(webAudio ? {} : { audio: { noAudio: true } }),
   });
 
   // The first key press, click or tap lets the sound effects play (SPEC: Audio).

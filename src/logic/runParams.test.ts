@@ -5,15 +5,31 @@ import { parseRunParams } from './runParams';
 describe('parseRunParams', () => {
   it('uses the defaults for an empty query', () => {
     expect(parseRunParams('')).toEqual({
-      params: { seed: RUN.defaultSeed, speed: RUN.defaultSpeed, debug: false },
+      params: { seed: RUN.defaultSeed, speed: RUN.defaultSpeed, debug: false, session: 'playback', webAudio: true },
       warnings: [],
     });
   });
 
   it('reads seed, speed and debug, with or without the leading ?', () => {
-    const expected = { params: { seed: 123, speed: 10, debug: true }, warnings: [] };
+    const expected = {
+      params: { seed: 123, speed: 10, debug: true, session: 'playback', webAudio: true },
+      warnings: [],
+    };
     expect(parseRunParams('?seed=123&speed=10&debug=1')).toEqual(expected);
     expect(parseRunParams('seed=123&speed=10&debug=true')).toEqual(expected);
+  });
+
+  it('reads the audio switches', () => {
+    expect(parseRunParams('?session=auto&webaudio=0').params).toMatchObject({ session: 'auto', webAudio: false });
+    expect(parseRunParams('?session=playback&webaudio=false').params).toMatchObject({
+      session: 'playback',
+      webAudio: false,
+    });
+    expect(parseRunParams('?webaudio=1').params.webAudio).toBe(true);
+    expect(parseRunParams('?session=loud')).toMatchObject({
+      params: { session: 'playback' },
+      warnings: ['?session=loud is not playback or auto; using playback'],
+    });
   });
 
   it('accepts seeds from 0 to the largest 32-bit value', () => {

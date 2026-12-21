@@ -35,8 +35,8 @@ if (run.debug) {
 }
 // Usage rows for the family's sheet; off in dev, with ?debug=1 (logged instead), and more (SPEC: Analytics).
 startBrowserUsage(store, gameBus, run);
-// Before any sound: play through the iPad's Silent Mode, as a video does.
-playThroughSilentMode(navigator);
+// Before any sound: play through the iPad's Silent Mode, as a video does (not with ?session=auto).
+if (run.session === 'playback') playThroughSilentMode(navigator);
 // The voice: its list loads now, and it says each caught letter's name, then a cheer's phrase after it,
 // and "¡Despacio!" when key mashing starts a calm down.
 speech.start((language) => store.getState().settings.voice[language]);
