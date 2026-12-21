@@ -416,9 +416,10 @@ test('Relajado levels up every 50 hits, growing a plant, drops a level after 3 m
   await expect.poll(() => page.evaluate(() => window.__chiqui?.garden())).toEqual(['helecho', 'bromelia']);
 });
 
-test('Reto’s weather: a cloud per miss, rain on the fifth, and no hearts', async ({ page }) => {
+test('Reto’s weather: a cloud per miss, rain on the fifth, no hearts, and the coquí looks up', async ({ page }) => {
   await startWithSettings(page, { mode: 'challenge' });
   expect(await page.evaluate(() => window.__chiqui?.weather())).toEqual({ clouds: 0, raining: false });
+  expect(await page.evaluate(() => window.__chiqui?.coqui())).toBe('coqui');
   // The lives are only for screen readers now; the clouds show them.
   await expect(page.locator('.hud')).toContainText(`${STRINGS.es.lives}: 5`);
   await expect(page.locator('.hud .heart')).toHaveCount(0);
@@ -445,7 +446,7 @@ test('Reto’s weather: a cloud per miss, rain on the fifth, and no hearts', asy
         }
       }
     }
-    return { afterMiss, names, idleAt, end: c.state().session, weather: c.weather() };
+    return { afterMiss, names, idleAt, end: c.state().session, weather: c.weather(), coqui: c.coqui() };
   });
 
   expect(played.afterMiss).toEqual(
@@ -460,15 +461,18 @@ test('Reto’s weather: a cloud per miss, rain on the fifth, and no hearts', asy
   expect(played.idleAt).toBe(3);
   expect(played.end).toMatchObject({ status: 'over', lives: 0, misses: 5, idlePauses: 1 });
   expect(played.weather).toEqual({ clouds: 5, raining: true });
+  // Under the clouds, the coquí looks up at the sky; it stays in the garden behind the game over screen.
+  expect(played.coqui).toBe('coquiLooksUp');
   await expect(page.getByRole('heading', { name: STRINGS.es.gameOver })).toBeVisible();
 
   // Playing again starts sunny.
   await page.keyboard.press('Space');
   await expect.poll(async () => (await session(page))?.status).toBe('playing');
   expect(await page.evaluate(() => window.__chiqui?.weather())).toEqual({ clouds: 0, raining: false });
+  expect(await page.evaluate(() => window.__chiqui?.coqui())).toBe('coqui');
 });
 
-test('a cheer every 10th hit, with its banner; on the 50th the level-up comes with it, with one chime', async ({
+test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50th the level-up comes with it, with one chime', async ({
   page,
 }) => {
   await startWithSettings(page, { mode: 'challenge' });
@@ -479,10 +483,12 @@ test('a cheer every 10th hit, with its banner; on the 50th the level-up comes wi
     if (!c) throw new Error('No debug hook');
     let lastSeq = c.events(1).at(-1)?.seq ?? 0;
     const events: ReturnType<typeof c.events> = [];
+    const coquiAtCheers: (string | null)[] = [];
     const collect = () => {
       const fresh = c.events(200).filter((e) => e.seq > lastSeq);
       events.push(...fresh);
       lastSeq = fresh.at(-1)?.seq ?? lastSeq;
+      if (fresh.some((e) => e.name === 'cheer')) coquiAtCheers.push(c.coqui());
     };
     for (let t = 0; t < 300_000 && c.state().session.score < 50; t += 100) {
       c.step(100);
@@ -493,10 +499,12 @@ test('a cheer every 10th hit, with its banner; on the 50th the level-up comes wi
         collect();
       }
     }
-    return { events, session: c.state().session };
+    return { events, session: c.state().session, coquiAtCheers };
   });
 
   expect(played.session).toMatchObject({ status: 'playing', score: 50, level: 2 });
+  // The coquí sings at every cheer.
+  expect(played.coquiAtCheers).toEqual(Array.from({ length: 5 }, () => 'coquiSings'));
   const cheers = played.events.filter((e) => e.name === 'cheer');
   expect(cheers.map((e) => e.payload)).toEqual(
     [10, 20, 30, 40, 50].map((hits) => ({ phrase: expect.any(String), hits })),
@@ -510,9 +518,9 @@ test('a cheer every 10th hit, with its banner; on the 50th the level-up comes wi
       .filter((e) => ['hit', 'sound', 'levelUp', 'cheer'].includes(e.name))
       .map((e) => (e.name === 'sound' ? `sound:${e.payload.cue}` : e.name));
   };
-  // The 10th hit's pop, then the cheer's chime; no level-up.
-  expect(aroundHit(10)).toEqual(['sound:pop', 'hit', 'sound:chime', 'cheer']);
-  // The 50th: the level-up's chime, then the cheer, with no second chime.
+  // The 10th hit's pop, then the coquí's song for the cheer; no level-up.
+  expect(aroundHit(10)).toEqual(['sound:pop', 'hit', 'sound:coqui', 'cheer']);
+  // The 50th: the level-up's chime, then the cheer, with no song on top of it.
   expect(aroundHit(50)).toEqual(['sound:pop', 'hit', 'sound:chime', 'levelUp', 'cheer']);
 
   // The banner shows the last phrase from the string table, and takes no taps.

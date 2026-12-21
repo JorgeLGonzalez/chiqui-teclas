@@ -158,6 +158,24 @@ export const SOUNDS = {
       overtones: [[2, 0.12, 1.5]],
     },
   ]),
+  /**
+   * The coquí's song, at a cheer: "co", a short steady note, then "quí",
+   * higher and sliding up, the way Puerto Rico's tree frog sings its name.
+   */
+  coqui: render([
+    { at: 0, duration: 0.12, from: 1150, attack: 0.01, decay: 0.05, overtones: [[2, 0.08, 1.5]], level: 0.8 },
+    {
+      at: 0.17,
+      duration: 0.26,
+      from: 1850,
+      to: 2350,
+      glide: 0.14,
+      attack: 0.012,
+      decay: 0.08,
+      overtones: [[2, 0.06, 1.5]],
+      level: 0.8,
+    },
+  ]),
   /** Game over: three mellow notes down a C major chord, the last one held. */
   gameOver: render([note(0, G4, 0.4, 0.25), note(0.2, E4, 0.4, 0.25), note(0.4, C4, 0.7, 0.35)]),
 } as const satisfies Record<string, Float64Array>;

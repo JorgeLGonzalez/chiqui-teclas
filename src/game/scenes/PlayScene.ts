@@ -49,7 +49,8 @@ import { reducedMotion, Sky } from '../sky';
  * The garden (SPEC: Rewards, Garden): grass along the bottom of the play
  * area and a plant for each level, drawn behind the letters by a `Garden`.
  * It grows a plant at each level-up, loses one at a level drop, and droops
- * under the clouds.
+ * under the clouds. The coquí in it hops at each hit, sings at each cheer
+ * (its song plays in place of the chime), and looks up while there are clouds.
  *
  * Key mashing (SPEC: Mechanics, Key mashing): the round notices it and
  * starts a calm down, when keys and taps do nothing; the whoop plays, and
@@ -60,8 +61,8 @@ import { reducedMotion, Sky } from '../sky';
  * stepped yet, and sends `idlePause` on the bus; React shows "¿Sigues ahí?"
  * and sends `resume` as from any pause, which tells the round someone is there.
  *
- * Sound (SPEC: Audio, Sound effects): a pop, bonk, boop, chime, whoop or game-over
- * sound for each hit, miss, wrong key, level-up (or cheer), calm down and game over,
+ * Sound (SPEC: Audio, Sound effects): a pop, bonk, boop, chime, coquí, whoop or
+ * game-over sound for each hit, miss, wrong key, level-up, cheer, calm down and game over,
  * unless the setup turns sound off. Each cue is also sent on the bus as
  * `sound`, for the debug event log. `createGame` unlocks the audio on the first gesture.
  *
@@ -222,6 +223,7 @@ export class PlayScene extends Scene {
       letters: () => this.#round?.letters ?? [],
       weather: () => this.#round?.weather ?? SUNNY,
       garden: () => this.#garden?.plants() ?? [],
+      coqui: () => this.#garden?.coqui.look ?? null,
       holdClock: (held) => {
         this.#clockHeld = held;
       },
@@ -279,7 +281,7 @@ export class PlayScene extends Scene {
 
   /** Draws the round's events and passes them on to the bus. */
   #handle(events: readonly RoundEvent[]) {
-    // A cheer on a hit that also leveled up shares the level-up's chime: one celebration, not two.
+    // A cheer on a hit that also leveled up has only the level-up's chime: one celebration, not two.
     let chimed = false;
     for (const event of events) {
       switch (event.type) {
@@ -294,6 +296,7 @@ export class PlayScene extends Scene {
             this.#fancy(event.letter, fancy);
           }
           this.#play('pop');
+          this.#garden?.coqui.hop();
           this.#bus.emit('hit', { letter: event.letter.letter, score: event.score });
           if (fancy !== null) this.#bus.emit('fancyHit', { effect: fancy });
           break;
@@ -317,7 +320,9 @@ export class PlayScene extends Scene {
           break;
         case 'cheer':
           this.#burstStars(event.letter);
-          if (!chimed) this.#play('chime');
+          // The coquí sings; on a level-up's hit, the chime has already played for both.
+          this.#garden?.coqui.sing();
+          if (!chimed) this.#play('coqui');
           chimed = true;
           this.#bus.emit('cheer', { phrase: event.phrase, hits: event.hits });
           break;
@@ -342,6 +347,7 @@ export class PlayScene extends Scene {
         case 'weather':
           this.#sky?.show(event);
           this.#garden?.weather(event.clouds);
+          this.#garden?.coqui.weather(event.clouds);
           this.#bus.emit('weather', { clouds: event.clouds, raining: event.raining });
           break;
         case 'targetChanged':

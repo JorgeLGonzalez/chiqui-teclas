@@ -1,7 +1,16 @@
 import type { GameObjects, Scene, Tweens } from 'phaser';
 import { GARDEN, LOOK } from '../config';
 import { mixColors } from '../logic/color';
-import { droopAt, gardenLayout, plantCenter, plantsAt, type GardenPlant, type PlantName } from '../logic/garden';
+import {
+  coquiPerch,
+  droopAt,
+  gardenLayout,
+  plantCenter,
+  plantsAt,
+  type GardenPlant,
+  type PlantName,
+} from '../logic/garden';
+import { Coqui, loadCoqui, type Perch } from './coqui';
 import { reducedMotion } from './sky';
 
 /**
@@ -24,6 +33,7 @@ export function loadGarden(scene: Scene) {
   for (const { name } of GARDEN.plants) {
     scene.load.svg(gardenKey(name), `${import.meta.env.BASE_URL}garden/${name}.svg`, { scale: GARDEN.textureScale });
   }
+  loadCoqui(scene);
 }
 
 /**
@@ -31,7 +41,8 @@ export function loadGarden(scene: Scene) {
  * grass, and a plant for each level. `show()` is given the level; a new
  * plant grows from the ground, and one lost to a level drop shrinks away
  * (with reduced motion they fade in and out). Under the clouds the plants
- * droop a little and darken with the sky. Everything is laid out from the
+ * droop a little and darken with the sky. The coquí lives in it, in the
+ * bromeliad (`coqui`). Everything is laid out from the
  * screen's size, so a resize redraws it in place.
  *
  * It all runs on real frames and changes nothing in the game.
@@ -45,11 +56,14 @@ export class Garden {
   readonly #droop = { share: 0 };
   #droopTween: Tweens.Tween | null = null;
   #shown = false;
+  /** The coquí, in the bromeliad, or on the grass in its spot before it grows. */
+  readonly coqui: Coqui;
 
   constructor(scene: Scene, playHeight: () => number) {
     this.#scene = scene;
     this.#playHeight = playHeight;
     this.#grass = scene.add.graphics().setDepth(DEPTH.grass);
+    this.coqui = new Coqui(scene, () => this.#coquiPerch());
   }
 
   /**
@@ -64,6 +78,7 @@ export class Garden {
     for (const growing of staying.slice(want.length)) this.#remove(growing);
     for (const plant of want.slice(staying.length)) this.#add(plant, grow);
     this.layout();
+    this.coqui.show();
   }
 
   /** The plants droop and darken as the clouds come, and perk up as they go. */
@@ -89,6 +104,7 @@ export class Garden {
     this.#droop.share = 0;
     this.#shown = false;
     this.#grass.clear();
+    this.coqui.reset();
   }
 
   /** The plants in the garden now, not counting any on their way out. */
@@ -118,6 +134,7 @@ export class Garden {
       }
     }
     for (const growing of this.#growing) this.#pose(growing);
+    this.coqui.layout();
   }
 
   #add(plant: GardenPlant, grow: boolean) {
@@ -184,6 +201,24 @@ export class Garden {
       .setPosition(plantCenter(plant, image.width * full, width), ground)
       .setScale(full * grown.share, full * grown.share * (1 - GARDEN.droop * droop))
       .setTint(Number.parseInt(mixColors('#ffffff', GARDEN.dimTint, droop).slice(1), 16));
+    // The coquí sits in the bromeliad, so it rises as the bromeliad grows.
+    if (plant.name === 'bromelia') this.coqui.layout();
+  }
+
+  /** Where the coquí sits: in the bromeliad, as far up as it has grown, or on the grass in its spot. */
+  #coquiPerch(): Perch {
+    const { width, height } = this.#scene.scale;
+    const { band, ground } = gardenLayout(width, height, this.#playHeight());
+    const bromelia = this.#growing.find((growing) => growing.plant.name === 'bromelia');
+    const spot = GARDEN.plants.find((plant) => plant.name === 'bromelia') ?? { x: 0.5, heightOfBand: 0 };
+    const bromeliaHeight = band * spot.heightOfBand;
+    const coquiHeight = band * GARDEN.coqui.heightOfBand;
+    const bromeliaCenter = plantCenter(spot, bromelia?.image.displayWidth ?? bromeliaHeight, width);
+    return {
+      x: plantCenter({ x: (bromeliaCenter + band * GARDEN.coqui.rightOfBromeliaOfBand) / width }, coquiHeight * 1.2, width),
+      y: coquiPerch(ground, bromeliaHeight, bromelia?.grown.share ?? 0),
+      height: coquiHeight,
+    };
   }
 }
 
