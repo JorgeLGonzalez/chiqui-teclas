@@ -312,10 +312,20 @@ AI agents will write most of this code, so the repo is set up for them to work i
 
 ## Roadmap (after v2)
 
-The [Later milestone](https://github.com/JorgeLGonzalez/chiqui-teclas/milestone/2) has an issue for each of: a coquí mascot, gold keys for letters she has mastered, a sticker book, letters that turn into things (A → abeja), and a parent sign-in with a profile for each child so progress is kept across devices. Not yet in an issue:
+The [Later milestone](https://github.com/JorgeLGonzalez/chiqui-teclas/milestone/2) has an issue for each of: a coquí mascot, gold keys for letters she has mastered, a sticker book, letters that turn into things (A → abeja), recorded family voices, and a parent sign-in with a profile for each child so progress is kept across devices.
+
+It also has the next big step, from easy to hard, in four issues that build on each other:
+
+1. **Levels** (#62): a level every ~50 hits rather than 10, set by a table in the config. Each level adds a little of everything: more letters, faster letters, and a wider spread of speeds. The cheer stays every 10 hits.
+2. **Fading hint** (#63): the keyboard hint's help goes away bit by bit as she levels up. First the key lights later, then not at all. On a physical keyboard, only the letter's row shows, then none. A miss brings the help back.
+3. **Garden** (#64): a tropical garden along the bottom that grows a plant each level. It shows the level, and the coquí lives there.
+4. **Level-up celebration** (#65): an animation and a jingle, now that a level-up is rarer.
+
+Levels come first. The hint and the garden can follow in either order, and the celebration comes after the garden and the coquí. Anything that touches sound or speech waits until the iPad voice work (#52) has merged.
+
+Not yet in an issue:
 
 - **Advanced levels:** numbers, then punctuation, then Spanish syllables (ma me mi mo mu) and short words.
-- **Recorded voices:** family members recording the letter names in place of TTS.
 - Background music, and a custom letter picker.
 - An installable web app (PWA) that works offline.
 
@@ -326,6 +336,6 @@ The [Later milestone](https://github.com/JorgeLGonzalez/chiqui-teclas/milestone/
 - **A stronger penalty for mashing:** if the calm down isn't enough, mashing could also bring a cloud in Relajado. Not in Reto, where a cloud is a life.
 - **The voice on the iPad:** the audio session fix covers the sound effects. On the owner's iPad the voice was never heard, Silent Mode or not; "Probar" made no sound, and once it showed results it said `noStart` with Mónica (issue #52). In the iOS Simulator the voice speaks, with the `playback` session or without. The speech lab (`speech-lab.html`) finds out what the iPad needs to speak.
 - **Ñ key:** do their computers have Spanish keyboards with an Ñ key? If so, turn the Ñ toggle on by default.
-- **Relajado cap:** is level 3 the right ceiling? Tune it after watching the player.
+- **Relajado cap:** is level 3 the right ceiling? Tune it after watching the player. The levels issue (#62) revisits it.
 - **Nobody playing:** 20 seconds or 3 letters in a row are first guesses. In Reto, should the lives lost to the misses that led to the pause be given back? v2 starts with no.
 - **Relajado best score:** records update at game over, and Relajado never ends, so its best score stays at 0. Should leaving a Relajado game for the title screen count as finishing it?
