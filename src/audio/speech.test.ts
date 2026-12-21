@@ -533,6 +533,22 @@ describe('createSpeech', () => {
       expect(synth?.last.voice?.name).toBe('Samantha');
     });
 
+    it('keeps a voice that has spoken, after a miss', () => {
+      const { speech, synth, clock } = setup();
+      speech.start();
+      speech.say('a', 'es');
+      clock.tick();
+      synth?.sayLast();
+      speech.say('be', 'es');
+      clock.tick();
+      synth?.last.events.onEnd();
+      clock.tick(SPEECH.cancelGapMs);
+      speech.say('ce', 'es');
+      clock.tick();
+      expect(synth?.last).toMatchObject({ text: 'ce' });
+      expect(synth?.last.voice?.name).toBe('Paulina');
+    });
+
     it('does not count a voice cut short by its own cancel as failed', () => {
       const { speech, synth, clock } = setup();
       speech.start();
