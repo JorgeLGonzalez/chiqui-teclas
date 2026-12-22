@@ -425,7 +425,7 @@ AI agents will write most of this code, so the repo is set up for them to work i
 
 ## Roadmap (after v2)
 
-The [Later milestone](https://github.com/JorgeLGonzalez/chiqui-teclas/milestone/2) has an issue for each of: a coquí mascot (#32, built), gold keys for letters she has mastered (#33, built; see Rewards, Gold keys), a sticker book (#34, built; see Rewards, Sticker book), letters that turn into things (A → abeja), recorded family voices, and a parent sign-in with a profile for each child so progress is kept across devices.
+The [Later milestone](https://github.com/JorgeLGonzalez/chiqui-teclas/milestone/2) has an issue for each of: a coquí mascot (#32, built), gold keys for letters she has mastered (#33, built; see Rewards, Gold keys), a sticker book (#34, built; see Rewards, Sticker book), letters that turn into things (A → abeja), recorded family voices, and a parent sign-in with a profile for each child so progress is kept across devices (#36; see Keeping progress across devices, below).
 
 It also has the next big step, from easy to hard, in four issues that build on each other:
 
@@ -441,6 +441,37 @@ Not yet in an issue:
 - **Advanced levels:** numbers, then punctuation, then Spanish syllables (ma me mi mo mu) and short words.
 - Background music, and a custom letter picker.
 - An installable web app (PWA) that works offline.
+
+### Keeping progress across devices (#36): options, not planned yet
+
+Notes from December 2026, for whoever picks up #36. Nothing here is decided or built: progress stays in the browser. Free tiers change, so check them again first.
+
+The aim is for gold keys, stickers and best scores to survive cleared storage and follow her from one device to another, for free, from a static site. A parent sets it up once, and the child never sees it.
+
+**Family code (no accounts).** The game makes a long random code and saves progress under it. A parent enters the code once on each other device, by typing it, scanning a QR code or opening a link.
+
+- For: no email, password or sign-in pop-up, and almost nothing personal is stored.
+- Against: anyone with the code can see and change the progress, and a code that every device has lost can't be recovered. It isn't enough to protect anything personal, such as recorded family voices.
+- It still needs a small store (Firestore, a Cloudflare Worker with D1, or the analytics Apps Script and a sheet). Codes must be too long to guess, and the store must never list them.
+
+**Parent sign-in.**
+
+| Option | Free tier | Main catch |
+|---|---|---|
+| Firebase Auth, with Firestore for the progress | 50K monthly users; 1 GiB and 50K reads a day; no card needed | A sizable dependency, so load it only when a parent opens sign-in |
+| Supabase | 50K monthly users; 500 MB of Postgres | A free project pauses after a week without activity, until someone restores it by hand |
+| Cloudflare Worker with D1 | 100K requests a day; 5 GB | The sign-in and session code is ours to write and maintain |
+| Google sign-in with the Apps Script | Google's script quotas | Slow, and the script has to check the sign-in tokens itself |
+| Clerk | 50K returning users | Sign-in only, no storage; probably needs a domain of our own (not checked) |
+
+**Leaning:** the family code if this stays with family and a few friends. Firebase with Google sign-in if families we don't know will use it, if lost progress must be recoverable, or if anything personal is stored. Starting with the code doesn't rule out sign-in: a code could be attached to an account later.
+
+**Either way:**
+
+- Two devices' progress has to be merged, for example by keeping the higher count for each letter and sticker.
+- Store a nickname at most for the child, and give parents a way to delete the data. Look into COPPA before opening it beyond the family.
+- With Firebase, the config can be public but the Firestore access rules protect the data, so test them. Stay on the plan with no card, and skip SMS sign-in, which is paid.
+- With Google sign-in, use the pop-up: Safari's tracking protection can break the redirect on `github.io`. Try it on the iPad, also when the game is opened from the home screen.
 
 ## Open questions
 
