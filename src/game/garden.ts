@@ -1,11 +1,13 @@
 import type { GameObjects, Scene, Tweens } from 'phaser';
-import { GARDEN, LOOK } from '../config';
+import { GARDEN, LOOK, REWARDS } from '../config';
+import { danceAt } from '../logic/cheerShows';
 import { mixColors } from '../logic/color';
 import {
   coquiPerch,
   droopAt,
   gardenLayout,
   plantCenter,
+  plantOrder,
   plantsAt,
   type GardenPlant,
   type PlantName,
@@ -58,6 +60,9 @@ export class Garden {
   #growing: Growing[] = [];
   readonly #droop = { share: 0 };
   #droopTween: Tweens.Tween | null = null;
+  /** How far through its dance the garden is; null when it isn't dancing. */
+  #dance: number | null = null;
+  #danceTween: Tweens.Tween | null = null;
   #shown = false;
   /** The coquí, in the bromeliad, or on the grass in its spot before it grows. */
   readonly coqui: Coqui;
@@ -115,6 +120,33 @@ export class Garden {
     this.#butterflies.update(timeMs);
   }
 
+  /** A cheer's show: the plants sway and bounce to a beat, and the coquí hops along. Not with reduced motion. */
+  dance() {
+    if (reducedMotion()) return;
+    this.#danceTween?.remove();
+    this.#danceTween = this.#scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: REWARDS.shows.dance.ms,
+      onUpdate: (counter) => this.#danceTo(counter.getValue() ?? 1),
+      onComplete: () => {
+        this.#danceTween = null;
+        this.#danceTo(null);
+      },
+    });
+    this.coqui.dance();
+  }
+
+  /** Whether the plants are dancing, for the debug hook. */
+  get dancing(): boolean {
+    return this.#danceTween !== null;
+  }
+
+  #danceTo(t: number | null) {
+    this.#dance = t;
+    for (const growing of this.#growing) this.#pose(growing);
+  }
+
   /** The plants droop and darken as the clouds come, and perk up as they go. */
   weather(clouds: number) {
     this.#droopTween?.remove();
@@ -136,6 +168,9 @@ export class Garden {
     this.#droopTween?.remove();
     this.#droopTween = null;
     this.#droop.share = 0;
+    this.#danceTween?.remove();
+    this.#danceTween = null;
+    this.#dance = null;
     this.#shown = false;
     this.#grass.clear();
     this.coqui.reset();
@@ -237,9 +272,11 @@ export class Garden {
     const { band, ground } = gardenLayout(width, height, this.#playHeight());
     const full = (band * plant.heightOfBand) / image.height;
     const droop = this.#droop.share;
+    const { lean, stretch } = danceAt(this.#dance ?? 0, plantOrder(plant));
     image
       .setPosition(plantCenter(plant, image.width * full, width), ground)
-      .setScale(full * grown.share, full * grown.share * (1 - GARDEN.droop * droop))
+      .setScale(full * grown.share, full * grown.share * (1 - GARDEN.droop * droop) * stretch)
+      .setAngle(lean)
       .setTint(Number.parseInt(mixColors('#ffffff', GARDEN.dimTint, droop).slice(1), 16));
     // The coquí sits in the bromeliad, so it rises as the bromeliad grows.
     if (plant.name === 'bromelia') this.coqui.layout();

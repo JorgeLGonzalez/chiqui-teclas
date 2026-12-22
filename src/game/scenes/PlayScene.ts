@@ -13,6 +13,7 @@ import { burstCenter, type KeepOut, type Point } from '../../logic/starBurst';
 import { Round, type FallingLetter, type RoundEvent } from '../../logic/round';
 import { SUNNY } from '../../logic/weather';
 import type { EventBus, GameSetup } from '../bus';
+import { CheerShows, loadParrots } from '../cheerShows';
 import { FlowerShower } from '../flowerShower';
 import { Garden, loadGarden } from '../garden';
 import { reducedMotion, Sky } from '../sky';
@@ -104,6 +105,8 @@ export class PlayScene extends Scene {
   #garden: Garden | null = null;
   /** The level-up's flowers, made when the scene starts; null before `create()`. */
   #flowers: FlowerShower | null = null;
+  /** The cheers' rainbow and parrots; null before `create()`. */
+  #shows: CheerShows | null = null;
 
   /** Stops listening to the bus. */
   readonly #stopBus: () => void;
@@ -157,6 +160,7 @@ export class PlayScene extends Scene {
       this.load.audio(cue, `${import.meta.env.BASE_URL}${file}`, { instances: 4 });
     }
     loadGarden(this);
+    loadParrots(this);
   }
 
   create() {
@@ -170,6 +174,7 @@ export class PlayScene extends Scene {
     this.#sky = new Sky(this, () => this.#playLayout().playHeight);
     this.#garden = new Garden(this, () => this.#playLayout().playHeight);
     this.#flowers = new FlowerShower(this);
+    this.#shows = new CheerShows(this, () => this.#playLayout().playHeight);
     // A game started before the scene was created (the bus keeps a start sent early) gets its garden now.
     if (this.#round !== null) this.#garden.show(this.#round.progress.level, { grow: false });
     const onResize = () => {
@@ -236,6 +241,7 @@ export class PlayScene extends Scene {
       weather: () => this.#round?.weather ?? SUNNY,
       garden: () => this.#garden?.plants() ?? [],
       butterflies: () => this.#garden?.butterflies() ?? [],
+      cheerShow: () => (this.#garden?.dancing === true ? 'dance' : (this.#shows?.showing ?? null)),
       sun: () => this.#sky?.sunMove ?? null,
       coqui: () => this.#garden?.coqui.look ?? null,
       coquiAt: () => this.#garden?.coqui.at ?? null,
@@ -271,6 +277,7 @@ export class PlayScene extends Scene {
     this.#garden?.reset();
     this.#garden?.show(setup.startLevel, { grow: false });
     this.#flowers?.stop();
+    this.#shows?.reset();
     this.#paused = false;
     this.#accumulator = 0;
   }
@@ -347,6 +354,8 @@ export class PlayScene extends Scene {
           if (!celebrated) {
             this.#garden?.coqui.sing();
             this.#sky?.shine('spin');
+            if (event.show === 'dance') this.#garden?.dance();
+            else if (event.show !== null) this.#shows?.play(event.show);
             this.#play('coqui');
           }
           celebrated = true;
@@ -673,6 +682,7 @@ export class PlayScene extends Scene {
     this.#sky?.reset();
     this.#garden?.reset();
     this.#flowers?.stop();
+    this.#shows?.reset();
     this.#round = null;
     this.#paused = false;
     this.#accumulator = 0;

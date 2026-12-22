@@ -623,6 +623,7 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
     const events: ReturnType<typeof c.events> = [];
     const coquiAtCheers: (string | null)[] = [];
     const sunAtCheers: (string | null)[] = [];
+    const showAtCheers: Record<number, string | null> = {};
     const towardAtScore: Record<number, number> = {};
     const collect = () => {
       const { score, towardLevel } = c.state().session;
@@ -633,6 +634,7 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
       if (fresh.some((e) => e.name === 'cheer')) {
         coquiAtCheers.push(c.coqui());
         sunAtCheers.push(c.sun());
+        showAtCheers[towardLevel] = c.cheerShow();
       }
     };
     for (let t = 0; t < 300_000 && c.state().session.score < 50; t += 100) {
@@ -644,7 +646,7 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
         collect();
       }
     }
-    return { events, session: c.state().session, coquiAtCheers, sunAtCheers, towardAtScore };
+    return { events, session: c.state().session, coquiAtCheers, sunAtCheers, showAtCheers, towardAtScore };
   });
 
   expect(played.session).toMatchObject({ status: 'playing', score: 50, level: 2, towardLevel: 0 });
@@ -658,6 +660,11 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
   expect(played.coquiAtCheers).toEqual(Array.from({ length: 5 }, () => 'coquiSings'));
   // The sun's rays spin at each, and celebrate at the level-up.
   expect(played.sunAtCheers).toEqual(['spin', 'spin', 'spin', 'spin', 'celebrate']);
+  // And the cheers build up: a rainbow, parrots, then a dance.
+  expect(played.showAtCheers[10]).toBeNull();
+  expect(played.showAtCheers[20]).toBe('rainbow');
+  expect(played.showAtCheers[30]).toBe('parrots');
+  expect(played.showAtCheers[40]).toBe('dance');
   const cheers = played.events.filter((e) => e.name === 'cheer');
   expect(cheers.map((e) => e.payload)).toEqual(
     [10, 20, 30, 40, 50].map((hits) => ({ phrase: expect.any(String), hits })),

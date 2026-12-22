@@ -119,7 +119,7 @@ export class Coqui {
 
   /**
    * A hit: a little hop toward `toward`, where the letter was caught (a
-   * fraction of the width), unless it's in the middle of a level-up's jumps or
+   * fraction of the width), unless it's in the middle of a level-up's jumps or a dance, or
    * its tongue is out.
    */
   hop(toward: number) {
@@ -255,6 +255,12 @@ export class Coqui {
   celebrate() {
     this.#jump(CELEBRATION.coquiHopOfHeight, CELEBRATION.coquiHopMs, CELEBRATION.coquiHops);
     this.#sing(CELEBRATION.ms, Math.round(CELEBRATION.ms / (GARDEN.coqui.singMs / 2)));
+  }
+
+  /** The plants dance: it hops along with them. */
+  dance() {
+    const { ms, coquiHops, coquiHopOfHeight } = REWARDS.shows.dance;
+    this.#jump(coquiHopOfHeight, ms / coquiHops, coquiHops);
   }
 
   #jump(height: number, ms: number, times: number) {

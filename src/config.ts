@@ -607,6 +607,46 @@ export const REWARDS = {
      */
     cornerButtonCss: { inset: 16, size: 72 },
   },
+  /** The shows that build toward the level-up: a rainbow at 20, parrots at 30, a dance at 40 (`src/logic/cheerShows.ts`). */
+  shows: {
+    rainbow: {
+      ms: 3200,
+      colors: ['#ff4a4a', '#ff9f1c', '#ffe03a', '#2bd97c', '#4a90ff', '#b77bff'],
+      alpha: 0.78,
+      /** It's drawn from one foot to the other by this much of the show, and starts to fade at that. */
+      drawnBy: 0.35,
+      fadeFrom: 0.7,
+      /** Its middle across the screen, and its outer radius at most, of the width and of the height above the ground. */
+      across: 0.46,
+      mostOfWidth: 0.42,
+      mostOfHeight: 0.85,
+      /** Each color's width, as a share of that radius. */
+      bandOfRadius: 0.035,
+    },
+    parrots: {
+      ms: 3800,
+      count: 5,
+      sizeOfShorterSide: 0.11,
+      /** Where the first one flies, down from the top of the play area, and how far up it climbs, in play area heights. */
+      fromTop: 0.52,
+      climb: 0.14,
+      /** How far each pair is behind and to the side of the one ahead, and how much they bob, in their own widths. */
+      backOfSize: 1.05,
+      apartOfSize: 0.6,
+      bobOfSize: 0.06,
+      flapMs: 320,
+      textureScale: 2,
+    },
+    dance: {
+      ms: 2800,
+      sways: 4,
+      leanDegrees: 15,
+      stretch: 0.07,
+      /** The coquí hops along: this many times, this share of its height. */
+      coquiHops: 5,
+      coquiHopOfHeight: 0.45,
+    },
+  },
   /**
    * Fancy hits (SPEC: Rewards, Fancy hits): about 1 hit in 8 does something
    * fun in place of the normal pop. The rate is in the spec; the look is not.

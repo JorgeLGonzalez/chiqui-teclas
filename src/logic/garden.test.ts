@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GARDEN, WEATHER } from '../config';
-import { coquiHop, coquiLook, coquiPerch, droopAt, gardenLayout, plantCenter, plantsAt } from './garden';
+import { coquiHop, coquiLook, coquiPerch, droopAt, gardenLayout, plantCenter, plantOrder, plantsAt } from './garden';
 
 describe('plantsAt', () => {
   it('has one plant more at each level, in order, and all of them past the last', () => {
@@ -77,6 +77,13 @@ describe('GARDEN', () => {
       expect((spots[i] ?? 0) - (spots[i - 1] ?? 0)).toBeGreaterThanOrEqual(0.06);
     }
     expect(new Set(GARDEN.plants.map((plant) => plant.name)).size).toBe(GARDEN.plants.length);
+  });
+});
+
+describe('plantOrder', () => {
+  it('counts the plants from the left', () => {
+    const fromLeft = [...GARDEN.plants].sort((a, b) => a.x - b.x);
+    expect(fromLeft.map(plantOrder)).toEqual(fromLeft.map((_, i) => i));
   });
 });
 
