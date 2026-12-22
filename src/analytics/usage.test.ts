@@ -164,11 +164,11 @@ describe('usage analytics', () => {
     const t = setUp();
     t.store.dispatch(started('relaxed', true));
     t.wait(20_000);
-    t.bus.emit('idlePause');
+    t.bus.emit('idlePause', { lives: null });
     t.wait(300_000);
     t.store.dispatch(resumed());
     t.wait(20_000);
-    t.bus.emit('idlePause');
+    t.bus.emit('idlePause', { lives: null });
     // A blur while "¿Sigues ahí?" shows changes nothing.
     t.store.dispatch(paused());
     t.store.dispatch(backToTitle());

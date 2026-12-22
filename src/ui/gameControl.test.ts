@@ -146,7 +146,7 @@ describe('game control', () => {
   it('resumes a game that paused itself because nobody was playing; Esc then does nothing more', () => {
     const { bus, events, control, store } = setUp();
     control.start();
-    bus.emit('idlePause');
+    bus.emit('idlePause', { lives: null });
     control.pause();
     expect(store.getState().session).toMatchObject({ status: 'paused', pauseReason: 'idle' });
     control.resume();

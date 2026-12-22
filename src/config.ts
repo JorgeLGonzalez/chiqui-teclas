@@ -560,6 +560,12 @@ export const IDLE = {
   seconds: 20,
   /** This many letters in a row reaching the bottom untouched is nobody playing. */
   missesInARow: 3,
+  /**
+   * With lives (Reto), a miss that would end the game, when it's at least this
+   * many in a row untouched, is nobody playing too: the game pauses instead of
+   * ending. One alone is a real game over.
+   */
+  missesInARowToSaveGame: 2,
 } as const;
 
 /**

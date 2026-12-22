@@ -513,11 +513,16 @@ test('Reto’s weather: a cloud per miss, rain on the fifth, no hearts, and the 
   await expect(page.locator('.hud')).toContainText(`${STRINGS.es.lives}: 5`);
   await expect(page.locator('.hud .heart')).toHaveCount(0);
 
-  // Lets every letter fall, noting the weather after each miss. The third
-  // miss in a row pauses the game ("¿Sigues ahí?"); Space resumes it.
+  // Lets every letter fall, noting the weather after each miss, with a wrong
+  // key after each: she's at the keys, so nobody-playing never pauses it (a
+  // pause would give the lives back; see the nobody-playing test).
   const played = await page.evaluate(() => {
     const c = window.__chiqui;
     if (!c) throw new Error('No debug hook');
+    const wrongKey = () => {
+      const key = [...'ZQXWK'].find((k) => !c.letters().some((l) => l.letter === k)) ?? 'Z';
+      window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    };
     const afterMiss: { lives: number | null; clouds: number; raining: boolean; event: unknown }[] = [];
     const names: string[] = [];
     let idleAt: number | null = null;
@@ -534,6 +539,7 @@ test('Reto’s weather: a cloud per miss, rain on the fifth, no hearts, and the 
           afterMiss.push({ lives: event.payload.lives, ...c.weather(), event: weather?.payload });
         }
       }
+      if (events.some((e) => e.name === 'miss')) wrongKey();
     }
     return { afterMiss, names, idleAt, end: c.state().session, weather: c.weather(), coqui: c.coqui() };
   });
@@ -547,8 +553,8 @@ test('Reto’s weather: a cloud per miss, rain on the fifth, no hearts, and the 
     })),
   );
   expect(played.names).toEqual([...Array.from({ length: 5 }, () => ['miss', 'weather']).flat(), 'gameOver']);
-  expect(played.idleAt).toBe(3);
-  expect(played.end).toMatchObject({ status: 'over', lives: 0, misses: 5, idlePauses: 1 });
+  expect(played.idleAt).toBeNull();
+  expect(played.end).toMatchObject({ status: 'over', lives: 0, misses: 5, idlePauses: 0 });
   expect(played.weather).toEqual({ clouds: 5, raining: true });
   // Under the clouds, the coquí looks up at the sky; it stays in the garden behind the game over screen.
   expect(played.coqui).toBe('coquiLooksUp');
@@ -975,7 +981,7 @@ test.describe('tap mode, on a touch screen the size of an iPad', () => {
     await expect(page.getByRole('button', { name: STRINGS.es.pause })).toHaveCount(0);
   });
 
-  test('nobody playing in Reto: the third letter in a row to fall pauses it, and a tap on the keyboard goes on', async ({
+  test('nobody playing in Reto: the third letter in a row to fall pauses it and gives the lives back, and a tap on the keyboard goes on', async ({
     page,
   }) => {
     await startWithSettings(page, { mode: 'challenge', tapMode: 'on' });
@@ -986,12 +992,14 @@ test.describe('tap mode, on a touch screen the size of an iPad', () => {
       for (let ms = 0; ms < 60_000; ms += 100) {
         const events = c.step(100);
         for (const e of events) if (e.name === 'miss') lives.push(e.payload.lives);
-        if (events.some((e) => e.name === 'idlePause')) return { lives, last: events.at(-1)?.name };
+        const pause = events.find((e) => e.name === 'idlePause');
+        if (pause) return { lives, last: events.at(-1)?.name, back: pause.payload.lives, weather: c.weather() };
       }
       return { lives, last: null };
     });
-    // Before the lives run out: two are left.
-    expect(played).toEqual({ lives: [4, 3, 2], last: 'idlePause' });
+    // Before the lives run out; nobody was playing, so the pause gives all three back, and the sky clears.
+    expect(played).toEqual({ lives: [4, 3, 2], last: 'idlePause', back: 5, weather: { clouds: 0, raining: false } });
+    expect(await session(page)).toMatchObject({ status: 'paused', lives: 5 });
     await expect(page.getByRole('heading', { name: STRINGS.es.stillThere })).toBeVisible();
     await expect(page.getByText(STRINGS.es.tapToResume)).toBeVisible();
     await expect(page.locator('.idle-screen .space-bar')).toHaveCount(0);
@@ -1000,7 +1008,7 @@ test.describe('tap mode, on a touch screen the size of an iPad', () => {
     const key = await page.locator('.keyboard-hint [data-key="Z"]').boundingBox();
     if (key === null) throw new Error('No Z key');
     await page.touchscreen.tap(key.x + key.width / 2, key.y + key.height / 2);
-    await expect.poll(() => session(page)).toMatchObject({ status: 'playing', idlePauses: 1, wrongKeys: 0, lives: 2 });
+    await expect.poll(() => session(page)).toMatchObject({ status: 'playing', idlePauses: 1, wrongKeys: 0, lives: 5 });
     await expect(page.getByTestId('idle-pause')).toHaveCount(0);
   });
 

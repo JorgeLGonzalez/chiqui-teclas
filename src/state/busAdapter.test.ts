@@ -40,8 +40,9 @@ describe('bus adapter', () => {
 
   it('pauses the session when nobody is playing, with the reason', () => {
     const { bus, store } = setUp();
-    bus.emit('idlePause');
-    expect(store.getState().session).toMatchObject({ status: 'paused', pauseReason: 'idle', idlePauses: 1 });
+    bus.emit('miss', { letter: 'A', lives: 4, level: 1 });
+    bus.emit('idlePause', { lives: 5 });
+    expect(store.getState().session).toMatchObject({ status: 'paused', pauseReason: 'idle', idlePauses: 1, lives: 5 });
   });
 
   it('copies a level-up, and raises the best level for its mode', () => {

@@ -4,7 +4,7 @@ import { letterMissed, nobodyPlaying, seen } from './idle';
 
 describe('nobody playing', () => {
   it('uses the spec’s numbers', () => {
-    expect(IDLE).toEqual({ seconds: 20, missesInARow: 3 });
+    expect(IDLE).toEqual({ seconds: 20, missesInARow: 3, missesInARowToSaveGame: 2 });
   });
 
   it('starts with someone there', () => {
