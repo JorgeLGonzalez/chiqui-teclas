@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LETTER_NAMES, voiceSample, type Language } from '../logic/letterNames';
 import { CHEER_PHRASES } from '../logic/rewards';
 import { cheerText, STRINGS } from '../ui/strings';
-import { clipFile, findClip, VOICE_CLIPS } from './voiceClips';
+import { clipFile, clipLoadOrder, findClip, VOICE_CLIPS } from './voiceClips';
 
 const LANGUAGES: readonly Language[] = ['es', 'en'];
 
@@ -32,5 +32,13 @@ describe('voice clips', () => {
     expect(clipFile({ language: 'es', key: 'letter-enye' })).toBe('es/letter-enye.mp3');
     expect(findClip('es', 'eñe')?.key).toBe('letter-enye');
     expect(findClip('en', '¡Eso!')).toBeNull();
+  });
+
+  it.each(LANGUAGES)('loads every clip once, the Title’s prompts in %s first, then the rest of it', (language) => {
+    const order = clipLoadOrder(language);
+    expect(order[0]?.map((clip) => clip.text)).toEqual([STRINGS[language].pressSpaceToPlay, STRINGS[language].tapToPlay]);
+    expect(order.map((group) => group.every((clip) => clip.language === language))).toEqual([true, true, false]);
+    const files = order.flat().map(clipFile);
+    expect([...files].sort()).toEqual(VOICE_CLIPS.map(clipFile).sort());
   });
 });

@@ -15,7 +15,7 @@ import type { Language } from '../logic/letterNames.ts';
 import type { VoiceInfo } from '../logic/voices.ts';
 import { sharedAudioContext } from './audioContext.ts';
 import type { SynthLike, UtteranceEvents } from './speech.ts';
-import { CLIP_VOICES, VOICE_CLIPS, clipFile, findClip } from './voiceClips.ts';
+import { CLIP_VOICES, clipFile, clipLoadOrder, findClip } from './voiceClips.ts';
 
 /** Something to say, as `createSpeech` hands it over. */
 export interface ClipUtterance {
@@ -29,8 +29,8 @@ export interface ClipUtterance {
 export interface ClipDeps<B> {
   /** The voices that made the clips. */
   readonly voices: readonly VoiceInfo[];
-  /** Every clip's file, loaded when the voice list is first asked for (as the voice starts), so each plays at once. */
-  readonly files: readonly string[];
+  /** Every clip's file, in groups: each group is loaded once the one before it is in. */
+  loadOrder(language: Language): readonly (readonly string[])[];
   /** The clip's file for `text` in the language of `lang`, or null if there is none. */
   find(lang: string, text: string): string | null;
   /** Loads and decodes a clip (the same promise each time for a file). */
@@ -49,10 +49,15 @@ export interface ClipDeps<B> {
 export interface ClipVoice {
   readonly synth: SynthLike<VoiceInfo, ClipUtterance>;
   utterance(text: string, voice: VoiceInfo | null, lang: string | null, volume: number, events: UtteranceEvents): ClipUtterance;
+  /**
+   * Loads every clip ahead of time, `language`'s first, so each plays at once.
+   * A clip said before its turn is loaded then. Never rejects: a clip that
+   * fails is tried again when it is said.
+   */
+  preload(language: Language): Promise<void>;
 }
 
 export function createClipVoice<B>(deps: ClipDeps<B>): ClipVoice {
-  let loading = false;
   /** What is playing or loading now; anything else that reports back is stale. */
   let current: object | null = null;
   let stopCurrent: () => void = () => undefined;
@@ -100,13 +105,7 @@ export function createClipVoice<B>(deps: ClipDeps<B>): ClipVoice {
 
   return {
     synth: {
-      getVoices() {
-        if (!loading) {
-          loading = true;
-          for (const file of deps.files) deps.load(file).catch(() => undefined);
-        }
-        return deps.voices;
-      },
+      getVoices: () => deps.voices,
       speak,
       cancel() {
         current = null;
@@ -118,6 +117,11 @@ export function createClipVoice<B>(deps: ClipDeps<B>): ClipVoice {
       addEventListener: () => undefined,
     },
     utterance: (text, voice, lang, volume, events) => ({ text, lang: voice?.lang ?? lang, volume, events }),
+    async preload(language) {
+      for (const group of deps.loadOrder(language)) {
+        await Promise.allSettled(group.map((file) => deps.load(file)));
+      }
+    },
   };
 }
 
@@ -135,7 +139,7 @@ export function pageClipVoice(): ClipVoice {
       default: false,
       voiceURI: `clip:${CLIP_VOICES[language].lang}`,
     })),
-    files: VOICE_CLIPS.map(clipFile),
+    loadOrder: (language) => clipLoadOrder(language).map((group) => group.map(clipFile)),
     find(lang, text) {
       const language = languageOf(lang);
       const clip = language === null ? null : findClip(language, text);
