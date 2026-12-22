@@ -6,6 +6,7 @@
  */
 import { KEYBOARD_HINT_KEYS, KEYBOARD_HINT_SPACE, LETTER_SIZE, TAP_KEYBOARD, WEATHER, type HintKeys } from '../config';
 import type { KeyboardHintSetting } from './hint';
+import { gardenLayout } from './garden';
 import { keyboardRows, keyboardWidth, type KeyRow } from './keyboard';
 import { sunPlace } from './weather';
 
@@ -31,6 +32,12 @@ export function keyboardKind(
 export interface PlayLayout {
   /** The play area's height, from the top of the screen to the top of the keyboard. */
   readonly playHeight: number;
+  /**
+   * How far a letter's center falls, from the top of the screen (y 0) to
+   * where it lands on the garden's grass (y 1): a letter is drawn at
+   * `y * fallHeight`.
+   */
+  readonly fallHeight: number;
   /** The height kept for the keyboard at the bottom; 0 with none. */
   readonly hintHeight: number;
   /** The keyboard's width, centered in the screen; 0 with none. */
@@ -66,13 +73,26 @@ export function playLayout(width: number, height: number, keyboard: KeyboardKind
   }
   const { hintWidth, hintHeight } = keyboardSpace(width, height, keyboard, cssPixel);
   const fontSize = Math.min(width, height) * LETTER_SIZE.ofShorterSide;
+  const playHeight = height - hintHeight;
   return {
-    playHeight: height - hintHeight,
+    playHeight,
+    fallHeight: landing(width, height, playHeight, fontSize),
     hintHeight,
     hintWidth,
     fontSize,
     letterWidth: Math.min((fontSize * LETTER_SIZE.widthPerFontSize) / width, 1),
   };
+}
+
+/**
+ * Where a letter's center lands: just above the grass, so the letter stands
+ * on it (SPEC: Mechanics, Falling). Never above the middle of the play area,
+ * on a screen too short for that.
+ */
+function landing(width: number, height: number, playHeight: number, fontSize: number): number {
+  if (!(playHeight > 0)) return playHeight;
+  const grassTop = playHeight - gardenLayout(width, height, playHeight).grass;
+  return Math.max(playHeight / 2, grassTop - fontSize * LETTER_SIZE.landsAboveGrassOfFontSize);
 }
 
 function keyboardSpace(width: number, height: number, keyboard: KeyboardKind, cssPixel: number) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KEYBOARD_HINT_KEYS, KEYBOARD_HINT_SPACE, LETTER_SIZE, TAP_KEYBOARD, WEATHER } from '../config';
+import { gardenLayout } from './garden';
 import { keyboardRows } from './keyboard';
 import { cheerBand, keyboardKind, keySizes, playLayout, type KeyboardKind } from './layout';
 import { sunPlace } from './weather';
@@ -30,6 +31,26 @@ describe('playLayout', () => {
         w * KEYBOARD_HINT_SPACE.mostWidthShare + 1e-9,
       );
     }
+  });
+
+  it('lands letters on the grass: a letter stands on it, it doesn’t sink through it', () => {
+    for (const [w, h, keyboard] of [
+      [1024, 768, 'hint'],
+      [768, 1024, 'hint'],
+      [1180, 820, 'tap'],
+      [390, 844, 'tap'],
+      [1440, 900, 'none'],
+    ] as const) {
+      const { playHeight, fallHeight, fontSize } = playLayout(w, h, keyboard);
+      const grassTop = playHeight - gardenLayout(w, h, playHeight).grass;
+      expect(fallHeight).toBeCloseTo(grassTop - fontSize * LETTER_SIZE.landsAboveGrassOfFontSize);
+      expect(fallHeight).toBeLessThan(grassTop);
+    }
+  });
+
+  it('never lands letters above the middle of a very short play area', () => {
+    const { playHeight, fallHeight } = playLayout(2000, 200, 'none');
+    expect(fallHeight).toBeGreaterThanOrEqual(playHeight / 2);
   });
 
   it('keeps the hint short on a wide, short screen', () => {

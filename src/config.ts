@@ -169,6 +169,12 @@ export const LETTER_SIZE = {
   ofShorterSide: 0.12,
   /** A letter's width, spacing included, as a multiple of its font size. Wide enough for W and M. */
   widthPerFontSize: 1.1,
+  /**
+   * Where a letter lands (SPEC: Mechanics, Falling): its center stops this
+   * many font sizes above the top of the garden's grass, so the letter's
+   * foot rests on the grass. Tuned by eye for Andika's capitals.
+   */
+  landsAboveGrassOfFontSize: 0.36,
 } as const;
 
 /**
