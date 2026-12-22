@@ -5,11 +5,12 @@
  */
 import { ANALYTICS } from '../config';
 import type { EventBus } from '../game/bus';
-import { guessDevice, isId, uuidFromBytes, type AnalyticsRow } from '../logic/analytics';
+import { browserProfile, guessDevice, isId, timeZoneOrEmpty, uuidFromBytes, type AnalyticsRow } from '../logic/analytics';
 import type { RunParams } from '../logic/runParams';
 import { browserStorage, STORAGE_KEYS } from '../state/persistence';
 import type { AppStore } from '../state/store';
 import { isFullScreen } from '../ui/fullScreen';
+import { placeLookup } from './place';
 import { startUsage } from './usage';
 
 /** How a row is logged with `?debug=1`: `analytics` and the row as JSON. Not `[chiqui]`, which is for bus events. */
@@ -52,6 +53,24 @@ function fillsScreen(): boolean {
   );
 }
 
+/** The device's time zone, if the browser says. */
+function localTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The tab's `sessionStorage`, or null when it's blocked. */
+function tabStorage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 export function startBrowserUsage(store: AppStore, bus: EventBus, run: Pick<RunParams, 'debug'>): () => void {
   const nav: Navigator & { readonly globalPrivacyControl?: boolean } = navigator;
   return startUsage({
@@ -67,6 +86,14 @@ export function startBrowserUsage(store: AppStore, bus: EventBus, run: Pick<RunP
       },
     },
     device: guessDevice(nav.userAgent, nav.maxTouchPoints),
+    profile: browserProfile(nav.userAgent, nav.maxTouchPoints),
+    timeZone: timeZoneOrEmpty(localTimeZone()),
+    place: placeLookup({
+      url: ANALYTICS.placeUrl,
+      waitMs: ANALYTICS.placeWaitMs,
+      storage: tabStorage(),
+      fetch: (url, init) => fetch(url, { ...init, headers: { Accept: 'application/json' } }),
+    }),
     build: __BUILD__,
     conditions: {
       debug: run.debug,

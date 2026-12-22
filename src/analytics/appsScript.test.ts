@@ -85,7 +85,19 @@ const T0 = Date.UTC(2026, 11, 20, 15, 0, 0);
 const context = { visitor: VISITOR, session: SESSION, build: 'abc1234', now: T0 };
 
 const ROWS = [
-  sessionStartRow(context, { device: 'iPad', tapMode: true, language: 'es', fullScreen: true }),
+  sessionStartRow(context, {
+    device: 'iPad',
+    tapMode: true,
+    language: 'es',
+    fullScreen: true,
+    browser: 'Safari',
+    browserVersion: 18,
+    os: 'iPadOS',
+    formFactor: 'tablet',
+    timeZone: 'America/Puerto_Rico',
+    region: 'Puerto Rico',
+    country: 'PR',
+  }),
   gameEndRow(
     { ...context, now: T0 + 60_000 },
     tallyHit(startTally({ mode: 'challenge', letterSet: 'name', letterCase: 'lower', tapMode: true, now: T0 })),

@@ -18,6 +18,33 @@ export type AnalyticsEvent = 'session_start' | 'game_end' | 'session_end';
 /** The device, guessed from the user agent and the touch points. */
 export type Device = 'iPad' | 'Mac' | 'Chromebook' | 'other';
 
+export const BROWSERS = ['Safari', 'Chrome', 'Edge', 'Firefox', 'Samsung Internet', 'other'] as const;
+export type Browser = (typeof BROWSERS)[number];
+export const SYSTEMS = ['iPadOS', 'iOS', 'macOS', 'ChromeOS', 'Windows', 'Android', 'Linux', 'other'] as const;
+export type OperatingSystem = (typeof SYSTEMS)[number];
+export const FORM_FACTORS = ['phone', 'tablet', 'desktop'] as const;
+export type FormFactor = (typeof FORM_FACTORS)[number];
+
+/** The browser, its major version (0 when unknown), the operating system and the kind of device, from the user agent. */
+export interface BrowserProfile {
+  readonly browser: Browser;
+  readonly browserVersion: number;
+  readonly os: OperatingSystem;
+  readonly formFactor: FormFactor;
+}
+
+/**
+ * Roughly where the session is (SPEC: Analytics, Region): the state or region
+ * and the two-letter country, from an IP lookup. Empty when unknown. Never the
+ * IP address, a city or coordinates.
+ */
+export interface Place {
+  readonly region: string;
+  readonly country: string;
+}
+
+export const NO_PLACE: Place = { region: '', country: '' };
+
 /** The kind of letter set: a fixed set, or "name" for "My name" (never its letters). */
 export type LetterSetKind = FixedLetterSet | 'name';
 
@@ -40,12 +67,14 @@ interface RowBase {
   readonly build: string;
 }
 
-export interface SessionStartRow extends RowBase {
+export interface SessionStartRow extends RowBase, BrowserProfile, Place {
   readonly event: 'session_start';
   readonly device: Device;
   readonly tapMode: boolean;
   readonly language: Language;
   readonly fullScreen: boolean;
+  /** The device's time zone ("America/Puerto_Rico"), or empty when the browser doesn't say. */
+  readonly timeZone: string;
 }
 
 export interface GameEndRow extends RowBase {
@@ -91,7 +120,13 @@ export type FieldRule =
   | { readonly kind: 'bool' }
   | { readonly kind: 'id' }
   | { readonly kind: 'time' }
-  | { readonly kind: 'build' };
+  | { readonly kind: 'build' }
+  /** An IANA time zone name, or empty. */
+  | { readonly kind: 'timeZone' }
+  /** A region's name (letters, spaces and a little punctuation, short), or empty. */
+  | { readonly kind: 'region' }
+  /** A two-letter country code, or empty. */
+  | { readonly kind: 'country' };
 
 const { limits } = ANALYTICS;
 const count: FieldRule = { kind: 'int', min: 0, max: limits.count };
@@ -116,6 +151,13 @@ export const ROW_FIELDS: {
     tapMode: bool,
     language: { kind: 'enum', values: ['es', 'en'] },
     fullScreen: bool,
+    browser: { kind: 'enum', values: BROWSERS },
+    browserVersion: { kind: 'int', min: 0, max: limits.browserVersion },
+    os: { kind: 'enum', values: SYSTEMS },
+    formFactor: { kind: 'enum', values: FORM_FACTORS },
+    timeZone: { kind: 'timeZone' },
+    region: { kind: 'region' },
+    country: { kind: 'country' },
   },
   game_end: {
     ...COMMON,
@@ -145,6 +187,9 @@ export const ROW_FIELDS: {
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
 const BUILD = /^[0-9a-z.-]{1,40}$/;
+const TIME_ZONE = /^$|^[A-Za-z]+(\/[A-Za-z0-9_+-]+){0,2}$/;
+const REGION = /^$|^[\p{L}][\p{L} .'-]{0,39}$/u;
+const COUNTRY = /^$|^[A-Z]{2}$/;
 
 function fits(rule: FieldRule, value: unknown): boolean {
   switch (rule.kind) {
@@ -160,6 +205,12 @@ function fits(rule: FieldRule, value: unknown): boolean {
       return typeof value === 'string' && TIME.test(value) && !Number.isNaN(Date.parse(value));
     case 'build':
       return typeof value === 'string' && BUILD.test(value);
+    case 'timeZone':
+      return typeof value === 'string' && value.length <= 40 && TIME_ZONE.test(value);
+    case 'region':
+      return typeof value === 'string' && REGION.test(value);
+    case 'country':
+      return typeof value === 'string' && COUNTRY.test(value);
   }
 }
 
@@ -247,11 +298,30 @@ function capped(value: number, max: number): number {
   return Math.min(Math.max(Math.round(value), 0), max);
 }
 
-export function sessionStartRow(
-  context: RowContext,
-  page: { readonly device: Device; readonly tapMode: boolean; readonly language: Language; readonly fullScreen: boolean },
-): SessionStartRow {
-  return { ...base('session_start', context), ...page };
+export interface SessionStartFields extends BrowserProfile, Place {
+  readonly device: Device;
+  readonly tapMode: boolean;
+  readonly language: Language;
+  readonly fullScreen: boolean;
+  readonly timeZone: string;
+}
+
+export function sessionStartRow(context: RowContext, fields: SessionStartFields): SessionStartRow {
+  const { device, tapMode, language, fullScreen, browser, browserVersion, os, formFactor, timeZone, region, country } = fields;
+  return {
+    ...base('session_start', context),
+    device,
+    tapMode,
+    language,
+    fullScreen,
+    browser,
+    browserVersion,
+    os,
+    formFactor,
+    timeZone,
+    region,
+    country,
+  };
 }
 
 export function sessionEndRow(context: RowContext, session: { readonly startedAt: number; readonly games: number }): SessionEndRow {
@@ -272,6 +342,66 @@ export function guessDevice(userAgent: string, maxTouchPoints: number): Device {
   if (/CrOS/.test(userAgent)) return 'Chromebook';
   if (/Macintosh/.test(userAgent)) return maxTouchPoints > 1 ? 'iPad' : 'Mac';
   return 'other';
+}
+
+/**
+ * The browser, its major version, the operating system and the kind of
+ * device, from the user agent and the touch points. iPadOS Safari says
+ * "Macintosh", so a Mac with touch is an iPad. Chrome on iOS says CriOS,
+ * Firefox FxiOS and Edge EdgiOS; every other browser checks come before
+ * Chrome's and Safari's, which the others' user agents also name.
+ */
+export function browserProfile(userAgent: string, maxTouchPoints: number): BrowserProfile {
+  const os = guessSystem(userAgent, maxTouchPoints);
+  const formFactor: FormFactor =
+    os === 'iPadOS' ? 'tablet' : os === 'iOS' ? 'phone' : os === 'Android' ? (/Mobile/.test(userAgent) ? 'phone' : 'tablet') : 'desktop';
+  const found: readonly (readonly [Browser, RegExp])[] = [
+    ['Samsung Internet', /SamsungBrowser\/(\d+)/],
+    ['Edge', /Edg(?:e|A|iOS)?\/(\d+)/],
+    ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/],
+    ['Chrome', /(?:CriOS|Chrome)\/(\d+)/],
+    ['Safari', /Version\/(\d+)[^ ]* (?:Mobile\/\S+ )?Safari\//],
+  ];
+  for (const [browser, pattern] of found) {
+    const match = pattern.exec(userAgent);
+    if (match !== null) {
+      return { browser, browserVersion: Math.min(Number(match[1]), limits.browserVersion), os, formFactor };
+    }
+  }
+  return { browser: 'other', browserVersion: 0, os, formFactor };
+}
+
+function guessSystem(userAgent: string, maxTouchPoints: number): OperatingSystem {
+  if (/iPad/.test(userAgent)) return 'iPadOS';
+  if (/iPhone|iPod/.test(userAgent)) return 'iOS';
+  if (/CrOS/.test(userAgent)) return 'ChromeOS';
+  if (/Android/.test(userAgent)) return 'Android';
+  if (/Windows/.test(userAgent)) return 'Windows';
+  if (/Macintosh/.test(userAgent)) return maxTouchPoints > 1 ? 'iPadOS' : 'macOS';
+  if (/Linux/.test(userAgent)) return 'Linux';
+  return 'other';
+}
+
+/** The time zone the browser names, if it's one the sheet takes; empty if not. */
+export function timeZoneOrEmpty(timeZone: string | undefined): string {
+  return timeZone !== undefined && fits({ kind: 'timeZone' }, timeZone) ? timeZone : '';
+}
+
+/**
+ * The region and the country from an IP lookup's answer (ipinfo.io's
+ * `region` and `country`). Everything else in it is left out: the IP
+ * address, the city, the coordinates. A field that isn't a short name or a
+ * two-letter code is empty.
+ */
+export function placeFromLookup(answer: unknown): Place {
+  if (typeof answer !== 'object' || answer === null) return NO_PLACE;
+  const { region, country } = answer as { readonly region?: unknown; readonly country?: unknown };
+  const trimmed = typeof region === 'string' ? region.trim() : '';
+  const code = typeof country === 'string' ? country.trim().toUpperCase() : '';
+  return {
+    region: fits({ kind: 'region' }, trimmed) ? trimmed : '',
+    country: fits({ kind: 'country' }, code) ? code : '',
+  };
 }
 
 // ---------------------------------------------------------------------------

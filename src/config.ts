@@ -710,6 +710,16 @@ export const ANALYTICS = {
    */
   url: 'https://script.google.com/macros/s/AKfycbyuNXq_bwsZnNCi7CFywtt0R6t4_vUyyvhivtPWktyx-WpmQVSBmnCKFjUa6ewpQRqc/exec',
   /**
+   * Where the session's region and country come from (SPEC: Analytics,
+   * Region): ipinfo.io's public API, which needs no key and answers browsers
+   * (CORS), up to 1,000 lookups a day for each visitor's IP address. It sees
+   * the visitor's IP address; only the region and the country are kept.
+   * Empty makes no lookup, and the rows' region and country stay empty.
+   */
+  placeUrl: 'https://ipinfo.io/json',
+  /** The session's first row waits this long for the lookup at most, then goes without it. */
+  placeWaitMs: 3000,
+  /**
    * The largest values a row may carry. `analytics/apps-script.js` drops a
    * row past them, and its copy of these limits is tested to match. Longer
    * times are sent as the limit.
@@ -723,5 +733,7 @@ export const ANALYTICS = {
     clouds: 100,
     /** Games in one session. */
     games: 10_000,
+    /** A browser's major version. */
+    browserVersion: 999,
   },
 } as const;

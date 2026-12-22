@@ -22,6 +22,7 @@ import type { EventBus } from '../game/bus';
 import {
   checkRow,
   gameEndRow,
+  NO_PLACE,
   sessionEndRow,
   sessionStartRow,
   startTally,
@@ -37,9 +38,11 @@ import {
   tallyWrongKey,
   usageOutput,
   type AnalyticsRow,
+  type BrowserProfile,
   type Device,
   type GameEnd,
   type GameTally,
+  type Place,
   type RowContext,
   type UsageConditions,
 } from '../logic/analytics';
@@ -73,6 +76,16 @@ export interface UsageDeps {
   readonly bus: EventBus;
   readonly page: UsagePage;
   readonly device: Device;
+  /** The browser, its version, the operating system and the kind of device. */
+  readonly profile: BrowserProfile;
+  /** The device's time zone, or empty. */
+  readonly timeZone: string;
+  /**
+   * Roughly where the session is, from an IP lookup (SPEC: Analytics,
+   * Region): at once when it's known, or a promise that settles within
+   * `ANALYTICS.placeWaitMs`, never rejecting. Asked only when rows are sent.
+   */
+  place(): Place | Promise<Place>;
   /** The site's build: the commit. */
   readonly build: string;
   /** Everything that decides where rows go but Setup's setting, which is read from the store. */
@@ -110,10 +123,15 @@ export function startUsage(deps: UsageDeps): () => void {
 
   /** Builds and puts out a row, if this session records and the output isn't off now. */
   const emit = (build: (context: RowContext) => AnalyticsRow) => {
-    if (session === null || !session.recording) return;
+    if (session !== null) emitFor(session, build);
+  };
+
+  /** As `emit`, for a given session, which may have ended since (a row that waited for the lookup). */
+  const emitFor = (from: Session, build: (context: RowContext) => AnalyticsRow) => {
+    if (!from.recording) return;
     const where = output();
     if (where === 'off') return;
-    const row = build({ visitor: deps.visitor(), session: session.id, build: deps.build, now: deps.now() });
+    const row = build({ visitor: deps.visitor(), session: from.id, build: deps.build, now: deps.now() });
     if (!checkRow(row)) return;
     if (where === 'log') {
       deps.log(row);
@@ -134,15 +152,26 @@ export function startUsage(deps: UsageDeps): () => void {
   const startSession = () => {
     if (session !== null) return;
     const state = store.getState();
-    session = { id: deps.newId(), startedAt: deps.now(), games: 0, recording: output() !== 'off' };
-    emit((context) =>
-      sessionStartRow(context, {
-        device: deps.device,
-        tapMode: selectTapMode(state),
-        language: state.settings.language,
-        fullScreen: page.fullScreen(),
-      }),
-    );
+    const started: Session = { id: deps.newId(), startedAt: deps.now(), games: 0, recording: output() !== 'off' };
+    session = started;
+    const fields = {
+      device: deps.device,
+      tapMode: selectTapMode(state),
+      language: state.settings.language,
+      fullScreen: page.fullScreen(),
+      ...deps.profile,
+      timeZone: deps.timeZone,
+    };
+    // Its time is when the session started, even if it waited for the region.
+    const startRow = (place: Place) =>
+      emitFor(started, (context) => sessionStartRow({ ...context, now: started.startedAt }, { ...fields, ...place }));
+    // The region is looked up only for rows that are sent: never with ?debug=1, in a dev build or when off.
+    const place = started.recording && output() === 'send' ? deps.place() : NO_PLACE;
+    if (place instanceof Promise) {
+      void place.then(startRow);
+    } else {
+      startRow(place);
+    }
     const { status } = state.session;
     if (tally === null && (status === 'playing' || status === 'paused')) {
       // The page came back to a game from the last session: the rest of it is a row of its own.
