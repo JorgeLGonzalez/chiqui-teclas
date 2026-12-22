@@ -25,7 +25,7 @@ export const CHEER_PHRASES = ['great', 'fantastic', 'star', 'fast', 'keepGoing',
 export type CheerPhrase = (typeof CHEER_PHRASES)[number];
 
 /** What a fancy hit's letter does in place of the normal pop; the scene draws each. */
-export const FANCY_EFFECTS = ['spinBounce', 'balloon', 'fireworks', 'jelly'] as const;
+export const FANCY_EFFECTS = ['spinBounce', 'balloon', 'fireworks', 'jelly', 'butterfly'] as const;
 export type FancyEffect = (typeof FANCY_EFFECTS)[number];
 
 export interface Rewards {

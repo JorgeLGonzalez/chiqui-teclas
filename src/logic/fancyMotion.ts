@@ -149,3 +149,11 @@ export function jelly(t: number, from: Point): Pose {
   const squash = wobble * (1 - at) * Math.sin(2 * Math.PI * wobbles * at);
   return { x: from.x, y: from.y, angle: 0, scaleX: size * (1 + squash), scaleY: size * (1 - squash), alpha: 1 };
 }
+
+/** Butterfly, the letter: it turns and shrinks away in place, by `letterUntil` of the way through, as the butterfly leaves it. */
+export function butterflyLetter(t: number, from: Point): Pose {
+  const { turnDegrees, letterUntil } = fancy.butterfly;
+  const at = clamp01(t / letterUntil);
+  const scale = 1 - smoothStep(at);
+  return { x: from.x, y: from.y, angle: turnDegrees * at, scaleX: scale, scaleY: scale, alpha: 1 - at };
+}

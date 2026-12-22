@@ -10,6 +10,8 @@ import {
   type GardenPlant,
   type PlantName,
 } from '../logic/garden';
+import type { Point } from '../logic/starBurst';
+import { Butterflies, loadButterflies } from './butterflies';
 import { Coqui, loadCoqui, type Perch } from './coqui';
 import { reducedMotion } from './sky';
 
@@ -34,6 +36,7 @@ export function loadGarden(scene: Scene) {
     scene.load.svg(gardenKey(name), `${import.meta.env.BASE_URL}garden/${name}.svg`, { scale: GARDEN.textureScale });
   }
   loadCoqui(scene);
+  loadButterflies(scene);
 }
 
 /**
@@ -58,12 +61,26 @@ export class Garden {
   #shown = false;
   /** The coquí, in the bromeliad, or on the grass in its spot before it grows. */
   readonly coqui: Coqui;
+  /** The butterflies caught letters turned into, on the plants. */
+  readonly #butterflies: Butterflies;
+  #level = 1;
 
   constructor(scene: Scene, playHeight: () => number) {
     this.#scene = scene;
     this.#playHeight = playHeight;
     this.#grass = scene.add.graphics().setDepth(DEPTH.grass);
     this.coqui = new Coqui(scene, (at) => this.#coquiPerch(at));
+    this.#butterflies = new Butterflies(scene, ({ plant, spot }) => {
+      const { across, up } = GARDEN.butterflies.spots[spot] ?? GARDEN.butterflies.spots[0];
+      const { width, height } = scene.scale;
+      const { band, ground } = gardenLayout(width, height, playHeight());
+      const image = this.#growing.find((growing) => growing.plant.name === plant)?.image;
+      return {
+        x: (image?.x ?? width / 2) + across * (image?.displayWidth ?? 0),
+        y: ground - up * (image?.displayHeight ?? 0),
+        size: band * GARDEN.butterflies.sizeOfBand,
+      };
+    });
   }
 
   /**
@@ -77,8 +94,25 @@ export class Garden {
     const staying = this.#growing.filter((growing) => !growing.leaving);
     for (const growing of staying.slice(want.length)) this.#remove(growing);
     for (const plant of want.slice(staying.length)) this.#add(plant, grow);
+    this.#level = level;
+    this.#butterflies.resettle(level);
     this.layout();
     this.coqui.show();
+  }
+
+  /** A letter caught at `at`, this size and color, turns into a butterfly that settles on a plant. */
+  addButterfly(at: Point, fontSize: number, color: string) {
+    this.#butterflies.add(at, fontSize * GARDEN.butterflies.startOfFontSize, color, this.#level);
+  }
+
+  /** The plants with a butterfly on them, or on its way, oldest first. */
+  butterflies(): PlantName[] {
+    return this.#butterflies.plants();
+  }
+
+  /** Moves the butterflies along; call it every frame. `timeMs` is real time. */
+  update(timeMs: number) {
+    this.#butterflies.update(timeMs);
   }
 
   /** The plants droop and darken as the clouds come, and perk up as they go. */
@@ -105,6 +139,7 @@ export class Garden {
     this.#shown = false;
     this.#grass.clear();
     this.coqui.reset();
+    this.#butterflies.reset();
   }
 
   /** The plants in the garden now, not counting any on their way out. */

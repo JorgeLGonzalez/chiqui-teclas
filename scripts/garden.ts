@@ -665,5 +665,35 @@ export const COQUI = {
 
 export type CoquiLook = keyof typeof COQUI;
 
+/**
+ * A butterfly from above, its wings open: a caught letter turns into one
+ * (SPEC: Rewards, Fancy hits). Its wings are white and pale gray, since the
+ * game tints the picture with the letter's color.
+ */
+function mariposa(): Plant {
+  const body: Point = [0, -40];
+  return picture([0, 0], [
+    {
+      fills: [
+        { shape: leaf(body, -128, 44, 44), fill: '#dcdcdc' },
+        { shape: leaf(body, 128, 44, 44), fill: '#dcdcdc' },
+        { shape: leaf(body, -52, 62, 58), fill: '#ffffff' },
+        { shape: leaf(body, 52, 62, 58), fill: '#ffffff' },
+      ],
+      lines: [
+        { shape: line([[-34, -62], [-34, -62.1]]), stroke: '#bdbdbd', width: 15 },
+        { shape: line([[34, -62], [34, -62.1]]), stroke: '#bdbdbd', width: 15 },
+      ],
+    },
+    {
+      fills: [{ shape: ellipse(body, 6, 28), fill: '#6b5a52' }],
+      lines: [
+        { shape: line([[-3, -66], [-7, -80], [-15, -86]]), stroke: OUTLINE, width: 5 },
+        { shape: line([[3, -66], [7, -80], [15, -86]]), stroke: OUTLINE, width: 5 },
+      ],
+    },
+  ]);
+}
+
 /** Every picture `npm run garden` writes, by file name. */
-export const PICTURES = { ...PLANTS, ...COQUI } as const;
+export const PICTURES = { ...PLANTS, ...COQUI, mariposa } as const;

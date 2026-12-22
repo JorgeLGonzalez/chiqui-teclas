@@ -14,6 +14,7 @@ function fakeScene(onAdvance: (seconds: number) => void = () => {}) {
     letters: () => onScreen,
     weather: () => ({ clouds: 2, raining: false }),
     garden: () => ['helecho', 'bromelia'],
+    butterflies: () => ['helecho', 'helecho'],
     sun: () => 'spin',
     coqui: () => 'coquiSings',
     coquiAt: () => 0.42,
@@ -97,6 +98,13 @@ describe('debug hook', () => {
     expect(hook.garden()).toEqual([]);
     link.attach(fakeScene().scene);
     expect(hook.garden()).toEqual(['helecho', 'bromelia']);
+  });
+
+  it('gives no butterflies before the scene starts, then the scene’s', () => {
+    const { hook, link } = setUp();
+    expect(hook.butterflies()).toEqual([]);
+    link.attach(fakeScene().scene);
+    expect(hook.butterflies()).toEqual(['helecho', 'helecho']);
   });
 
   it('gives no sun move before the scene starts, then the scene’s', () => {

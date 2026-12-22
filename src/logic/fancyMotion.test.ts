@@ -6,6 +6,7 @@ import {
   fadeOut,
   fireworksLetter,
   fireworksSpark,
+  butterflyLetter,
   jelly,
   spinBounce,
   type Box,
@@ -120,6 +121,12 @@ describe('fancy motion', () => {
       expect(end.y).toBeCloseTo(380);
       expect(end.alpha).toBe(0);
     });
+  });
+
+  it('butterfly: the letter shrinks away in place, and is gone before the end', () => {
+    const from = { x: 400, y: 200 };
+    expect(butterflyLetter(0, from)).toMatchObject({ ...from, scaleX: 1, alpha: 1 });
+    expect(butterflyLetter(REWARDS.fancy.butterfly.letterUntil, from)).toMatchObject({ ...from, scaleX: 0, alpha: 0 });
   });
 
   describe('jelly', () => {
