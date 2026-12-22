@@ -295,6 +295,14 @@ Small, frequent rewards for catching letters, and a gentle sign for missing them
 - With reduced motion the clouds fade in and out in place rather than drift, and the rain holds still.
 - A new game starts sunny.
 
+### Sun
+
+- The sun has short, chunky rays, long and short in turn, that slowly pulse, with a few specks of light drifting out from it (#103).
+- **It reacts to her play:** each hit gives the rays a quick stretch; each cheer spins them once round; and a level-up spins them for the whole celebration, longer and in rainbow colors, before they settle back.
+- They're behind the letters, the rain and the clouds, and get shorter as the sky dims, so the sun coming back is brighter too.
+- How they look at each moment is pure logic (`src/logic/sunRays.ts`), with no randomness; the scene draws it on real frames, and nothing new goes on the bus. The debug hook's `sun()` says what the rays are doing. The numbers live in `src/config.ts`.
+- With reduced motion the rays hold still and there are no specks; a level-up only changes their colors.
+
 ### Garden
 
 - A tropical garden grows along the bottom of the play area, one plant for each level: level 1 has a fern (helecho), then come a bromeliad (bromelia), a hibiscus (amapola), a bougainvillea (trinitaria), a flor de maga, a heliconia, a banana plant (plátano) and a coconut palm (palma). Past level 8 it stays full. It's the level she can see, so it follows the level: each game starts with the plants for its starting level already there, a level-up grows the next plant from the ground, and in Relajado a level drop takes the newest one away again, shrinking back into the grass.
@@ -318,7 +326,7 @@ Small, frequent rewards for catching letters, and a gentle sign for missing them
 
 - A level-up comes every 50 hits, so it gets a celebration of its own, about 2.5 seconds long.
 - **The letters hold:** the round (pure logic, on its own clock) stops the letters where they are for 2.5 seconds of game time, spawns none, and ignores keys and taps: no hits, and no wrong key's boop. Then it emits `celebrationOver`, and the letters fall again. Like a pause, it doesn't count toward nobody playing, and it runs on game time, so it holds while the game is paused, a replay plays the same, and the debug hook's `step()` moves through it.
-- **What she sees:** flowers in the garden's colors rain down the play area, swaying and spinning, over the held letters. The coquí jumps for joy three times and sings all through it, and the new plant grows in the garden. React's banner shows "¡Nivel 3!" / "Level 3!" in the letters' colors, for the whole celebration, in place of that hit's cheer phrase.
+- **What she sees:** flowers in the garden's colors rain down the play area, swaying and spinning, over the held letters. The sun's rays spin in rainbow colors (see Sun). The coquí jumps for joy three times and sings all through it, and the new plant grows in the garden. React's banner shows "¡Nivel 3!" / "Level 3!" in the letters' colors, for the whole celebration, in place of that hit's cheer phrase.
 - **What she hears:** a jingle, a little fanfare of bells, synthesized like the other sounds, in place of the cheer's song. The voice says "¡Nivel 3!" / "Level 3!" after the caught letter's name, in place of the cheer's phrase, from a recorded clip. There are clips up to level 20; past it the voice says "¡Subiste de nivel!" / "Level up!".
 - The scene draws the flowers once when it starts, so the first level-up has nothing to make in the frame (issue #52's freeze on the iPad came from work done in the frame). They use no randomness: they're spread evenly across the width.
 - With reduced motion no flowers fall and the coquí doesn't jump; the banner only fades in and out. The letters still hold.

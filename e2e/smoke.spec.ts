@@ -622,6 +622,7 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
     let lastSeq = c.events(1).at(-1)?.seq ?? 0;
     const events: ReturnType<typeof c.events> = [];
     const coquiAtCheers: (string | null)[] = [];
+    const sunAtCheers: (string | null)[] = [];
     const towardAtScore: Record<number, number> = {};
     const collect = () => {
       const { score, towardLevel } = c.state().session;
@@ -629,7 +630,10 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
       const fresh = c.events(200).filter((e) => e.seq > lastSeq);
       events.push(...fresh);
       lastSeq = fresh.at(-1)?.seq ?? lastSeq;
-      if (fresh.some((e) => e.name === 'cheer')) coquiAtCheers.push(c.coqui());
+      if (fresh.some((e) => e.name === 'cheer')) {
+        coquiAtCheers.push(c.coqui());
+        sunAtCheers.push(c.sun());
+      }
     };
     for (let t = 0; t < 300_000 && c.state().session.score < 50; t += 100) {
       c.step(100);
@@ -640,7 +644,7 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
         collect();
       }
     }
-    return { events, session: c.state().session, coquiAtCheers, towardAtScore };
+    return { events, session: c.state().session, coquiAtCheers, sunAtCheers, towardAtScore };
   });
 
   expect(played.session).toMatchObject({ status: 'playing', score: 50, level: 2, towardLevel: 0 });
@@ -652,6 +656,8 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
   await expect(bar.locator('.progress-segment[data-done]')).toHaveCount(5);
   // The coquí sings at every cheer.
   expect(played.coquiAtCheers).toEqual(Array.from({ length: 5 }, () => 'coquiSings'));
+  // The sun's rays spin at each, and celebrate at the level-up.
+  expect(played.sunAtCheers).toEqual(['spin', 'spin', 'spin', 'spin', 'celebrate']);
   const cheers = played.events.filter((e) => e.name === 'cheer');
   expect(cheers.map((e) => e.payload)).toEqual(
     [10, 20, 30, 40, 50].map((hits) => ({ phrase: expect.any(String), hits })),

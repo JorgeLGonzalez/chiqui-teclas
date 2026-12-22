@@ -4,9 +4,10 @@ import { mixColors } from '../logic/color';
 import { rainDrops } from '../logic/rain';
 import type { KeepOut } from '../logic/starBurst';
 import { sunPlace, type WeatherView } from '../logic/weather';
+import { SunRays, type SunMove } from './sunRays';
 
-/** Draw order, all behind the letters (depth 0): the sun, then the rain, then the clouds. */
-const DEPTH = { sun: -30, rain: -25, clouds: -20 } as const;
+/** Draw order, all behind the letters (depth 0): the sun, its rays, then the rain, then the clouds. */
+const DEPTH = { sun: -30, rays: -29, rain: -25, clouds: -20 } as const;
 
 /** A cloud on screen, at its spot, or drifting in or out. */
 interface Cloud {
@@ -19,7 +20,7 @@ interface Cloud {
 
 /**
  * The weather, drawn behind the letters (SPEC: Rewards, Weather): the sun in
- * the top-right corner, a cloud over it for each one the round has, the sky
+ * the top-right corner with its rays, a cloud over it for each one the round has, the sky
  * dimming toward gray, and rain. The `Round` decides the weather; this only
  * draws what `show()` is given. Everything is laid out from the screen's
  * size, so a resize redraws it in place.
@@ -33,6 +34,7 @@ export class Sky {
   /** The play area's height, which the rain falls through. */
   readonly #playHeight: () => number;
   readonly #sun: GameObjects.Graphics;
+  readonly #rays: SunRays;
   readonly #rain: GameObjects.Graphics;
   /** The clouds in place or drifting in, by spot. */
   #clouds: Cloud[] = [];
@@ -47,6 +49,7 @@ export class Sky {
     this.#scene = scene;
     this.#playHeight = playHeight;
     this.#sun = scene.add.graphics().setDepth(DEPTH.sun);
+    this.#rays = new SunRays(scene, DEPTH.rays);
     this.#rain = scene.add.graphics().setDepth(DEPTH.rain).setAlpha(0);
     this.layout();
     this.#paintSky();
@@ -74,9 +77,21 @@ export class Sky {
     }
   }
 
+  /** The sun's rays stretch (a hit), spin (a cheer) or celebrate (a level-up). With reduced motion only a celebration shows, in colors. */
+  shine(move: SunMove) {
+    if (move !== 'celebrate' && reducedMotion()) return;
+    this.#rays.play(move);
+  }
+
+  /** What the sun's rays are doing, for the debug hook; null when they only shine. */
+  get sunMove(): SunMove | null {
+    return this.#rays.move;
+  }
+
   /** Sunny at once, for a new game or the title screen. */
   reset() {
     for (const cloud of [...this.#clouds, ...this.#leaving]) this.#destroyCloud(cloud);
+    this.#rays.reset();
     this.#clouds = [];
     this.#leaving.clear();
     this.#dimTween?.remove();
@@ -107,8 +122,9 @@ export class Sky {
     return { x, y, radius: radius * WEATHER.sun.glowScale };
   }
 
-  /** Moves the rain along; call it every frame. `timeMs` is real time. */
+  /** Moves the sun's rays and the rain along; call it every frame. `timeMs` is real time. */
   update(timeMs: number) {
+    this.#rays.draw(timeMs, this.#sunPlace(), this.#dim.share, reducedMotion());
     if (!this.#raining && this.#rain.alpha === 0) return;
     const { rain } = WEATHER;
     const { width } = this.#scene.scale;
