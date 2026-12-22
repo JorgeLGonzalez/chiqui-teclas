@@ -400,8 +400,8 @@ export class PlayScene extends Scene {
   #pop(letter: FallingLetter, points: number) {
     const text = this.#takeText(letter.id);
     if (text === undefined) return;
-    const { playHeight, fontSize } = this.#playLayout();
-    text.setPosition(letter.x * this.scale.width, letter.y * playHeight);
+    const { fallHeight, fontSize } = this.#playLayout();
+    text.setPosition(letter.x * this.scale.width, letter.y * fallHeight);
     this.tweens.add({
       targets: text,
       scale: EFFECTS.popScale,
@@ -422,12 +422,12 @@ export class PlayScene extends Scene {
     const text = this.#takeText(letter.id);
     if (text === undefined) return;
     const { width } = this.scale;
-    const { playHeight, fontSize } = this.#playLayout();
-    const from: Point = { x: letter.x * width, y: letter.y * playHeight };
+    const { fallHeight, fontSize } = this.#playLayout();
+    const from: Point = { x: letter.x * width, y: letter.y * fallHeight };
     text.setPosition(from.x, from.y).setDepth(FANCY_DEPTH);
     this.#points(letter.color, from, fontSize, points);
     const half = fontSize / 2;
-    const box: Box = { left: half, top: half, right: width - half, bottom: playHeight - half };
+    const box: Box = { left: half, top: half, right: width - half, bottom: fallHeight };
     switch (effect) {
       case 'spinBounce':
         this.#drive(text, (t) => spinBounce(t, from, box));
@@ -527,13 +527,13 @@ export class PlayScene extends Scene {
   #burstStars(letter: FallingLetter) {
     const { stars } = REWARDS;
     const { width } = this.scale;
-    const { playHeight, fontSize } = this.#playLayout();
+    const { playHeight, fallHeight, fontSize } = this.#playLayout();
     const outer = fontSize * stars.sizeOfFontSize;
     const outline = Math.max(2, Math.round(outer * stars.outlineOfSize));
     const still = reducedMotion();
     const reach = fontSize * (still ? stars.stillReachOfFontSize : stars.reachOfFontSize);
     const { x, y } = burstCenter(
-      { x: letter.x * width, y: letter.y * playHeight },
+      { x: letter.x * width, y: letter.y * fallHeight },
       reach + outer + outline,
       width,
       playHeight,
@@ -596,13 +596,12 @@ export class PlayScene extends Scene {
     return this.#sky === null ? [corner] : [this.#sky.sunArea(), corner];
   }
 
-  /** Miss: the letter blinks where it landed, at the top of the keyboard hint, then fades. */
+  /** Miss: the letter blinks where it landed, on the grass, then fades. */
   #flash(letter: FallingLetter) {
     const text = this.#takeText(letter.id);
     if (text === undefined) return;
-    const { playHeight, fontSize } = this.#playLayout();
-    // At the bottom of the play area, lifted just enough to show the whole letter above the hint.
-    text.setPosition(letter.x * this.scale.width, playHeight - fontSize / 2);
+    const { fallHeight } = this.#playLayout();
+    text.setPosition(letter.x * this.scale.width, fallHeight);
     this.tweens.chain({
       targets: text,
       tweens: [
@@ -689,12 +688,12 @@ export class PlayScene extends Scene {
     const round = this.#round;
     if (round === null) return;
     const { width } = this.scale;
-    const { playHeight, fontSize } = this.#playLayout();
+    const { fallHeight, fontSize } = this.#playLayout();
     for (const letter of round.letters) {
       const text = this.#texts.get(letter.id);
       if (text === undefined) continue;
       styleText(text, fontSize);
-      text.setPosition(letter.x * width, letter.y * playHeight);
+      text.setPosition(letter.x * width, letter.y * fallHeight);
     }
   }
 }
