@@ -711,5 +711,38 @@ function mariposa(): Plant {
   ]);
 }
 
+/**
+ * A cotorra, Puerto Rico's own green parrot, flying to the right (SPEC:
+ * Rewards, Cheer every 10 hits): a red forehead, a white ring round its eye,
+ * and blue in its wings, which are `up` or down. Both pictures are the same
+ * size, so the game can swap them.
+ */
+function cotorra(up: boolean): Plant {
+  const wing: Point = [2, -56];
+  /** Nothing drawn, only the room both pictures take. */
+  const room: Shape = { svg: '', points: [[-74, -122], [64, 0]] };
+  return picture([0, 0], [
+    { fills: [{ shape: room, fill: 'none' }, { shape: strap([-20, -52], 262, 50, 20), fill: '#2f8f3e' }] },
+    {
+      fills: [
+        { shape: leaf([44, -66], 118, 18, 17), fill: '#f2d6a2' },
+        { shape: ellipse([0, -54], 34, 17), fill: '#4fbf4a' },
+        { shape: circle([34, -66], 16), fill: '#4fbf4a' },
+      ],
+      lines: [
+        { shape: line([[45, -73], [46, -69]]), stroke: '#ef3b36', width: 8 },
+        { shape: line([[36, -68], [36, -68.1]]), stroke: '#ffffff', width: 12 },
+        { shape: line([[37, -68], [37, -68.1]]), stroke: '#1f2a33', width: 7 },
+      ],
+    },
+    {
+      fills: [
+        { shape: leaf(wing, up ? -28 : 208, up ? 62 : 52, 34), fill: '#3f7fe0' },
+        { shape: leaf(wing, up ? -16 : 196, up ? 48 : 40, 34), fill: '#3aa845' },
+      ],
+    },
+  ]);
+}
+
 /** Every picture `npm run garden` writes, by file name. */
-export const PICTURES = { ...PLANTS, ...COQUI, mariposa } as const;
+export const PICTURES = { ...PLANTS, ...COQUI, mariposa, cotorraUp: () => cotorra(true), cotorraDown: () => cotorra(false) } as const;

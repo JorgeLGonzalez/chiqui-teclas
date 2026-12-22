@@ -8,6 +8,7 @@
  * passed in, so the same seed and the same key presses at the same steps
  * replay the same game.
  */
+import { cheerShow, type CheerShow } from './cheerShows';
 import { IDLE, LEVEL_UP, LOOK, type Mode } from '../config';
 import { difficulty, letterFallSpeed } from './difficulty';
 import { helpAfterHit, helpAfterMiss, isLit, lightLine, NO_HELP, type HintHelp } from './hint';
@@ -77,7 +78,7 @@ export type RoundEvent =
    * its phrase, the game's hit count, and the letter caught, for the stars.
    * It comes after the hit, and after the hit's level-up if there was one.
    */
-  | { readonly type: 'cheer'; readonly phrase: CheerPhrase; readonly hits: number; readonly letter: FallingLetter }
+  | { readonly type: 'cheer'; readonly phrase: CheerPhrase; readonly hits: number; readonly show: CheerShow | null; readonly letter: FallingLetter }
   | { readonly type: 'gameOver'; readonly mode: Mode; readonly score: number }
   /**
    * Key mashing was noticed and a calm down started (SPEC: Mechanics, Key
@@ -358,7 +359,8 @@ export class Round {
       this.#celebrateUntil = this.#clock + LEVEL_UP.celebrationSeconds;
     }
     if (reward.cheer !== null) {
-      events.push({ type: 'cheer', phrase: reward.cheer, hits: reward.rewards.hits, letter });
+      const show = cheerShow(this.#progress.hitsTowardLevel);
+      events.push({ type: 'cheer', phrase: reward.cheer, hits: reward.rewards.hits, show, letter });
     }
     const cloudsBefore = this.#weather.clouds;
     this.#changeWeather(weatherAfterHit(this.mode, this.#weather), events);

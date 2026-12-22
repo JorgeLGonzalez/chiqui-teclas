@@ -15,6 +15,11 @@ export function plantsAt(level: number): readonly GardenPlant[] {
   return GARDEN.plants.slice(0, level);
 }
 
+/** A plant's place in the full garden, counted from the left, so neighbors can be told apart. */
+export function plantOrder(plant: GardenPlant): number {
+  return GARDEN.plants.filter((other) => other.x < plant.x).length;
+}
+
 /** Where the garden goes, in the same units as the sizes it was given. */
 export interface GardenLayout {
   /** The band's height: plants are sized from it. */

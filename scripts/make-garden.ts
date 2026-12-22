@@ -1,6 +1,6 @@
 /**
  * Writes the garden's plants and the coquí to `public/garden/` (`npm run garden`).
- * The plants, the coquí and the butterfly are drawn in `garden.ts`.
+ * The plants, the coquí, the butterfly and the parrot are drawn in `garden.ts`.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

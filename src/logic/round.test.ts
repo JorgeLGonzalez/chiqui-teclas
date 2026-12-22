@@ -351,6 +351,7 @@ describe('Round', () => {
       const last = events.filter((e) => e.type === 'hit').at(-1);
       expect(last).toMatchObject({ score: LEVEL_UP.hitsPerLevel, towardLevel: 0 });
       expect(events.flatMap((e) => (e.type === 'cheer' ? [e.hits] : []))).toEqual([10, 20, 30, 40, 50]);
+      expect(events.flatMap((e) => (e.type === 'cheer' ? [e.show] : []))).toEqual([null, 'rainbow', 'parrots', 'dance', null]);
     });
 
     it('doesn’t change which letters fall: the rewards draw from their own stream', () => {
