@@ -1,14 +1,16 @@
-import { Scene, Sound, type GameObjects, type Tweens } from 'phaser';
+import { Scene, Sound, type GameObjects, type Time, type Tweens } from 'phaser';
 import { runningGate, type SoundGate } from '../../audio/soundGate';
-import { CLOCK, EFFECTS, LOOK, REWARDS, SOUND_EFFECTS, type SoundCue } from '../../config';
+import { CLOCK, EFFECTS, LOOK, MASHING, PLAYGROUND, REWARDS, SOUND_EFFECTS, WEATHER, type SoundCue } from '../../config';
 import type { DebuggableScene, SceneLink } from '../../debug/sceneLink';
+import { cheerShow, type CheerShow } from '../../logic/cheerShows';
 import { normalizeKey } from '../../logic/input';
 import { pointsText } from '../../logic/scoring';
 import { playLayout, type PlayLayout } from '../../logic/layout';
-import type { Letter } from '../../logic/letters';
+import { ALL_LETTERS, type Letter } from '../../logic/letters';
+import type { ScenePlayback } from '../../logic/playback';
 import { balloon, butterflyLetter, fireworksLetter, fireworksSpark, jelly, snackLetter, spinBounce, type Box, type Pose } from '../../logic/fancyMotion';
 import { createRandom } from '../../logic/random';
-import { rewardsRandom, type FancyEffect } from '../../logic/rewards';
+import { CHEER_PHRASES, rewardsRandom, type FancyEffect } from '../../logic/rewards';
 import { burstCenter, type KeepOut, type Point } from '../../logic/starBurst';
 import { Round, type FallingLetter, type RoundEvent } from '../../logic/round';
 import { SUNNY } from '../../logic/weather';
@@ -109,6 +111,11 @@ export class PlayScene extends Scene {
   /** The cheers' rainbow and parrots; null before `create()`. */
   #shows: CheerShows | null = null;
 
+  /** The playground's level, clouds and letters so far. */
+  #playground = { level: 1, clouds: 0, letters: 0 };
+  /** The playground's letters and sounds still to come. */
+  readonly #waiting = new Set<Time.TimerEvent>();
+
   /** Stops listening to the bus. */
   readonly #stopBus: () => void;
 
@@ -135,6 +142,7 @@ export class PlayScene extends Scene {
       bus.on('quit', () => this.#quit()),
       // Tap mode: a tapped key is that letter's key press (SPEC: Input, Tap mode).
       bus.on('keyTapped', ({ key }) => this.#type(key)),
+      bus.on('playback', (play) => this.#playback(play)),
     ];
     this.#stopBus = () => {
       for (const stop of stops) stop();
@@ -205,7 +213,7 @@ export class PlayScene extends Scene {
     this.#sky?.update(time);
     this.#garden?.update(time);
     const round = this.#round;
-    if (round === null || round.over || this.#paused || this.#clockHeld || this.#retired) {
+    if (round === null || round.over || this.#paused || this.#clockHeld || this.#retired || this.#setup?.playground === true) {
       return;
     }
     // Phaser's loop already stops while the tab is hidden; the cap keeps the
@@ -270,6 +278,7 @@ export class PlayScene extends Scene {
   }
 
   #start(setup: GameSetup) {
+    this.#endPlayback(setup.startLevel);
     this.#clearTexts();
     this.#sky?.reset();
     this.#setup = setup;
@@ -298,11 +307,127 @@ export class PlayScene extends Scene {
   #type(letter: Letter): boolean {
     const round = this.#round;
     // Before `create()` (a tap can't come then, but the bus is heard) there's nothing to draw with.
-    if (round === null || round.over || this.#paused || this.#retired || this.#cleanUp === null) {
+    if (round === null || round.over || this.#paused || this.#retired || this.#cleanUp === null || this.#setup?.playground === true) {
       return false;
     }
     this.#handle(round.type(letter));
     return true;
+  }
+
+  /**
+   * The playground plays something back (SPEC: Built for AI agents,
+   * Playground): it makes the round's events for it and handles them as a
+   * game's, so it looks and sounds just as it does in one.
+   */
+  #playback(play: ScenePlayback) {
+    if (this.#round === null || this.#cleanUp === null || this.#setup?.playground !== true) return;
+    const now = this.#playground;
+    switch (play.kind) {
+      case 'hit':
+        this.#catchSoon((letter) => [this.#playbackHit(letter, play.fancy)]);
+        break;
+      case 'cheer':
+        this.#catchSoon((letter) => [this.#playbackHit(letter, null), this.#playbackCheer(letter, cheerShow(play.at))]);
+        break;
+      case 'levelUp':
+        this.#catchSoon((letter) => {
+          // Past the last plant and back to the first, so each one has a plant to grow.
+          now.level = now.level >= PLAYGROUND.mostLevel ? 2 : now.level + 1;
+          return [
+            this.#playbackHit(letter, null),
+            { type: 'levelUp', mode: 'relaxed', level: now.level, show: play.show },
+            this.#playbackCheer(letter, null),
+          ];
+        });
+        break;
+      case 'sound':
+        this.#later(PLAYGROUND.soundAfterMs, () => this.#play(play.cue));
+        break;
+      case 'miss':
+        this.#catchSoon((letter) => [{ type: 'miss', letter, lives: null, level: now.level }]);
+        break;
+      case 'wrongKey':
+        this.#handle([{ type: 'wrongKey', key: 'X' }]);
+        break;
+      case 'calmDown':
+        this.#handle([{ type: 'calmDown' }]);
+        this.#later(MASHING.calmDownSeconds * 1000, () => this.#handle([{ type: 'calmOver' }]));
+        break;
+      case 'grow':
+        now.level = now.level >= PLAYGROUND.mostLevel ? 1 : now.level + 1;
+        this.#garden?.show(now.level);
+        break;
+      case 'wilt':
+        now.level = Math.max(1, now.level - 1);
+        this.#garden?.show(now.level);
+        break;
+      case 'cloud':
+        this.#playbackWeather(Math.min(now.clouds + 1, WEATHER.darkestAtClouds), false);
+        break;
+      case 'rain':
+        this.#playbackWeather(WEATHER.darkestAtClouds, true);
+        break;
+      case 'sunny':
+        this.#playbackWeather(0, false);
+        break;
+      case 'gameOver':
+        this.#handle([{ type: 'gameOver', mode: 'challenge', score: PLAYGROUND.gameOverScore }]);
+        break;
+      case 'idle':
+        this.#handle([{ type: 'idle', lives: null }]);
+        break;
+    }
+  }
+
+  /** Shows a letter, then a moment later catches it (or drops it) with these events. */
+  #catchSoon(events: (letter: FallingLetter) => readonly RoundEvent[]) {
+    const count = this.#playground.letters++;
+    const { letterAcross, letterDown, catchAfterMs } = PLAYGROUND;
+    const letter: FallingLetter = {
+      // Never a round's: those count up from 0.
+      id: -1 - count,
+      letter: ALL_LETTERS[count % ALL_LETTERS.length] ?? 'A',
+      x: letterAcross[count % letterAcross.length] ?? 0.5,
+      y: letterDown,
+      speed: 0,
+      color: LOOK.letterColors[count % LOOK.letterColors.length] ?? LOOK.letterColors[0],
+    };
+    this.#handle([{ type: 'spawned', letter }]);
+    const { fallHeight, fontSize } = this.#playLayout();
+    const text = this.#texts.get(letter.id);
+    if (text !== undefined) {
+      styleText(text, fontSize);
+      text.setPosition(letter.x * this.scale.width, letter.y * fallHeight);
+    }
+    this.#later(catchAfterMs, () => this.#handle(events(letter)));
+  }
+
+  #later(ms: number, run: () => void) {
+    const timer = this.time.delayedCall(ms, () => {
+      this.#waiting.delete(timer);
+      run();
+    });
+    this.#waiting.add(timer);
+  }
+
+  #playbackHit(letter: FallingLetter, fancy: FancyEffect | null): RoundEvent {
+    return { type: 'hit', letter, score: this.#playground.letters, points: 1, towardLevel: 0, fancy };
+  }
+
+  #playbackCheer(letter: FallingLetter, show: CheerShow | null): RoundEvent {
+    const { letters } = this.#playground;
+    return { type: 'cheer', phrase: CHEER_PHRASES[letters % CHEER_PHRASES.length] ?? 'great', hits: letters, show, letter };
+  }
+
+  #playbackWeather(clouds: number, raining: boolean) {
+    this.#playground.clouds = clouds;
+    this.#handle([{ type: 'weather', clouds, raining }]);
+  }
+
+  #endPlayback(level: number) {
+    for (const timer of this.#waiting) timer.remove();
+    this.#waiting.clear();
+    this.#playground = { level, clouds: 0, letters: this.#playground.letters };
   }
 
   /** Draws the round's events and passes them on to the bus. */
@@ -683,6 +808,7 @@ export class PlayScene extends Scene {
 
   /** Ends the round with no game over, as when a parent goes back to Title. */
   #quit() {
+    this.#endPlayback(1);
     this.#clearTexts();
     this.#sky?.reset();
     this.#garden?.reset();

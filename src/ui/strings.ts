@@ -6,6 +6,7 @@
  */
 import { CELEBRATION } from '../config.ts';
 import type { Language } from '../logic/letterNames';
+import type { PlaybackGroup, PlaybackId } from '../logic/playback';
 import type { CheerPhrase } from '../logic/rewards';
 import type { StickerName } from '../logic/stickers';
 
@@ -275,6 +276,132 @@ const en: Strings = {
 };
 
 export const STRINGS: Readonly<Record<Language, Strings>> = { es, en };
+
+/** The playground's own words (SPEC: Built for AI agents, Playground): a name for everything it plays back. */
+export interface PlaygroundStrings {
+  readonly title: string;
+  /** Setup's link to it. */
+  readonly open: string;
+  readonly leave: string;
+  readonly all: string;
+  readonly stop: string;
+  readonly reducedMotion: string;
+  readonly groups: Readonly<Record<PlaybackGroup, string>>;
+  readonly items: Readonly<Record<PlaybackId, string>>;
+}
+
+export const PLAYGROUND_STRINGS: Readonly<Record<Language, PlaygroundStrings>> = {
+  es: {
+    title: 'Ver los premios',
+    open: 'Ver todos los premios y sonidos',
+    leave: 'Volver al juego',
+    all: 'Todos',
+    stop: 'Parar',
+    reducedMotion: 'Este aparato pide menos movimiento, así que faltan casi todas las animaciones.',
+    groups: {
+      letters: 'Letras',
+      cheers: 'Cada 10',
+      levels: 'Niveles',
+      garden: 'Jardín y cielo',
+      screens: 'Pantallas',
+      sounds: 'Sonidos',
+    },
+    items: {
+      hit: 'Acierto',
+      'fancy-spinBounce': 'Gira y rebota',
+      'fancy-balloon': 'Globo',
+      'fancy-fireworks': 'Fuegos artificiales',
+      'fancy-jelly': 'Gelatina',
+      'fancy-butterfly': 'Mariposa',
+      'fancy-snack': 'Merienda del coquí',
+      miss: 'Se cae',
+      wrongKey: 'Otra tecla',
+      calmDown: '¡Despacio!',
+      'cheer-10': '10: gira el sol',
+      'cheer-20': '20: arcoíris',
+      'cheer-30': '30: cotorras',
+      'cheer-40': '40: baila el jardín',
+      'levelUp-flowers': 'Flores',
+      'levelUp-fireworks': 'Fuegos artificiales',
+      'levelUp-choir': 'Coro de coquíes',
+      'levelUp-kites': 'Chiringas',
+      'levelUp-parranda': 'Parranda',
+      grow: 'Crece una planta',
+      wilt: 'Se va una planta',
+      cloud: 'Una nube más',
+      rain: 'Lluvia',
+      sunny: 'Sale el sol',
+      sticker: 'Calcomanía nueva',
+      gameOver: 'Fin del juego',
+      pause: 'Pausa',
+      idle: '¿Sigues ahí?',
+      'sound-pop': 'Acierto',
+      'sound-bonk': 'Se cae',
+      'sound-boop': 'Otra tecla',
+      'sound-jingle': 'Nivel nuevo',
+      'sound-coqui': 'Coquí',
+      'sound-choir': 'Coro de coquíes',
+      'sound-parranda': 'Parranda',
+      'sound-gameOver': 'Fin del juego',
+      'sound-whoop': '¡Despacio!',
+    },
+  },
+  en: {
+    title: 'See the rewards',
+    open: 'See all the rewards and sounds',
+    leave: 'Back to the game',
+    all: 'All',
+    stop: 'Stop',
+    reducedMotion: 'This device asks for less motion, so most of the animations are left out.',
+    groups: {
+      letters: 'Letters',
+      cheers: 'Every 10',
+      levels: 'Levels',
+      garden: 'Garden and sky',
+      screens: 'Screens',
+      sounds: 'Sounds',
+    },
+    items: {
+      hit: 'Hit',
+      'fancy-spinBounce': 'Spin and bounce',
+      'fancy-balloon': 'Balloon',
+      'fancy-fireworks': 'Fireworks',
+      'fancy-jelly': 'Jelly',
+      'fancy-butterfly': 'Butterfly',
+      'fancy-snack': 'Coquí’s snack',
+      miss: 'Miss',
+      wrongKey: 'Wrong key',
+      calmDown: 'Slow down!',
+      'cheer-10': '10: sun spins',
+      'cheer-20': '20: rainbow',
+      'cheer-30': '30: parrots',
+      'cheer-40': '40: garden dances',
+      'levelUp-flowers': 'Flowers',
+      'levelUp-fireworks': 'Fireworks',
+      'levelUp-choir': 'Coquí choir',
+      'levelUp-kites': 'Kites',
+      'levelUp-parranda': 'Parranda',
+      grow: 'Grow a plant',
+      wilt: 'Lose a plant',
+      cloud: 'One more cloud',
+      rain: 'Rain',
+      sunny: 'Sun comes out',
+      sticker: 'New sticker',
+      gameOver: 'Game over',
+      pause: 'Pause',
+      idle: 'Are you there?',
+      'sound-pop': 'Hit',
+      'sound-bonk': 'Miss',
+      'sound-boop': 'Wrong key',
+      'sound-jingle': 'Level up',
+      'sound-coqui': 'Coquí',
+      'sound-choir': 'Coquí choir',
+      'sound-parranda': 'Parranda',
+      'sound-gameOver': 'Game over',
+      'sound-whoop': 'Slow down!',
+    },
+  },
+};
 
 /** Each cheer phrase's key in the string table. */
 export const CHEER_KEYS: Readonly<Record<CheerPhrase, StringKey>> = {

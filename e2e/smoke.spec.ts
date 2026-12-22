@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type {} from '../src/debug/hook';
-import { cheerText, LANGUAGE_NAMES, STRINGS } from '../src/ui/strings';
+import { PLAYBACK, type PlaybackGroup } from '../src/logic/playback';
+import { cheerText, LANGUAGE_NAMES, PLAYGROUND_STRINGS, STRINGS } from '../src/ui/strings';
 
 // One seeded game in Reto, and a walk through the screens in both languages,
 // read and driven through the ?debug=1 hook and the page's text, never from
@@ -858,6 +859,57 @@ test('key mashing brings a calm down: keys do nothing during it, and work again 
   expect(over.after).toContain('hit');
   await expect(page.locator('.keyboard-hint[data-calm]')).toHaveCount(0);
   await expect.poll(() => session(page)).toMatchObject({ score: 1, calmDowns: 1 });
+});
+
+test('the playground plays back everything on its menu, and saves nothing', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('chiqui-teclas:settings', JSON.stringify({ sound: false }));
+    localStorage.setItem('chiqui-teclas:stickers', JSON.stringify({ sol: 1 }));
+  });
+  await page.goto('?playground=1&debug=1');
+  await waitForScene(page);
+  const saved = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+  const before = await saved();
+  const strings = PLAYGROUND_STRINGS.es;
+  const tab = (group: PlaybackGroup) => page.getByRole('button', { name: strings.groups[group], exact: true }).click();
+  const tap = (item: string) => page.locator(`[data-item="${item}"]`).click();
+
+  // A few by what the scene says it's showing.
+  await tab('levels');
+  await tap('levelUp-parranda');
+  await expect.poll(() => page.evaluate(() => window.__chiqui?.levelUpShow())).toBe('parranda');
+  await tap('levelUp-fireworks');
+  await expect.poll(() => page.evaluate(() => window.__chiqui?.levelUpShow())).toBe('fireworks');
+  await tab('cheers');
+  await tap('cheer-20');
+  await expect.poll(() => page.evaluate(() => window.__chiqui?.cheerShow())).toBe('rainbow');
+  await tab('garden');
+  await tap('rain');
+  expect(await page.evaluate(() => window.__chiqui?.events(5).some((e) => e.name === 'weather' && e.payload.raining))).toBe(true);
+
+  // Then all of the letters, garden and sounds: none breaks the page, and every sound plays.
+  for (const group of ['letters', 'garden', 'sounds'] as const) {
+    await tab(group);
+    for (const { id } of PLAYBACK[group]) await tap(id);
+  }
+  const cues = PLAYBACK.sounds.map((item) => item.id.replace('sound-', ''));
+  await expect
+    .poll(() => page.evaluate(() => window.__chiqui?.events(200).flatMap((e) => (e.name === 'sound' ? [e.payload.cue] : []))))
+    .toEqual(expect.arrayContaining(cues));
+
+  // The screens come up over the menu, and go back to it.
+  await tab('screens');
+  await tap('gameOver');
+  await expect(page.getByTestId('new-stickers').locator('img')).toHaveCount(9);
+  await page.getByRole('button', { name: STRINGS.es.playAgain }).click();
+  await tap('idle');
+  await page.getByTestId('idle-pause').click();
+  await expect(page.getByTestId('idle-pause')).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+  expect(await saved()).toBe(before);
 });
 
 test('nobody playing: 20 seconds with no key brings "¿Sigues ahí?", asked by the voice; Space or a tap goes on', async ({

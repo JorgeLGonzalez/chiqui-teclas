@@ -982,3 +982,86 @@
   font-size: 48px;
   font-weight: 700;
 }
+
+/*
+ * The playground (SPEC: Built for AI agents, Playground): its menu sits where
+ * the keyboard goes, below the play area, and scrolls when it has more than fits.
+ * It has no background: the canvas draws the soil under it, and Chromium left
+ * out the strip of canvas above an opaque one.
+ */
+.playground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  min-height: 170px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow-y: auto;
+  pointer-events: auto;
+}
+
+.playground p {
+  margin: 0;
+  color: #ffffff;
+}
+
+.playground-tabs,
+.playground-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.playground button,
+.playground-tabs a {
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 2px solid #5b3a26;
+  border-radius: 12px;
+  background: #f3e3c3;
+  color: #1f3a5f;
+  font-size: 17px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
+.playground-tabs button {
+  border-radius: 999px;
+  border-color: #f3e3c3;
+  background: transparent;
+  color: #ffffff;
+}
+
+.playground-tabs button[aria-pressed='true'] {
+  background: #ffd23f;
+  color: #1f3a5f;
+}
+
+.playground-tabs a {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  margin-left: auto;
+  background: #ffffff;
+  text-decoration: none;
+}
+
+.playground .playground-all {
+  background: #ffffff;
+}
+
+.playground-items button[data-playing] {
+  background: #ffd23f;
+}
+
+.playground-link {
+  align-self: center;
+  color: #1f3a5f;
+  font-size: 18px;
+  text-align: center;
+}

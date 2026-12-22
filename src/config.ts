@@ -889,6 +889,27 @@ export const RUN = {
   fastestSpeed: 50,
 } as const;
 
+/** The playground, `?playground=1` (SPEC: Built for AI agents, Playground). */
+export const PLAYGROUND = {
+  /** The garden's level when it opens: room to grow and to lose a few. */
+  startLevel: 5,
+  /** Growing past this level goes back to 1, so there's always a plant to see grow. */
+  mostLevel: 8,
+  /** A letter shows this long before it's caught, and a sound waits this long for the tap to unlock the audio. */
+  catchAfterMs: 450,
+  soundAfterMs: 120,
+  /** Where the letter is, as fractions of the play area, taking turns across. */
+  letterAcross: [0.3, 0.62, 0.45],
+  letterDown: 0.42,
+  /** When a group plays in turn: how long a short one takes, a cheer, and the rest after a long one. */
+  shortMs: 1600,
+  cheerMs: 4600,
+  gapMs: 600,
+  /** Game over shows this many stickers, and this score. */
+  gameOverStickers: 9,
+  gameOverScore: 785,
+} as const;
+
 /** The `?debug=1` hook (SPEC: Built for AI agents, Debug hook and Event log). */
 export const DEBUG = {
   /** Bus events the hook keeps for `events(n)`; older ones are dropped. */
