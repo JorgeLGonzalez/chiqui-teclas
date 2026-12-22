@@ -579,7 +579,10 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
     let lastSeq = c.events(1).at(-1)?.seq ?? 0;
     const events: ReturnType<typeof c.events> = [];
     const coquiAtCheers: (string | null)[] = [];
+    const towardAtScore: Record<number, number> = {};
     const collect = () => {
+      const { score, towardLevel } = c.state().session;
+      towardAtScore[score] = towardLevel;
       const fresh = c.events(200).filter((e) => e.seq > lastSeq);
       events.push(...fresh);
       lastSeq = fresh.at(-1)?.seq ?? lastSeq;
@@ -594,10 +597,16 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
         collect();
       }
     }
-    return { events, session: c.state().session, coquiAtCheers };
+    return { events, session: c.state().session, coquiAtCheers, towardAtScore };
   });
 
-  expect(played.session).toMatchObject({ status: 'playing', score: 50, level: 2 });
+  expect(played.session).toMatchObject({ status: 'playing', score: 50, level: 2, towardLevel: 0 });
+  // The progress bar's count: one more each hit, back to 0 at the level-up.
+  expect([1, 9, 10, 13, 49, 50].map((score) => played.towardAtScore[score])).toEqual([1, 9, 10, 13, 49, 0]);
+  // The bar shows full through the celebration, then empties for level 2.
+  const bar = page.getByRole('progressbar', { name: STRINGS.es.toNextLevel });
+  await expect(bar).toHaveAttribute('aria-valuenow', '50');
+  await expect(bar.locator('.progress-segment[data-done]')).toHaveCount(5);
   // The coquí sings at every cheer.
   expect(played.coquiAtCheers).toEqual(Array.from({ length: 5 }, () => 'coquiSings'));
   const cheers = played.events.filter((e) => e.name === 'cheer');
@@ -622,6 +631,8 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
   const banner = page.locator('.cheer-banner');
   await expect(banner).toContainText('¡Nivel 2!');
   expect(await banner.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+  // After the celebration the bar empties for level 2.
+  await expect(bar).toHaveAttribute('aria-valuenow', '0', { timeout: 6000 });
 
   // The celebration: the letters hold and keys do nothing for 2.5 seconds of game time, then it's over.
   const celebration = await page.evaluate(() => {

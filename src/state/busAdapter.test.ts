@@ -15,7 +15,7 @@ function setUp() {
 describe('bus adapter', () => {
   it('copies a hit’s score', () => {
     const { bus, store } = setUp();
-    bus.emit('hit', { letter: 'A', score: 1 });
+    bus.emit('hit', { letter: 'A', score: 1, towardLevel: 0 });
     expect(store.getState().session.score).toBe(1);
   });
 
@@ -76,7 +76,7 @@ describe('bus adapter', () => {
   it('stops forwarding once disconnected', () => {
     const { bus, store, disconnect } = setUp();
     disconnect();
-    bus.emit('hit', { letter: 'A', score: 1 });
+    bus.emit('hit', { letter: 'A', score: 1, towardLevel: 0 });
     expect(store.getState().session.score).toBe(0);
   });
 });

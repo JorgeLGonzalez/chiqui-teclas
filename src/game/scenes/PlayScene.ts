@@ -308,7 +308,7 @@ export class PlayScene extends Scene {
           }
           this.#play('pop');
           this.#garden?.coqui.hop();
-          this.#bus.emit('hit', { letter: event.letter.letter, score: event.score });
+          this.#bus.emit('hit', { letter: event.letter.letter, score: event.score, towardLevel: event.towardLevel });
           if (fancy !== null) this.#bus.emit('fancyHit', { effect: fancy });
           break;
         }

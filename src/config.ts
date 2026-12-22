@@ -102,6 +102,16 @@ export const LEVEL_UP = {
  * real time. The letters hold for `LEVEL_UP.celebrationSeconds` of game time
  * meanwhile. Not in the spec's numbers; tunable.
  */
+/**
+ * The progress bar toward the next level (SPEC: Rewards, Progress bar): a
+ * segment for each cheer, `LEVEL_UP.hitsPerLevel / REWARDS.hitsPerCheer` in
+ * all. After a level-up it shows full for `fullMs`, through the celebration,
+ * then empties. Its size is in `screens.css`, with the rest of the HUD.
+ */
+export const PROGRESS_BAR = {
+  fullMs: 2500,
+} as const;
+
 export const CELEBRATION = {
   /** How long the "¡Nivel N!" banner shows, and the coquí sings. */
   ms: 2500,
@@ -445,7 +455,7 @@ export const GARDEN = {
  * spec; tunable.
  */
 export const REWARDS = {
-  /** Every this many hits of a game is a cheer. */
+  /** Every this many hits toward the next level is a cheer, and a segment of the progress bar. */
   hitsPerCheer: 10,
   /** The banner shows for this long in all, popping in over `bannerInMs` and fading out over the last `bannerFadeMs`. */
   bannerMs: 1500,

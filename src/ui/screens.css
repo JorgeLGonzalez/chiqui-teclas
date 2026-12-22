@@ -288,6 +288,59 @@
   opacity: 0.9;
 }
 
+/*
+ * The progress bar toward the next level (SPEC: Rewards, Progress bar): five
+ * segments of 10 hits, each filling a tenth at a time in gold, under the
+ * level. A completed segment pops; after a level-up the whole bar glows full
+ * through the celebration, then empties.
+ */
+.progress-bar {
+  display: flex;
+  gap: 0.12em;
+  margin: 0.08em 0 0.04em;
+}
+
+.progress-segment {
+  position: relative;
+  width: 0.9em;
+  height: 0.34em;
+  overflow: hidden;
+  border: 0.05em solid rgb(255 255 255 / 85%);
+  border-radius: 0.2em;
+  background: rgb(255 255 255 / 22%);
+}
+
+.progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #ffd23f;
+  transition: width 180ms ease-out;
+}
+
+.progress-segment[data-done] {
+  border-color: #ffe680;
+  animation: segment-pop 320ms ease-out;
+}
+
+.progress-bar[data-full] .progress-segment {
+  box-shadow: 0 0 0.25em #ffd23f;
+}
+
+@keyframes segment-pop {
+  50% {
+    transform: scale(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill {
+    transition: none;
+  }
+  .progress-segment[data-done] {
+    animation: none;
+  }
+}
+
 /* Tap mode's pause button, since there's no Esc to press: top right, where Title's gear is. */
 .pause-button {
   right: 16px;

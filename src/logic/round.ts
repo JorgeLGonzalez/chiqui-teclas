@@ -16,7 +16,7 @@ import { matchLetter } from './input';
 import type { Letter } from './letters';
 import { calming, keyPressed, NOT_MASHING, timePassed, type Mashing } from './mashing';
 import type { Random } from './random';
-import { rewardAfterHit, startRewards, type CheerPhrase, type FancyEffect, type Rewards } from './rewards';
+import { isCheerHit, rewardAfterHit, startRewards, type CheerPhrase, type FancyEffect, type Rewards } from './rewards';
 import { scoreHit, scoreMiss, startProgress, type Progress } from './scoring';
 import { nextLetter, pickColor, pickSpot } from './spawning';
 import { sameView, startWeather, weatherAfterHit, weatherAfterMiss, type Weather, type WeatherView } from './weather';
@@ -49,6 +49,8 @@ export type RoundEvent =
       readonly type: 'hit';
       readonly letter: FallingLetter;
       readonly score: number;
+      /** Hits toward the next level after this one; 0 on the hit that levels up (SPEC: Rewards, Progress bar). */
+      readonly towardLevel: number;
       /** Its fancy effect, about 1 hit in 8 (SPEC: Rewards, Fancy hits), otherwise null. */
       readonly fancy: FancyEffect | null;
     }
@@ -328,9 +330,21 @@ export class Round {
     const result = scoreHit(this.#progress);
     this.#progress = result.progress;
     this.#help = helpAfterHit(this.#help);
-    const reward = rewardAfterHit(this.#rewards, this.#rewardsRandom);
+    const reward = rewardAfterHit(
+      this.#rewards,
+      this.#rewardsRandom,
+      isCheerHit(this.#progress.hitsTowardLevel, result.leveledUp),
+    );
     this.#rewards = reward.rewards;
-    const events: RoundEvent[] = [{ type: 'hit', letter, score: this.#progress.score, fancy: reward.fancy }];
+    const events: RoundEvent[] = [
+      {
+        type: 'hit',
+        letter,
+        score: this.#progress.score,
+        towardLevel: this.#progress.hitsTowardLevel,
+        fancy: reward.fancy,
+      },
+    ];
     if (result.leveledUp) {
       events.push({ type: 'levelUp', mode: this.mode, level: this.#progress.level });
       this.#celebrateUntil = this.#clock + LEVEL_UP.celebrationSeconds;

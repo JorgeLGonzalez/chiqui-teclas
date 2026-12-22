@@ -41,6 +41,11 @@ export interface SessionState {
   /** Lives left, or null in a mode without lives. */
   readonly lives: number | null;
   readonly level: number;
+  /**
+   * Hits toward the next level, which the progress bar shows (SPEC: Rewards,
+   * Progress bar). It starts over at a level-up and at a level drop.
+   */
+  readonly towardLevel: number;
   /** Letters that reached the bottom this game. */
   readonly misses: number;
   /** Letter keys this game that matched nothing on screen. They cost nothing. */
@@ -68,6 +73,8 @@ export interface HitPayload {
   readonly letter: Letter;
   /** The score after the hit. */
   readonly score: number;
+  /** Hits toward the next level after the hit; 0 on the hit that levels up. */
+  readonly towardLevel: number;
 }
 
 export interface MissPayload {
@@ -112,6 +119,7 @@ function fresh(mode: Mode, startLevel = 1): SessionState {
     score,
     lives,
     level,
+    towardLevel: 0,
     misses: 0,
     wrongKeys: 0,
     calmDowns: 0,
@@ -145,11 +153,16 @@ export const sessionSlice = createSlice({
     hit(state, action: PayloadAction<HitPayload>) {
       if (state.status === 'playing') {
         state.score = action.payload.score;
+        state.towardLevel = action.payload.towardLevel;
         state.run += 1;
       }
     },
     missed(state, action: PayloadAction<MissPayload>) {
       if (state.status === 'playing') {
+        if (action.payload.level < state.level) {
+          // A level drop (Relajado): the count toward the next level starts over, as in the round.
+          state.towardLevel = 0;
+        }
         state.lives = action.payload.lives;
         state.level = action.payload.level;
         state.misses += 1;
@@ -176,6 +189,7 @@ export const sessionSlice = createSlice({
     leveledUp(state, action: PayloadAction<LevelUpPayload>) {
       if (state.status === 'playing') {
         state.level = action.payload.level;
+        state.towardLevel = 0;
       }
     },
     /** Paused by the player or the page: Esc, the pause button, a hidden tab or a window that loses focus. */

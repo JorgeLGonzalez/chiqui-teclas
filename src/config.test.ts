@@ -141,7 +141,7 @@ describe('config matches the weather in SPEC.md', () => {
 describe('config matches the cheer in SPEC.md', () => {
   it('cheers on the spec’s every nth hit', () => {
     const cheer = section('Cheer every 10 hits');
-    expect(REWARDS.hitsPerCheer).toBe(capture(/On every (\d+)th hit of a game/, cheer));
+    expect(REWARDS.hitsPerCheer).toBe(capture(/On every (\d+)th hit toward the next level/, cheer));
     expect(REWARDS.hitsPerCheer).toBe(capture(/^\n### Cheer every (\d+) hits/, cheer));
   });
 

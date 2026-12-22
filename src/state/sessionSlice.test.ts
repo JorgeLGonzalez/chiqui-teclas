@@ -34,6 +34,7 @@ describe('session slice', () => {
       score: 0,
       lives: null,
       level: 1,
+      towardLevel: 0,
       misses: 0,
       wrongKeys: 0,
       calmDowns: 0,
@@ -54,6 +55,7 @@ describe('session slice', () => {
         score: 0,
         lives: MODES.challenge.lives,
         level: 1,
+        towardLevel: 0,
         misses: 0,
         wrongKeys: 0,
         calmDowns: 0,
@@ -81,7 +83,7 @@ describe('session slice', () => {
     });
 
     it('does nothing while a game is playing or paused', () => {
-      const scored = reduce(playing(), hit({ letter: 'A', score: 3 }));
+      const scored = reduce(playing(), hit({ letter: 'A', score: 3, towardLevel: 0 }));
       expect(reduce(scored, started('relaxed'))).toBe(scored);
       const onHold = reduce(scored, paused());
       expect(reduce(onHold, started('relaxed'))).toBe(onHold);
@@ -90,23 +92,23 @@ describe('session slice', () => {
 
   describe('hit', () => {
     it('takes the score from the scene', () => {
-      expect(reduce(playing(), hit({ letter: 'A', score: 1 })).score).toBe(1);
+      expect(reduce(playing(), hit({ letter: 'A', score: 1, towardLevel: 0 })).score).toBe(1);
     });
 
     it('counts the run of hits since the last miss, which a wrong key doesn’t break', () => {
-      let state = reduce(playing('relaxed'), hit({ letter: 'A', score: 1 }));
+      let state = reduce(playing('relaxed'), hit({ letter: 'A', score: 1, towardLevel: 0 }));
       state = reduce(state, wrongKey());
-      state = reduce(state, hit({ letter: 'E', score: 2 }));
+      state = reduce(state, hit({ letter: 'E', score: 2, towardLevel: 0 }));
       expect(state.run).toBe(2);
       state = reduce(state, missed({ lives: null, level: 1 }));
       expect(state.run).toBe(0);
-      expect(reduce(state, hit({ letter: 'I', score: 3 })).run).toBe(1);
+      expect(reduce(state, hit({ letter: 'I', score: 3, towardLevel: 0 })).run).toBe(1);
     });
 
     it('does nothing unless playing', () => {
-      expect(reduce(idle, hit({ letter: 'A', score: 1 }))).toBe(idle);
+      expect(reduce(idle, hit({ letter: 'A', score: 1, towardLevel: 0 }))).toBe(idle);
       const onHold = reduce(playing(), paused());
-      expect(reduce(onHold, hit({ letter: 'A', score: 1 }))).toBe(onHold);
+      expect(reduce(onHold, hit({ letter: 'A', score: 1, towardLevel: 0 }))).toBe(onHold);
     });
   });
 
@@ -231,6 +233,19 @@ describe('session slice', () => {
       expect(reduce(playing('relaxed'), idlePaused({ lives: null })).lives).toBeNull();
     });
 
+    it('counts the hits toward the next level for the progress bar, starting over at a level-up or a level drop', () => {
+      let state = reduce(playing('relaxed'), hit({ letter: 'A', score: 1, towardLevel: 1 }));
+      state = reduce(state, hit({ letter: 'E', score: 2, towardLevel: 2 }));
+      expect(state.towardLevel).toBe(2);
+      // A miss that doesn't drop the level keeps the count.
+      state = reduce(state, missed({ lives: null, level: 1 }));
+      expect(state.towardLevel).toBe(2);
+      const up = reduce(reduce(state, hit({ letter: 'I', score: 3, towardLevel: 0 })), leveledUp({ mode: 'relaxed', level: 2 }));
+      expect(up).toMatchObject({ level: 2, towardLevel: 0 });
+      const climbing = reduce(up, hit({ letter: 'O', score: 4, towardLevel: 1 }));
+      expect(reduce(climbing, missed({ lives: null, level: 1 }))).toMatchObject({ level: 1, towardLevel: 0 });
+    });
+
     it('takes a life given back by a run of hits (Reto), only while playing', () => {
       const missedOne = reduce(playing(), missed({ lives: 4, level: 1 }));
       expect(reduce(missedOne, healed({ lives: 5 })).lives).toBe(5);
@@ -260,7 +275,7 @@ describe('session slice', () => {
 
   describe('backToTitle', () => {
     it('leaves a paused game for the title screen', () => {
-      const onHold = reduce(reduce(playing('challenge'), hit({ letter: 'A', score: 5 })), paused());
+      const onHold = reduce(reduce(playing('challenge'), hit({ letter: 'A', score: 5, towardLevel: 0 })), paused());
       expect(reduce(onHold, backToTitle())).toEqual({
         status: 'idle',
         keyboard: 'none',
@@ -268,6 +283,7 @@ describe('session slice', () => {
         score: 0,
         lives: MODES.challenge.lives,
         level: 1,
+        towardLevel: 0,
         misses: 0,
         wrongKeys: 0,
         calmDowns: 0,

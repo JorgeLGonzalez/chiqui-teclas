@@ -782,9 +782,9 @@ describe('speakCaughtLetters', () => {
     const say = vi.fn(() => () => undefined);
     const settings = { language: 'es' as 'es' | 'en', voiceTiming: 'onCatch' as 'off' | 'onCatch' };
     speakCaughtLetters(bus, () => settings, { say });
-    bus.emit('hit', { letter: 'W', score: 1 });
+    bus.emit('hit', { letter: 'W', score: 1, towardLevel: 0 });
     settings.language = 'en';
-    bus.emit('hit', { letter: 'Y', score: 2 });
+    bus.emit('hit', { letter: 'Y', score: 2, towardLevel: 0 });
     expect(say.mock.calls).toEqual([
       ['doble u', 'es'],
       ['why', 'en'],
@@ -807,7 +807,7 @@ describe('speakCaughtLetters', () => {
       warn: () => undefined,
     });
     speakCaughtLetters(bus, () => ({ language: 'es', voiceTiming: 'onCatch' }), speech);
-    bus.emit('hit', { letter: 'A', score: 1 });
+    bus.emit('hit', { letter: 'A', score: 1, towardLevel: 0 });
     expect(log).toEqual(['hit', 'speak']);
   });
 
@@ -816,12 +816,12 @@ describe('speakCaughtLetters', () => {
     const say = vi.fn(() => () => undefined);
     const settings = { language: 'es' as const, voiceTiming: 'off' as 'off' | 'onCatch' };
     const stop = speakCaughtLetters(bus, () => settings, { say });
-    bus.emit('hit', { letter: 'A', score: 1 });
+    bus.emit('hit', { letter: 'A', score: 1, towardLevel: 0 });
     settings.voiceTiming = 'onCatch';
     bus.emit('miss', { letter: 'A', lives: null, level: 1 });
     bus.emit('wrongKey', { key: 'B' });
     stop();
-    bus.emit('hit', { letter: 'A', score: 2 });
+    bus.emit('hit', { letter: 'A', score: 2, towardLevel: 0 });
     expect(say).not.toHaveBeenCalled();
   });
 });
@@ -844,7 +844,7 @@ describe('speakCheers', () => {
     const settings = { language: 'es' as 'es' | 'en', voiceTiming: 'onCatch' as 'off' | 'onCatch' };
     speakCaughtLetters(bus, () => settings, { say });
     speakCheers(bus, () => settings, { sayNext }, phraseText, levelText);
-    bus.emit('hit', { letter: 'A', score: 10 });
+    bus.emit('hit', { letter: 'A', score: 10, towardLevel: 0 });
     bus.emit('cheer', { phrase: 'great', hits: 10 });
     settings.language = 'en';
     bus.emit('cheer', { phrase: 'star', hits: 20 });
@@ -860,10 +860,10 @@ describe('speakCheers', () => {
     });
     const settings = { language: 'es' as const, voiceTiming: 'onCatch' as 'off' | 'onCatch' };
     speakCheers(bus, () => settings, { sayNext }, phraseText, levelText);
-    bus.emit('hit', { letter: 'A', score: 50 });
+    bus.emit('hit', { letter: 'A', score: 50, towardLevel: 0 });
     bus.emit('levelUp', { mode: 'relaxed', level: 2 });
     bus.emit('cheer', { phrase: 'great', hits: 50 });
-    bus.emit('hit', { letter: 'B', score: 60 });
+    bus.emit('hit', { letter: 'B', score: 60, towardLevel: 0 });
     bus.emit('cheer', { phrase: 'star', hits: 60 });
     expect(said).toEqual(['es:level 2', 'es:star']);
   });
@@ -876,7 +876,7 @@ describe('speakCheers', () => {
     bus.emit('cheer', { phrase: 'great', hits: 10 });
     bus.emit('levelUp', { mode: 'relaxed', level: 2 });
     settings.voiceTiming = 'onCatch';
-    bus.emit('hit', { letter: 'A', score: 11 });
+    bus.emit('hit', { letter: 'A', score: 11, towardLevel: 0 });
     bus.emit('wrongKey', { key: 'B' });
     stop();
     bus.emit('cheer', { phrase: 'fast', hits: 20 });
