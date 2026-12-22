@@ -358,7 +358,7 @@ export class PlayScene extends Scene {
           // Nobody is playing: hold the game here until React sends `resume`.
           this.#paused = true;
           this.#accumulator = 0;
-          this.#bus.emit('idlePause');
+          this.#bus.emit('idlePause', { lives: event.lives });
           break;
         case 'gameOver':
           this.#clearTexts({ keepEffects: true });

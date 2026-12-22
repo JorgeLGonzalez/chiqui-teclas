@@ -28,6 +28,21 @@ function run(r: Round, seconds: number): RoundEvent[] {
   return events;
 }
 
+/**
+ * Like `run`, with a wrong key ('Z', not in the vowels) every 2 seconds: someone
+ * is at the keys, so the letters that fall are her misses, and nobody playing
+ * never comes.
+ */
+function runPresent(r: Round, seconds: number): RoundEvent[] {
+  const events: RoundEvent[] = [];
+  const every = Math.round(2 / CLOCK.stepSeconds);
+  for (let i = 0; i * CLOCK.stepSeconds < seconds; i += 1) {
+    events.push(...r.step(CLOCK.stepSeconds, WIDTH));
+    if (i % every === 0) events.push(...r.type('Z'));
+  }
+  return events;
+}
+
 function types(events: readonly RoundEvent[]): string[] {
   return events.map((e) => e.type);
 }
@@ -371,7 +386,8 @@ describe('Round', () => {
 
     it('Reto ends after 5 misses, and nothing happens after', () => {
       const r = round('challenge');
-      const events = run(r, 60);
+      const events = runPresent(r, 60);
+      expect(types(events)).not.toContain('idle');
       expect(events.filter((e) => e.type === 'miss')).toHaveLength(5);
       const over = events.filter((e) => e.type === 'gameOver');
       expect(over).toEqual([{ type: 'gameOver', mode: 'challenge', score: 0 }]);
@@ -402,7 +418,7 @@ describe('Round', () => {
 
     it('Reto: a cloud per miss, rain on the fifth, before the game over', () => {
       const r = round('challenge');
-      const events = run(r, 60);
+      const events = runPresent(r, 60);
       expect(weatherEvents(events)).toEqual([
         { type: 'weather', clouds: 1, raining: false },
         { type: 'weather', clouds: 2, raining: false },
@@ -602,16 +618,70 @@ describe('Round', () => {
 
     it('Reto: 3 letters in a row reaching the bottom untouched, before the lives run out', () => {
       for (const seed of [1, 2, 3]) {
-        const { steps, events, last } = untilIdle(round('challenge', VOWELS, seed));
+        const r = round('challenge', VOWELS, seed);
+        const { steps, events, last } = untilIdle(r);
         expect(steps).not.toBeNull();
         expect(steps ?? Infinity).toBeLessThan(idleSteps);
         expect(count(events, 'miss')).toBe(IDLE.missesInARow);
         expect(types(last)).toContain('miss');
         // The step's last event, after the miss and everything it brought.
-        expect(last.at(-1)).toEqual({ type: 'idle' });
+        expect(last.at(-1)).toEqual({ type: 'idle', lives: MODES.challenge.lives });
         expect(types(events)).not.toContain('gameOver');
         expect(events.filter((e) => e.type === 'miss').at(-1)).toMatchObject({ lives: (MODES.challenge.lives ?? 0) - 3 });
+        // Nobody was playing: the misses give their lives back, and their clouds blow away.
+        expect(last.slice(-2)).toEqual([
+          { type: 'weather', clouds: 0, raining: false },
+          { type: 'idle', lives: MODES.challenge.lives },
+        ]);
+        expect(r.progress.lives).toBe(MODES.challenge.lives);
+        expect(r.weather).toEqual({ clouds: 0, raining: false });
       }
+    });
+
+    /** A Reto round with `lives` left, lost while someone was at the keys. */
+    function retoWithLives(lives: number, seed = 1): Round {
+      const r = round('challenge', VOWELS, seed);
+      while ((r.progress.lives ?? 0) > lives) runPresent(r, CLOCK.stepSeconds * 10);
+      expect(r.progress.lives).toBe(lives);
+      // She's here up to the moment she walks away.
+      r.type('Z');
+      return r;
+    }
+
+    it('Reto: lives lost while she was playing stay lost; only the ones while she was away come back', () => {
+      const r = retoWithLives(4);
+      const { events, last } = untilIdle(r);
+      expect(count(events, 'miss')).toBe(IDLE.missesInARow);
+      expect(last.at(-1)).toEqual({ type: 'idle', lives: 4 });
+      expect(r.progress.lives).toBe(4);
+      expect(r.weather).toEqual({ clouds: 1, raining: false });
+    });
+
+    it('Reto: a second letter in a row that would end the game pauses it instead, and gives the lives back', () => {
+      for (const lives of [2, 3]) {
+        const r = retoWithLives(lives);
+        const { events, last } = untilIdle(r);
+        expect(count(events, 'miss')).toBe(Math.min(lives, IDLE.missesInARow));
+        expect(types(events)).not.toContain('gameOver');
+        expect(last.at(-1)).toEqual({ type: 'idle', lives });
+        expect(r.over).toBe(false);
+        expect(r.progress.lives).toBe(lives);
+        expect(r.weather).toEqual({ clouds: 5 - lives, raining: false });
+      }
+    });
+
+    it('Reto: with one life left, a single letter falling is a real game over', () => {
+      const r = retoWithLives(1);
+      const { steps, events } = untilIdle(r);
+      expect(steps).toBeNull();
+      expect(count(events, 'miss')).toBe(1);
+      expect(types(events)).toContain('gameOver');
+      expect(r.over).toBe(true);
+    });
+
+    it('Relajado: the pause carries no lives', () => {
+      const { last } = untilIdle(round('relaxed', VOWELS, 1));
+      expect(last.at(-1)).toEqual({ type: 'idle', lives: null });
     });
 
     it('Relajado: 20 seconds of game time with no key or tap, when fewer than 3 letters fell', () => {

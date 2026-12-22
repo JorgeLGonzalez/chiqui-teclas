@@ -77,6 +77,11 @@ export interface MissPayload {
   readonly level: number;
 }
 
+export interface IdlePausePayload {
+  /** Lives after the pause, which in Reto gives back those lost while nobody was playing; null without lives. */
+  readonly lives: number | null;
+}
+
 export interface LevelUpPayload {
   /** The game's mode. The levels slice also reads it. */
   readonly mode: Mode;
@@ -174,12 +179,13 @@ export const sessionSlice = createSlice({
         state.pauseReason = 'player';
       }
     },
-    /** The scene paused itself because nobody was playing. */
-    idlePaused(state) {
+    /** The scene paused itself because nobody was playing, with the lives after any it gave back (Reto). */
+    idlePaused(state, action: PayloadAction<IdlePausePayload>) {
       if (state.status === 'playing') {
         state.status = 'paused';
         state.pauseReason = 'idle';
         state.idlePauses += 1;
+        state.lives = action.payload.lives;
       }
     },
     resumed(state) {

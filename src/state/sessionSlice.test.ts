@@ -211,23 +211,30 @@ describe('session slice', () => {
     it('keeps why: the player or the page, or nobody playing', () => {
       expect(playing().pauseReason).toBeNull();
       expect(reduce(playing(), paused()).pauseReason).toBe('player');
-      const nobody = reduce(playing(), idlePaused());
+      const nobody = reduce(playing(), idlePaused({ lives: 5 }));
       expect(nobody).toMatchObject({ status: 'paused', pauseReason: 'idle', idlePauses: 1 });
       expect(reduce(nobody, resumed())).toMatchObject({ status: 'playing', pauseReason: null, idlePauses: 1 });
     });
 
     it('counts idle pauses this game, and starts over with the next', () => {
-      const twice = reduce(reduce(reduce(playing(), idlePaused()), resumed()), idlePaused());
+      const twice = reduce(reduce(reduce(playing(), idlePaused({ lives: 5 })), resumed()), idlePaused({ lives: 5 }));
       expect(twice.idlePauses).toBe(2);
       const over = reduce(reduce(twice, resumed()), gameOver({ mode: 'challenge', score: 0 }));
       expect(reduce(over, started('challenge')).idlePauses).toBe(0);
     });
 
+    it('takes the lives back from an idle pause: in Reto, the misses while nobody was playing cost nothing', () => {
+      const away = reduce(reduce(reduce(playing(), missed({ lives: 4, level: 1 })), missed({ lives: 3, level: 1 })), missed({ lives: 2, level: 1 }));
+      expect(away.lives).toBe(2);
+      expect(reduce(away, idlePaused({ lives: 5 })).lives).toBe(5);
+      expect(reduce(playing('relaxed'), idlePaused({ lives: null })).lives).toBeNull();
+    });
+
     it('an idle pause does nothing unless playing, and a blur during one keeps it idle', () => {
-      expect(reduce(idle, idlePaused())).toBe(idle);
-      const nobody = reduce(playing(), idlePaused());
+      expect(reduce(idle, idlePaused({ lives: 5 }))).toBe(idle);
+      const nobody = reduce(playing(), idlePaused({ lives: 5 }));
       expect(reduce(nobody, paused())).toBe(nobody);
-      expect(reduce(nobody, idlePaused())).toBe(nobody);
+      expect(reduce(nobody, idlePaused({ lives: 5 }))).toBe(nobody);
     });
   });
 

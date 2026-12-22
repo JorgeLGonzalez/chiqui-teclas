@@ -8,7 +8,7 @@
  * passed in, so the same seed and the same key presses at the same steps
  * replay the same game.
  */
-import { LEVEL_UP, LOOK, type Mode } from '../config';
+import { IDLE, LEVEL_UP, LOOK, type Mode } from '../config';
 import { difficulty, letterFallSpeed } from './difficulty';
 import { helpAfterHit, helpAfterMiss, isLit, lightLine, NO_HELP, type HintHelp } from './hint';
 import { letterMissed, nobodyPlaying, seen, type Idle } from './idle';
@@ -85,11 +85,14 @@ export type RoundEvent =
   | { readonly type: 'calmOver' }
   /**
    * Nobody is playing (SPEC: Mechanics, Nobody playing): no key or tap for a
-   * while, or several letters in a row reached the bottom untouched. It is
-   * the step's last event; the scene pauses the game. The round starts
-   * watching again from that moment.
+   * while, or several letters in a row reached the bottom untouched (in Reto,
+   * two, if the second would end the game). It is the step's last event; the
+   * scene pauses the game. The round starts watching again from that moment.
+   * In Reto the letters that fell while nobody was playing have given their
+   * lives back by then, with a `weather` event for their clouds; `lives` is
+   * the lives now (null without lives).
    */
-  | { readonly type: 'idle' }
+  | { readonly type: 'idle'; readonly lives: number | null }
   /** The weather changed: a cloud came or went, or the rain started (SPEC: Rewards, Weather). */
   | ({ readonly type: 'weather' } & WeatherView)
   /**
@@ -136,6 +139,12 @@ export class Round {
   #mashing: Mashing = NOT_MASHING;
   /** Whether anyone is playing, on the same clock. */
   #idle: Idle = seen(0);
+  /**
+   * The lives and the weather when someone was last seen. With lives (Reto),
+   * the pause for nobody playing puts them back: the letters that fell while
+   * she was away cost nothing (SPEC: Mechanics, Nobody playing).
+   */
+  #whenSeen: { readonly lives: number | null; readonly weather: Weather };
   /** When the level-up's celebration ends, on the same clock; null when none is on. */
   #celebrateUntil: number | null = null;
   readonly #hintFades: boolean;
@@ -169,6 +178,7 @@ export class Round {
     this.activeSet = activeSet;
     this.#progress = startProgress(mode, startLevel);
     this.#hintFades = hintFades;
+    this.#whenSeen = { lives: this.#progress.lives, weather: this.#weather };
   }
 
   /** The letters on screen, in spawn order. */
@@ -204,7 +214,7 @@ export class Round {
    * game: the wait for nobody playing starts over.
    */
   playerSeen(): void {
-    this.#idle = seen(this.#clock);
+    this.#see();
   }
 
   /**
@@ -230,7 +240,7 @@ export class Round {
     }
     if (this.#celebrateUntil !== null) {
       // She's watching the celebration, not gone: the wait for nobody playing starts at its end.
-      this.#idle = seen(this.#clock);
+      this.#see();
       if (this.#clock < this.#celebrateUntil) {
         return events;
       }
@@ -239,6 +249,8 @@ export class Round {
     }
     this.#letters = this.#letters.map((letter) => ({ ...letter, y: letter.y + letter.speed * seconds }));
 
+    // A game-ending miss while nobody is playing pauses the game instead (Reto).
+    let away = false;
     for (const letter of this.#letters.filter((l) => l.y >= 1)) {
       this.#remove(letter.id);
       const result = scoreMiss(this.#progress);
@@ -247,6 +259,12 @@ export class Round {
       this.#idle = letterMissed(this.#idle);
       this.#help = helpAfterMiss(this.#help);
       this.#changeWeather(weatherAfterMiss(this.mode, this.#weather), events);
+      if (result.gameOver && !this.calming && this.#idle.missesInARow >= IDLE.missesInARowToSaveGame) {
+        // Not over: the pause at the end of this step gives these lives back.
+        this.#progress = { ...this.#progress, over: false };
+        away = true;
+        continue;
+      }
       if (result.gameOver) {
         this.#letters = [];
         if (this.calming) {
@@ -266,10 +284,11 @@ export class Round {
     if (this.calming || passed.calmOver) {
       // Mashing is someone at the keys, not nobody: the letters she can't
       // catch during a calm down don't count, and the wait starts at its end.
-      this.#idle = seen(this.#clock);
-    } else if (nobodyPlaying(this.#idle, this.#clock)) {
-      this.#idle = seen(this.#clock);
-      events.push({ type: 'idle' });
+      this.#see();
+    } else if (away || nobodyPlaying(this.#idle, this.#clock)) {
+      this.#giveBackLives(events);
+      this.#see();
+      events.push({ type: 'idle', lives: this.#progress.lives });
     }
     return events;
   }
@@ -285,7 +304,7 @@ export class Round {
       return [];
     }
     // Any key is someone playing, even one that does nothing during a calm down.
-    this.#idle = seen(this.#clock);
+    this.#see();
     if (this.calming || this.celebrating) {
       return [];
     }
@@ -382,6 +401,19 @@ export class Round {
   }
 
   /** Keeps the new weather, and reports it if it looks different. */
+  /** Someone is here: a key, a tap, the start, a resume. The wait for nobody playing starts over. */
+  #see(): void {
+    this.#idle = seen(this.#clock);
+    this.#whenSeen = { lives: this.#progress.lives, weather: this.#weather };
+  }
+
+  /** With lives (Reto), the letters that fell while nobody was playing give back their lives and clouds. */
+  #giveBackLives(events: RoundEvent[]): void {
+    if (this.#whenSeen.lives === null) return;
+    this.#progress = { ...this.#progress, lives: this.#whenSeen.lives, over: false };
+    this.#changeWeather(this.#whenSeen.weather, events);
+  }
+
   #changeWeather(next: Weather, events: RoundEvent[]): void {
     const changed = !sameView(next, this.#weather);
     this.#weather = next;

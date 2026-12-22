@@ -82,9 +82,11 @@ export interface SceneEvents {
    * while, or several letters in a row reached the bottom untouched. The
    * scene has paused itself; the adapter pauses the `session` slice with
    * the reason `idle`, React shows "¿Sigues ahí?", the voice asks it, and
-   * the analytics count it. `resume` goes on as from any pause.
+   * the analytics count it. `resume` goes on as from any pause. `lives` is
+   * the lives now: in Reto, the letters that fell while nobody was playing
+   * have given theirs back (null without lives).
    */
-  idlePause: undefined;
+  idlePause: { readonly lives: number | null };
   /** The lowest letter on screen and its color, for the keyboard hint; nulls when there is none. */
   targetChanged: Target;
   /**
