@@ -559,16 +559,18 @@ export const PLANTS = {
 export type PlantName = keyof typeof PLANTS;
 
 /** The coquí's colors: a warm brown frog with a cream belly and big golden eyes. */
-const COQUI_COLOR = { body: '#c4935f', legs: '#a8794a', belly: '#f2dfb8', eye: '#e8b13a', pupil: '#1f2a33', line: '#6d4426', cheek: '#f0a08a', sac: '#f7ead0' };
+const COQUI_COLOR = { body: '#c4935f', legs: '#a8794a', belly: '#f2dfb8', eye: '#e8b13a', pupil: '#1f2a33', line: '#6d4426', cheek: '#f0a08a', sac: '#f7ead0', mouth: '#8a2f3c', tongue: '#ff7d92' };
 
-export type CoquiFace = 'open' | 'up' | 'side' | 'singing';
+export type CoquiFace = 'open' | 'up' | 'side' | 'singing' | 'eating' | 'yum';
 
 /**
  * The coquí, Puerto Rico's little tree frog, sitting and facing her: big
  * golden eyes, a cream belly and round toe pads. `face` is how it looks:
  * open (sitting, smiling), up (looking up at the clouds), side (smiling, its
  * eyes turned to its right, the way it's hopping; the game mirrors it for a
- * hop to the left) or singing (eyes shut, its throat puffed out in a bubble).
+ * hop to the left), singing (eyes shut, its throat puffed out in a bubble),
+ * eating (looking up, its mouth wide open for its tongue) or yum (eyes shut,
+ * a big smile, licking its lips).
  */
 export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}): Plant {
   const base: Point = [0, 0];
@@ -578,7 +580,8 @@ export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}
     [-20, -80],
     [20, -80],
   ];
-  const pupilY = face === 'up' ? -86 : -80;
+  const eyesShut = face === 'singing' || face === 'yum';
+  const pupilY = face === 'up' || face === 'eating' ? -86 : -80;
   /** How far the pupils turn across: to the coquí's right (our right) when it looks the way it hops. */
   const pupilX = face === 'side' ? 5 : 0;
   const layers: Layer[] = [
@@ -627,7 +630,18 @@ export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}
           ? [{ shape: line([[-14, -55], [0, -49], [14, -55]]), stroke: c.line, width: 2.6 }]
           : face === 'up'
             ? [{ shape: line([[0, -53], [0, -53.1]]), stroke: c.line, width: 6 }]
-            : []),
+            : face === 'eating'
+              ? [
+                  { shape: line([[-4, -52], [4, -52]]), stroke: c.line, width: 19 },
+                  { shape: line([[-4, -52], [4, -52]]), stroke: c.mouth, width: 14 },
+                ]
+              : face === 'yum'
+                ? [
+                    { shape: line([[8, -50], [8.5, -47]]), stroke: c.line, width: 13 },
+                    { shape: line([[8, -50], [8.5, -47]]), stroke: c.tongue, width: 8 },
+                    { shape: line([[-19, -57], [0, -49], [19, -57]]), stroke: c.line, width: 3.2 },
+                  ]
+                : []),
       ],
     },
     ...(face === 'singing'
@@ -639,9 +653,9 @@ export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}
         ]
       : []),
     {
-      fills: eyes.map((eye) => ({ shape: circle(eye, 12), fill: face === 'singing' ? c.body : c.eye })),
+      fills: eyes.map((eye) => ({ shape: circle(eye, 12), fill: eyesShut ? c.body : c.eye })),
       lines:
-        face === 'singing'
+        eyesShut
           ? eyes.map(([x, y]) => ({ shape: line([[x - 7, y + 2], [x, y - 5], [x + 7, y + 2]]), stroke: c.line, width: 3 }))
           : eyes.flatMap(([eyeX]) => {
               const x = eyeX + pupilX;
@@ -661,9 +675,41 @@ export const COQUI = {
   coquiLooksUp: () => coquiPicture('up'),
   coquiLooksSide: () => coquiPicture('side'),
   coquiSings: () => coquiPicture('singing'),
+  coquiEats: () => coquiPicture('eating'),
+  coquiYum: () => coquiPicture('yum'),
 } as const;
 
 export type CoquiLook = keyof typeof COQUI;
 
+/**
+ * A butterfly from above, its wings open: a caught letter turns into one
+ * (SPEC: Rewards, Fancy hits). Its wings are white and pale gray, since the
+ * game tints the picture with the letter's color.
+ */
+function mariposa(): Plant {
+  const body: Point = [0, -40];
+  return picture([0, 0], [
+    {
+      fills: [
+        { shape: leaf(body, -128, 44, 44), fill: '#dcdcdc' },
+        { shape: leaf(body, 128, 44, 44), fill: '#dcdcdc' },
+        { shape: leaf(body, -52, 62, 58), fill: '#ffffff' },
+        { shape: leaf(body, 52, 62, 58), fill: '#ffffff' },
+      ],
+      lines: [
+        { shape: line([[-34, -62], [-34, -62.1]]), stroke: '#bdbdbd', width: 15 },
+        { shape: line([[34, -62], [34, -62.1]]), stroke: '#bdbdbd', width: 15 },
+      ],
+    },
+    {
+      fills: [{ shape: ellipse(body, 6, 28), fill: '#6b5a52' }],
+      lines: [
+        { shape: line([[-3, -66], [-7, -80], [-15, -86]]), stroke: OUTLINE, width: 5 },
+        { shape: line([[3, -66], [7, -80], [15, -86]]), stroke: OUTLINE, width: 5 },
+      ],
+    },
+  ]);
+}
+
 /** Every picture `npm run garden` writes, by file name. */
-export const PICTURES = { ...PLANTS, ...COQUI } as const;
+export const PICTURES = { ...PLANTS, ...COQUI, mariposa } as const;

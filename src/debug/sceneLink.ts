@@ -19,9 +19,11 @@ export interface DebuggableScene {
   weather(): WeatherView;
   /** The garden's plants, in the order she grew them; none when no game is running. */
   garden(): readonly string[];
+  /** The plants with a butterfly on them, or on its way, oldest first. */
+  butterflies(): readonly string[];
   /** What the sun's rays are doing (`stretch`, `spin` or `celebrate`); null when they only shine. */
   sun(): string | null;
-  /** How the garden's coquí looks (`coqui`, `coquiLooksUp`, `coquiLooksSide` or `coquiSings`); null when it's not on screen. */
+  /** How the garden's coquí looks (`coqui`, `coquiLooksUp`, `coquiLooksSide`, `coquiSings`, `coquiEats` or `coquiYum`); null when it's not on screen. */
   coqui(): string | null;
   /** Where the coquí sits across the screen, as a fraction of the width; null when it's not on screen. */
   coquiAt(): number | null;

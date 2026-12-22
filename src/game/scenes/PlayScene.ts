@@ -6,7 +6,7 @@ import { normalizeKey } from '../../logic/input';
 import { pointsText } from '../../logic/scoring';
 import { playLayout, type PlayLayout } from '../../logic/layout';
 import type { Letter } from '../../logic/letters';
-import { balloon, fireworksLetter, fireworksSpark, jelly, spinBounce, type Box, type Pose } from '../../logic/fancyMotion';
+import { balloon, butterflyLetter, fireworksLetter, fireworksSpark, jelly, snackLetter, spinBounce, type Box, type Pose } from '../../logic/fancyMotion';
 import { createRandom } from '../../logic/random';
 import { rewardsRandom, type FancyEffect } from '../../logic/rewards';
 import { burstCenter, type KeepOut, type Point } from '../../logic/starBurst';
@@ -196,6 +196,7 @@ export class PlayScene extends Scene {
   update(time: number, deltaMs: number) {
     // The sun shines and the rain keeps falling behind the pause and game over screens.
     this.#sky?.update(time);
+    this.#garden?.update(time);
     const round = this.#round;
     if (round === null || round.over || this.#paused || this.#clockHeld || this.#retired) {
       return;
@@ -234,6 +235,7 @@ export class PlayScene extends Scene {
       letters: () => this.#round?.letters ?? [],
       weather: () => this.#round?.weather ?? SUNNY,
       garden: () => this.#garden?.plants() ?? [],
+      butterflies: () => this.#garden?.butterflies() ?? [],
       sun: () => this.#sky?.sunMove ?? null,
       coqui: () => this.#garden?.coqui.look ?? null,
       coquiAt: () => this.#garden?.coqui.at ?? null,
@@ -442,6 +444,16 @@ export class PlayScene extends Scene {
       case 'fireworks':
         this.#fireworks(text, letter.color, from, fontSize);
         break;
+      case 'butterfly':
+        this.#drive(text, (t) => butterflyLetter(t, from));
+        this.#garden?.addButterfly(from, fontSize, letter.color);
+        break;
+      case 'snack': {
+        const coqui = this.#garden?.coqui;
+        coqui?.snack(from);
+        this.#drive(text, (t) => snackLetter(t, from, coqui?.mouth() ?? from));
+        break;
+      }
       case 'jelly':
         this.#drive(text, (t) => jelly(t, from));
         break;
