@@ -186,8 +186,16 @@
 
 /* Pause and game over */
 
+/* Centered by the card's margins, not by the screen: a card too tall for a tiny screen then scrolls, with neither end cut off. */
 .scrim {
+  justify-content: flex-start;
+  overflow-y: auto;
   background: rgb(31 58 95 / 45%);
+}
+
+.scrim > .card {
+  flex: none;
+  margin: auto 0;
 }
 
 .card {
@@ -870,6 +878,62 @@
 
 .new-stickers li:nth-child(even) img {
   rotate: 5deg;
+}
+
+/*
+ * Game over has the most to show, so its sizes come from the screen's height
+ * (dvh: what Safari's bars leave), and it's wide enough for its buttons side
+ * by side. Many stickers are drawn smaller.
+ */
+.game-over-card {
+  gap: clamp(8px, 2.4dvh, 28px);
+  max-width: min(920px, 100%);
+  padding: clamp(12px, 3dvh, 40px) clamp(16px, 4vw, 48px);
+}
+
+.game-over-card h2 {
+  font-size: clamp(30px, min(8dvh, 10vw), 80px);
+}
+
+.game-over-card .scores dt,
+.game-over-card .new-stickers p {
+  font-size: clamp(15px, 2.8dvh, 26px);
+}
+
+.game-over-card .scores dd {
+  font-size: clamp(34px, min(9dvh, 14vw), 88px);
+}
+
+.game-over-card .new-stickers img {
+  display: block;
+  height: clamp(36px, min(10dvh, 13vw), 92px);
+}
+
+.game-over-card .new-stickers[data-many] img {
+  height: clamp(28px, min(7.5dvh, 10vw), 72px);
+}
+
+.game-over-card .press-space {
+  gap: clamp(8px, 1.6dvh, 12px);
+}
+
+.game-over-card .press-space p {
+  font-size: clamp(18px, min(4dvh, 5vw), 36px);
+}
+
+.game-over-card .space-bar {
+  height: clamp(36px, 7.5dvh, 72px);
+}
+
+.game-over-card .big-button {
+  min-height: clamp(52px, 8.5dvh, 64px);
+}
+
+/* A phone on its side: the words and the buttons are enough without the Space bar's picture. */
+@media (max-height: 480px) {
+  .game-over-card .space-bar {
+    display: none;
+  }
 }
 
 .sticker-book-screen {

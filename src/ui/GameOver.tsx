@@ -6,7 +6,8 @@ import { useText } from './useText';
 /**
  * The game-over screen, reached only in Reto (SPEC: Screens, Game over): the
  * score, the best score for the mode, the stickers earned this game (SPEC:
- * Rewards, Sticker book), and Space (or a tap) to play again.
+ * Rewards, Sticker book), and Space (or a tap) to play again. It's sized from
+ * the screen's height, so it all fits however many stickers there are.
  */
 export function GameOver({ onPlayAgain, onQuit }: { onPlayAgain: () => void; onQuit: () => void }) {
   const text = useText();
@@ -15,7 +16,7 @@ export function GameOver({ onPlayAgain, onQuit }: { onPlayAgain: () => void; onQ
   const stickers = useAppSelector((state) => state.session.stickers);
   return (
     <div className="screen scrim">
-      <div className="card">
+      <div className="card game-over-card">
         <h2>{text.gameOver}</h2>
         <dl className="scores">
           <div>
@@ -28,7 +29,7 @@ export function GameOver({ onPlayAgain, onQuit }: { onPlayAgain: () => void; onQ
           </div>
         </dl>
         {stickers.length > 0 && (
-          <div className="new-stickers" data-testid="new-stickers">
+          <div className="new-stickers" data-testid="new-stickers" data-many={stickers.length > 7 || undefined}>
             <p>{text.newStickers}</p>
             <ul>
               {stickers.map((sticker, i) => (
