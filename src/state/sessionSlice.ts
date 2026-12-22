@@ -156,6 +156,12 @@ export const sessionSlice = createSlice({
         state.run = 0;
       }
     },
+    /** Reto: a run of hits gave a life back. */
+    healed(state, action: PayloadAction<{ readonly lives: number }>) {
+      if (state.status === 'playing') {
+        state.lives = action.payload.lives;
+      }
+    },
     wrongKey(state) {
       if (state.status === 'playing') {
         state.wrongKeys += 1;
@@ -221,6 +227,7 @@ export const {
   missed,
   wrongKey,
   calmedDown,
+  healed,
   leveledUp,
   paused,
   idlePaused,

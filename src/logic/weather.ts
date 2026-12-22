@@ -7,8 +7,9 @@
  * - Each miss brings a cloud. Relajado stops at `WEATHER.relaxedMostClouds`,
  *   and `WEATHER.hitsToClearCloud` hits in a row (no miss between; wrong
  *   keys don't count either way) blow the newest cloud away.
- * - In Reto the clouds are the lives lost: they stay, and it rains once they
- *   reach the mode's lives.
+ * - In Reto the clouds are the lives lost, and it rains once they reach the
+ *   mode's lives. `WEATHER.retoHitsToClearCloud` hits in a row blow the
+ *   newest cloud away, and the round gives its life back.
  */
 import { LOOK, MODES, WEATHER, type Mode } from '../config';
 import { mixColors } from './color';
@@ -41,16 +42,14 @@ export function weatherAfterMiss(mode: Mode, weather: Weather): Weather {
   return { clouds, raining: lives !== null && clouds >= lives, hitStreak: 0 };
 }
 
-/** A hit: in Relajado, a run of hits blows the newest cloud away. Nothing changes in Reto. */
+/** A hit: a run of hits blows the newest cloud away, a longer run in Reto, where it's a life lost. */
 export function weatherAfterHit(mode: Mode, weather: Weather): Weather {
-  if (MODES[mode].lives !== null) {
-    return weather;
-  }
+  const run = MODES[mode].lives === null ? WEATHER.hitsToClearCloud : WEATHER.retoHitsToClearCloud;
   const hitStreak = weather.hitStreak + 1;
-  if (hitStreak < WEATHER.hitsToClearCloud) {
+  if (hitStreak < run) {
     return { ...weather, hitStreak };
   }
-  return { ...weather, clouds: Math.max(weather.clouds - 1, 0), hitStreak: 0 };
+  return { clouds: Math.max(weather.clouds - 1, 0), raining: false, hitStreak: 0 };
 }
 
 /** Whether the scene would draw these two the same. */

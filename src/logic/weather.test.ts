@@ -61,9 +61,20 @@ describe('weather', () => {
   });
 
   describe('Reto', () => {
-    it('keeps its clouds through any number of hits', () => {
+    it('10 hits in a row blow the newest cloud away, one at a time, down to sunny', () => {
+      expect(WEATHER.retoHitsToClearCloud).toBe(10);
       const cloudy = misses('challenge', 2);
-      expect(hits('challenge', 50, cloudy)).toEqual(cloudy);
+      expect(hits('challenge', 9, cloudy)).toEqual({ clouds: 2, raining: false, hitStreak: 9 });
+      expect(hits('challenge', 10, cloudy)).toEqual({ clouds: 1, raining: false, hitStreak: 0 });
+      expect(hits('challenge', 20, cloudy)).toEqual({ clouds: 0, raining: false, hitStreak: 0 });
+      expect(hits('challenge', 30, cloudy)).toEqual({ clouds: 0, raining: false, hitStreak: 0 });
+    });
+
+    it('a miss breaks the run', () => {
+      const almost = hits('challenge', 9, misses('challenge', 2));
+      const broken = weatherAfterMiss('challenge', almost);
+      expect(broken).toEqual({ clouds: 3, raining: false, hitStreak: 0 });
+      expect(hits('challenge', 9, broken).clouds).toBe(3);
     });
 
     it('rains on the fifth cloud, when the lives run out', () => {
