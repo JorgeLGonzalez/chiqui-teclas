@@ -331,6 +331,34 @@ test('stickers: 30 hits in a row earn the next one, which pops in, then shows in
   await expect(page.locator('.title-screen')).toBeVisible();
 });
 
+test('game over fits an iPad on its side in Safari, however many stickers she earned', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 735 });
+  await startWithSettings(page, { mode: 'challenge', letterSet: 'vowels' });
+
+  // Catch enough for a long row of stickers, then let the letters fall, with a wrong key now and then so she's still playing.
+  const over = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    const press = (key: string) => window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    for (let i = 0; i < 20_000 && c.state().session.stickers.length < 9; i += 1) {
+      c.step(100);
+      const lowest = [...c.letters()].sort((a, b) => b.y - a.y)[0];
+      if (lowest !== undefined && lowest.y > 0.1) press(lowest.letter);
+    }
+    for (let i = 0; i < 20_000 && c.state().session.status === 'playing'; i += 1) {
+      if (c.step(100).some((e) => e.name === 'miss') && c.state().session.status === 'playing') press('x');
+    }
+    return c.state().session;
+  });
+  expect(over.status).toBe('over');
+  expect(over.stickers.length).toBeGreaterThanOrEqual(9);
+
+  await expect(page.getByTestId('new-stickers').locator('img')).toHaveCount(over.stickers.length);
+  await expect(page.getByRole('heading', { name: STRINGS.es.gameOver })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: STRINGS.es.playAgain })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: STRINGS.es.backToTitle })).toBeInViewport({ ratio: 1 });
+});
+
 test('the hint fades with the level: lit late at level 4, lit at once after 2 misses, one row at 6, none at 7', async ({
   page,
 }) => {
