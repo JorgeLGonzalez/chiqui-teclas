@@ -29,7 +29,7 @@ import {
   type LetterSetChoice,
   type VoiceTiming,
 } from '../state/settingsSlice';
-import { LANGUAGE_NAMES, type StringKey } from './strings';
+import { PLAYGROUND_STRINGS, LANGUAGE_NAMES, type StringKey } from './strings';
 import type { Strings } from './strings';
 import { useText } from './useText';
 import { useVoices, useVoiceStatus } from './useVoiceStatus';
@@ -228,6 +228,9 @@ export function Setup({ onDone }: { onDone: () => void }) {
           <p className="setting-help">{text.usageStatsHelp}</p>
         </div>
 
+        <a className="playground-link" href="?playground=1">
+          {PLAYGROUND_STRINGS[settings.language].open}
+        </a>
         <BuildStamp className="setup-build-stamp" />
       </div>
     </div>

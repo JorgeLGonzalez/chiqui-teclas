@@ -5,18 +5,23 @@ import { parseRunParams } from './runParams';
 describe('parseRunParams', () => {
   it('uses the defaults for an empty query', () => {
     expect(parseRunParams('')).toEqual({
-      params: { seed: RUN.defaultSeed, speed: RUN.defaultSpeed, debug: false, session: 'playback', sfx: 'webaudio', voice: 'clips' },
+      params: { seed: RUN.defaultSeed, speed: RUN.defaultSpeed, debug: false, playground: false, session: 'playback', sfx: 'webaudio', voice: 'clips' },
       warnings: [],
     });
   });
 
   it('reads seed, speed and debug, with or without the leading ?', () => {
     const expected = {
-      params: { seed: 123, speed: 10, debug: true, session: 'playback', sfx: 'webaudio', voice: 'clips' },
+      params: { seed: 123, speed: 10, debug: true, playground: false, session: 'playback', sfx: 'webaudio', voice: 'clips' },
       warnings: [],
     };
     expect(parseRunParams('?seed=123&speed=10&debug=1')).toEqual(expected);
     expect(parseRunParams('seed=123&speed=10&debug=true')).toEqual(expected);
+  });
+
+  it('opens the playground', () => {
+    expect(parseRunParams('?playground=1').params.playground).toBe(true);
+    expect(parseRunParams('?playground=0').params.playground).toBe(false);
   });
 
   it('reads the audio switches', () => {

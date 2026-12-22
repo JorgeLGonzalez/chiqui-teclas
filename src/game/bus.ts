@@ -10,6 +10,7 @@ import type { Mode, SoundCue } from '../config';
 import type { KeyboardKind } from '../logic/layout';
 import type { Language } from '../logic/letterNames';
 import type { Letter } from '../logic/letters';
+import type { ScenePlayback } from '../logic/playback';
 import type { CheerPhrase, FancyEffect } from '../logic/rewards';
 import type { Target } from '../logic/round';
 import type { WeatherView } from '../logic/weather';
@@ -36,6 +37,8 @@ export interface GameSetup {
   readonly seed: number;
   /** Game seconds per real second (`?speed=`); 1 is normal time. */
   readonly speed: number;
+  /** The playground: no letters fall and keys do nothing; the scene plays what `playback` asks for. */
+  readonly playground?: boolean;
 }
 
 /** Events the scene emits. */
@@ -173,6 +176,8 @@ export interface ControlEvents {
    * mode). The scene handles it exactly as a press of that letter's key.
    */
   keyTapped: { readonly key: Letter };
+  /** The playground plays something back (SPEC: Built for AI agents, Playground). Ignored in a real game. */
+  playback: ScenePlayback;
 }
 
 export type BusEvents = SceneEvents & SpeechEvents & ControlEvents;

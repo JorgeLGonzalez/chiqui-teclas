@@ -51,6 +51,8 @@ at most.
   to the sheet. Its checks must match `src/logic/analytics.ts`; a test runs it.
 - `src/ui/`: React screens (title, setup, pause, game over, HUD, keyboard hint).
 - `src/debug/`: the `?debug=1` hook (`window.__chiqui`) and event log.
+- `src/ui/Playground.tsx`, `src/logic/playback.ts`: the playground (`?playground=1`),
+  a menu that plays back any reward or sound and saves nothing (SPEC: Playground).
 - `e2e/`: the one Playwright smoke test.
 - `src/config.ts`: every tuning number (speeds, timings, caps, lives), and the
   look (palette, outline, effects).

@@ -69,6 +69,11 @@ export function browserStorage(): KeyValueStorage | null {
   }
 }
 
+/** `storage` to read but never write, so the playground can start from her data and change nothing. */
+export function readOnly(storage: KeyValueStorage | null): KeyValueStorage | null {
+  return storage === null ? null : { getItem: (key) => storage.getItem(key), setItem: () => undefined };
+}
+
 /** The parsed JSON at `key`, or undefined if there's none or it can't be read. */
 function readJson(storage: KeyValueStorage | null, key: string): unknown {
   try {

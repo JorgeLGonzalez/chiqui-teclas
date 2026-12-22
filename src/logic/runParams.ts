@@ -2,7 +2,8 @@
  * Reads the run settings from the page's query string (SPEC: Built for AI
  * agents, Repeatable games; Debug hook): `?seed=` fixes the random generator,
  * `?speed=` speeds up the scene's clock, and `?debug=1` turns on the debug
- * hook. Three switches find out what stalls an iPad (SPEC: Debug, Audio
+ * hook. `?playground=1` opens the playground in place of the game (SPEC:
+ * Playground). Three switches find out what stalls an iPad (SPEC: Debug, Audio
  * switches): `?voice=tts` speaks with the browser's speech instead of the
  * recorded clips; `?session=auto` leaves the page's audio session alone; and
  * `?sfx=` picks how sound effects play: `webaudio` (always awake; the
@@ -22,6 +23,8 @@ export interface RunParams {
   readonly speed: number;
   /** True with `?debug=1`: `window.__chiqui` and the event log. */
   readonly debug: boolean;
+  /** True with `?playground=1`: the menu that plays back any reward or sound, in place of the game. */
+  readonly playground: boolean;
   /** `playback` (the default) asks for the playback audio session at load; `auto` leaves the browser's. */
   readonly session: 'playback' | 'auto';
   /** How sound effects play; `off` plays none. */
@@ -74,6 +77,9 @@ export function parseRunParams(search: string): ParsedRunParams {
   const debugText = query.get('debug');
   const debug = debugText === '1' || debugText === 'true';
 
+  const playgroundText = query.get('playground');
+  const playground = playgroundText === '1' || playgroundText === 'true';
+
   let session: RunParams['session'] = 'playback';
   const sessionText = query.get('session');
   if (sessionText === 'auto' || sessionText === 'playback') {
@@ -103,5 +109,5 @@ export function parseRunParams(search: string): ParsedRunParams {
     warnings.push(`?sfx=${sfxText} is not ${SFX_MODES.join(', ')}; using ${sfx}`);
   }
 
-  return { params: { seed, speed, debug, session, sfx, voice }, warnings };
+  return { params: { seed, speed, debug, playground, session, sfx, voice }, warnings };
 }

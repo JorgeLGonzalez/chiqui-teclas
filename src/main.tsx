@@ -10,6 +10,8 @@ import { installDebugHook } from './debug/install.ts';
 import { gameBus } from './game/bus.ts';
 import { parseRunParams } from './logic/runParams.ts';
 import { connectBusToStore } from './state/busAdapter.ts';
+import { browserStorage, readOnly } from './state/persistence.ts';
+import { soundChanged, voiceTimingChanged } from './state/settingsSlice.ts';
 import { createAppStore } from './state/store.ts';
 import { watchDevice } from './ui/deviceWatch.ts';
 import { loadFonts } from './ui/loadFonts.ts';
@@ -25,7 +27,13 @@ for (const warning of warnings) {
   console.warn(`Chiqui Teclas: ${warning}`);
 }
 
-const store = createAppStore();
+// The playground reads her settings and progress, and saves nothing.
+const store = createAppStore(run.playground ? { storage: readOnly(browserStorage()) } : {});
+if (run.playground) {
+  // It's for hearing everything, so sound and the voice are on whatever Setup says.
+  store.dispatch(soundChanged(true));
+  store.dispatch(voiceTimingChanged('onCatch'));
+}
 // For the life of the page: the scene's events become Redux actions.
 connectBusToStore(gameBus, store.dispatch);
 // For tap mode's Automatic setting: a finger as the pointer, and the first physical letter key.
@@ -33,8 +41,8 @@ watchDevice({ store, keys: window, matchMedia: (query) => window.matchMedia(quer
 if (run.debug) {
   installDebugHook(gameBus, store);
 }
-// Usage rows for the family's sheet; off in dev, with ?debug=1 (logged instead), and more (SPEC: Analytics).
-startBrowserUsage(store, gameBus, run);
+// Usage rows for the family's sheet; off in dev, with ?debug=1 (logged instead), and more (SPEC: Analytics). Never from the playground.
+if (!run.playground) startBrowserUsage(store, gameBus, run);
 // Before any sound: play through the iPad's Silent Mode, as a video does (not with ?session=auto).
 if (run.session === 'playback') playThroughSilentMode(navigator);
 // The voice (its clips load below, after the fonts): it says each caught letter's name, then a cheer's phrase after it,
