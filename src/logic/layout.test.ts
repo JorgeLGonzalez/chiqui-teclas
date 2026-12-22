@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { KEYBOARD_HINT_KEYS, KEYBOARD_HINT_SPACE, LETTER_SIZE, TAP_KEYBOARD, WEATHER } from '../config';
 import { gardenLayout } from './garden';
 import { keyboardRows } from './keyboard';
-import { cheerBand, keyboardKind, keySizes, playLayout, type KeyboardKind } from './layout';
+import { cheerBand, hudSpots, keyboardKind, keySizes, playLayout, type KeyboardKind } from './layout';
 import { sunPlace } from './weather';
 
 describe('playLayout', () => {
@@ -190,5 +190,48 @@ describe('cheerBand', () => {
     const band = cheerBand(1000, 260, 'tap');
     const { playHeight } = playLayout(1000, 260, 'tap');
     expect(band).toEqual({ top: playHeight / 2, bottom: playHeight });
+  });
+});
+
+describe('hudSpots', () => {
+  it.each([
+    ['iPad landscape, hint', 1180, 820, 'hint', false],
+    ['iPad portrait, hint, with Ñ', 820, 1180, 'hint', true],
+    ['Mac, hint', 1440, 900, 'hint', false],
+    ['iPad landscape, tap mode', 1180, 820, 'tap', false],
+    ['phone, tap mode, with Ñ', 375, 812, 'tap', true],
+  ] as const)('puts the score right of M and the level left of Z, in the bottom row: %s', (_what, w, h, kind, enye) => {
+    const rows = keyboardRows(enye);
+    const { score, level } = hudSpots(w, h, kind, rows);
+    const { playHeight, hintWidth, hintHeight } = playLayout(w, h, kind);
+    const { keyHeight, gapX, pitchX } = keySizes(hintWidth, hintHeight, rows, kind);
+    // Below the play area, one key tall, in the keyboard's last row.
+    for (const spot of [score, level]) {
+      expect(spot.top).toBeGreaterThan(playHeight);
+      expect(spot.top + spot.height).toBeLessThanOrEqual(h + 1e-9);
+      expect(spot.height).toBeCloseTo(keyHeight);
+      expect(spot.width).toBeGreaterThan(0);
+    }
+    // The score's spot is about 2 keys wide (a little more with Ñ), and the level's under one.
+    expect(score.width / pitchX).toBeCloseTo((enye ? 2.5 : 2.25) - gapX / pitchX);
+    expect(level.width / pitchX).toBeCloseTo(0.75 - gapX / pitchX);
+    // They end where the widest row's keys end and begin where they begin, a gap from M and from Z.
+    const keysWidth = (enye ? 10.25 : 10) * pitchX - gapX;
+    expect(score.left + score.width - level.left).toBeCloseTo(keysWidth);
+    expect(score.left - (level.left + 0.75 * pitchX + 7 * pitchX)).toBeCloseTo(0);
+  });
+
+  it('keeps the spots inside the screen', () => {
+    for (const [w, h] of [
+      [1024, 768],
+      [390, 844],
+      [2560, 1080],
+    ] as const) {
+      for (const kind of ['hint', 'tap'] as const) {
+        const { score, level } = hudSpots(w, h, kind, keyboardRows(false));
+        expect(level.left).toBeGreaterThanOrEqual(0);
+        expect(score.left + score.width).toBeLessThanOrEqual(w + 1e-9);
+      }
+    }
   });
 });

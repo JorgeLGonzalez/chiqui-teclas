@@ -169,3 +169,43 @@ export function cheerBand(width: number, height: number, keyboard: KeyboardKind)
   const glowBottom = sun.y + sun.radius * WEATHER.sun.glowScale;
   return { top: Math.min(glowBottom, playHeight / 2), bottom: playHeight };
 }
+
+/** A box on the screen, from its top-left corner. */
+export interface Rect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Where the HUD goes when there's a keyboard (SPEC: Screens, Play): in the
+ * keyboard's bottom row, which is shorter than the rows above it. The score
+ * (and the progress bar) fill the space right of its last key (M), and the
+ * level the space left of its first (Z), one key tall. Both are inside the
+ * keyboard's space, below the play area, so letters never fall behind them
+ * and they cover no key.
+ */
+export function hudSpots(
+  width: number,
+  height: number,
+  keyboard: Exclude<KeyboardKind, 'none'>,
+  rows: readonly KeyRow[],
+): { readonly score: Rect; readonly level: Rect } {
+  const { hintWidth, hintHeight } = playLayout(width, height, keyboard);
+  const { keyHeight, gapX, gapY, pitchX } = keySizes(hintWidth, hintHeight, rows, keyboard);
+  const bottom = rows.at(-1);
+  if (bottom === undefined) throw new RangeError('hudSpots() needs at least one row');
+  const pitchY = keyHeight + gapY;
+  const keysWidth = keyboardWidth(rows) * pitchX - gapX;
+  const keysHeight = rows.length * pitchY - gapY;
+  // The keys are centered in the keyboard's space, which is centered along the bottom.
+  const keysLeft = (width - hintWidth) / 2 + (hintWidth - keysWidth) / 2;
+  const keysTop = height - hintHeight + (hintHeight - keysHeight) / 2;
+  const top = keysTop + (rows.length - 1) * pitchY;
+  const lastKeyEnd = keysLeft + (bottom.offset + bottom.keys.length) * pitchX - gapX;
+  return {
+    score: { left: lastKeyEnd + gapX, top, width: keysLeft + keysWidth - lastKeyEnd - gapX, height: keyHeight },
+    level: { left: keysLeft, top, width: Math.max(0, bottom.offset * pitchX - gapX), height: keyHeight },
+  };
+}

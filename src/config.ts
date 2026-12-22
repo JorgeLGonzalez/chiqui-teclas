@@ -192,6 +192,20 @@ export const KEYBOARD_HINT_SPACE = {
   mostHeightShare: 0.3,
 } as const;
 
+/**
+ * The HUD beside the keyboard (SPEC: Screens, Play): its sizes as shares of
+ * a key's height, kept smaller where its spot is narrow. Not in the spec's
+ * numbers; tunable.
+ */
+export const HUD = {
+  /** The score's number. */
+  scoreOfKey: 0.5,
+  /** The progress bar's em: a segment is 0.9 of it wide and 0.34 tall. */
+  barOfKey: 0.36,
+  /** The level's sprout and number. */
+  levelOfKey: 0.4,
+} as const;
+
 /** The sticker book (SPEC: Rewards, Sticker book). */
 export const STICKERS = {
   /** Hits in a row with no miss that earn a sticker: at this many, then each this many more. */

@@ -261,7 +261,62 @@
  * letter show, so the child never loses sight of it.
  */
 
-.hud {
+/* Fills the screen, to measure it; only the HUD's parts show. */
+.hud-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hud-keyboard {
+  position: absolute;
+  inset: 0;
+}
+
+/*
+ * With a keyboard: the score and the level sit in the keyboard's bottom
+ * row, beside its keys (SPEC: Screens, Play), on the same see-through navy
+ * as the corner, rounded like a key.
+ */
+.hud-spot {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12em;
+  overflow: hidden;
+  border-radius: 0.35em;
+  background: rgb(31 58 95 / 55%);
+  font-weight: 700;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow:
+    0 0 4px #1f3a5f,
+    0 0 4px #1f3a5f;
+}
+
+.hud-score-spot {
+  gap: 0.18em;
+}
+
+/* The progress bar fills the score's spot: its segments are sized in em, from `.hud-bar`'s size. */
+.hud-bar .progress-bar {
+  margin: 0;
+}
+
+.hud-level-spot .hud-level {
+  font-size: 0.95em;
+  opacity: 1;
+}
+
+.hud-sprout {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.hud-corner {
   position: absolute;
   top: 12px;
   left: 16px;
