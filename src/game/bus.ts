@@ -95,6 +95,11 @@ export interface SceneEvents {
    */
   weather: WeatherView;
   /**
+   * Reto: a run of hits blew a cloud away and gave its life back (SPEC:
+   * Rewards, Weather). `lives` is the lives now; the adapter copies them.
+   */
+  healed: { readonly lives: number };
+  /**
    * A sound effect was played, with sound on: one for each hit, miss, wrong
    * key, level-up, cheer (none when it shares its hit's level-up jingle),
    * calm down and game over. Nothing listens but the debug event log, so agents can

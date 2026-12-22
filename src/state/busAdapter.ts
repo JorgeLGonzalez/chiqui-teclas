@@ -12,7 +12,7 @@
  * debug event log; the scene draws the weather and the fancy hits itself.
  */
 import type { EventBus } from '../game/bus';
-import { calmedDown, gameOver, hit, idlePaused, leveledUp, missed, wrongKey } from './sessionSlice';
+import { calmedDown, gameOver, healed, hit, idlePaused, leveledUp, missed, wrongKey } from './sessionSlice';
 import type { AppDispatch } from './store';
 
 /** Starts forwarding. Returns a function that stops it. */
@@ -20,6 +20,7 @@ export function connectBusToStore(bus: EventBus, dispatch: AppDispatch): () => v
   const stops = [
     bus.on('hit', ({ letter, score }) => dispatch(hit({ letter, score }))),
     bus.on('miss', ({ lives, level }) => dispatch(missed({ lives, level }))),
+    bus.on('healed', ({ lives }) => dispatch(healed({ lives }))),
     bus.on('wrongKey', () => dispatch(wrongKey())),
     bus.on('calmDown', () => dispatch(calmedDown())),
     bus.on('idlePause', ({ lives }) => dispatch(idlePaused({ lives }))),

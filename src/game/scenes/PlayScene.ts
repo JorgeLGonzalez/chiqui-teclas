@@ -371,6 +371,9 @@ export class PlayScene extends Scene {
           this.#garden?.coqui.weather(event.clouds);
           this.#bus.emit('weather', { clouds: event.clouds, raining: event.raining });
           break;
+        case 'healed':
+          this.#bus.emit('healed', { lives: event.lives });
+          break;
         case 'targetChanged':
           this.#bus.emit(
             'targetChanged',

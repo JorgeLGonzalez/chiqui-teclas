@@ -5,6 +5,7 @@ import {
   backToTitle,
   calmedDown,
   gameOver,
+  healed,
   hit,
   idlePaused,
   leveledUp,
@@ -228,6 +229,13 @@ describe('session slice', () => {
       expect(away.lives).toBe(2);
       expect(reduce(away, idlePaused({ lives: 5 })).lives).toBe(5);
       expect(reduce(playing('relaxed'), idlePaused({ lives: null })).lives).toBeNull();
+    });
+
+    it('takes a life given back by a run of hits (Reto), only while playing', () => {
+      const missedOne = reduce(playing(), missed({ lives: 4, level: 1 }));
+      expect(reduce(missedOne, healed({ lives: 5 })).lives).toBe(5);
+      const onHold = reduce(missedOne, paused());
+      expect(reduce(onHold, healed({ lives: 5 }))).toBe(onHold);
     });
 
     it('an idle pause does nothing unless playing, and a blur during one keeps it idle', () => {

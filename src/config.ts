@@ -299,6 +299,8 @@ export const WEATHER = {
   relaxedMostClouds: 3,
   /** Relajado: this many hits in a row blow the newest cloud away. */
   hitsToClearCloud: 5,
+  /** Reto: this many hits in a row blow the newest cloud away, and give its life back. */
+  retoHitsToClearCloud: 10,
   /**
    * The sky at its darkest. Each cloud moves it a share of the way there from
    * `LOOK.sky`, all the way at `darkestAtClouds`. The palette test checks

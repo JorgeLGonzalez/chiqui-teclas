@@ -93,6 +93,11 @@ export type RoundEvent =
    * the lives now (null without lives).
    */
   | { readonly type: 'idle'; readonly lives: number | null }
+  /**
+   * Reto: a run of hits blew a cloud away and gave its life back (SPEC:
+   * Rewards, Weather). Right after that `weather`; `lives` is the lives now.
+   */
+  | { readonly type: 'healed'; readonly lives: number }
   /** The weather changed: a cloud came or went, or the rain started (SPEC: Rewards, Weather). */
   | ({ readonly type: 'weather' } & WeatherView)
   /**
@@ -333,7 +338,14 @@ export class Round {
     if (reward.cheer !== null) {
       events.push({ type: 'cheer', phrase: reward.cheer, hits: reward.rewards.hits, letter });
     }
+    const cloudsBefore = this.#weather.clouds;
     this.#changeWeather(weatherAfterHit(this.mode, this.#weather), events);
+    const { lives } = this.#progress;
+    if (lives !== null && this.#weather.clouds < cloudsBefore) {
+      // Reto: the cloud was a life lost, and it comes back.
+      this.#progress = { ...this.#progress, lives: lives + 1 };
+      events.push({ type: 'healed', lives: lives + 1 });
+    }
     this.#checkTarget(events);
     return events;
   }

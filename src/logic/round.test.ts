@@ -448,6 +448,38 @@ describe('Round', () => {
       expect(r.weather).toEqual({ clouds: 2, raining: false });
     });
 
+    it('Reto: 10 hits in a row blow a cloud away and give its life back, up to the 5 she started with', () => {
+      const r = round('challenge');
+      while ((r.progress.lives ?? 0) > 3) runPresent(r, CLOCK.stepSeconds * 10);
+      expect(r.weather).toEqual({ clouds: 2, raining: false });
+
+      /** Catches `count` letters in a row, collecting every event. */
+      const catchRun = (count: number) => {
+        const events: RoundEvent[] = [];
+        const until = r.progress.score + count;
+        while (r.progress.score < until) {
+          events.push(...r.step(CLOCK.stepSeconds, WIDTH), ...typeLowest(r));
+        }
+        expect(types(events)).not.toContain('miss');
+        return events;
+      };
+
+      const nine = catchRun(9);
+      expect(types(nine)).not.toContain('healed');
+      const tenth = catchRun(1);
+      expect(tenth.filter((e) => e.type === 'weather' || e.type === 'healed')).toEqual([
+        { type: 'weather', clouds: 1, raining: false },
+        { type: 'healed', lives: 4 },
+      ]);
+      expect(r.progress.lives).toBe(4);
+      expect(types(catchRun(10))).toContain('healed');
+      expect(r.progress.lives).toBe(MODES.challenge.lives);
+      expect(r.weather).toEqual({ clouds: 0, raining: false });
+      // Sunny with every life: nothing more to give back.
+      expect(types(catchRun(10))).not.toContain('healed');
+      expect(r.progress.lives).toBe(MODES.challenge.lives);
+    });
+
     it('a hit in a sunny Relajado changes no weather', () => {
       const r = round('relaxed');
       run(r, CLOCK.stepSeconds);
