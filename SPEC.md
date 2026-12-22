@@ -28,6 +28,14 @@ A browser game that teaches young kids where the letters are on a keyboard. Lett
 
 Start from Phaser's official React + TypeScript + Vite template if it's still maintained, since it already handles mounting Phaser inside React (including React StrictMode's double mount). Check the current Phaser docs rather than relying on memory, because the API differs between major versions.
 
+### Loading
+
+The first screen waits for the font (up to 3 seconds, then the fallback), so the font comes first and the voice after it:
+
+- `index.html` preloads both weights of Andika, so they download alongside the JavaScript instead of after it.
+- The voice's clips load once the wait for the font is over: the Title's prompts in the language chosen in Setup, then the rest of that language, then the other language. A clip said before its turn loads then.
+- The play scene loads the sound effects and the garden behind the Title.
+
 ## Architecture
 
 **React owns every screen except gameplay:** title, setup, pause overlay, in-game HUD (heads-up display: score and lives, plus the keyboard hint), and game-over summary. **Phaser owns only the play scene:** spawning, falling, input matching, effects and sound.

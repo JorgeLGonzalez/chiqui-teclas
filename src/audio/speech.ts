@@ -631,14 +631,32 @@ function browserSpeech(): Speech {
   });
 }
 
-/** The recorded voice (`clipVoice.ts`), the default. */
-function clipSpeech(): Speech {
-  const clips = pageClipVoice();
-  return createSpeech<VoiceInfo, ClipUtterance>({ ...pageDeps, synth: clips.synth, utterance: clips.utterance });
+interface PageVoice {
+  readonly speech: Speech;
+  /** Loads what the voice needs ahead of time, `language`'s first. */
+  preload(language: Language): void;
 }
 
-/** The page's voice: the recorded clips, or the browser's speech with `?voice=tts`. Tests make their own. */
-export const speech: Speech =
+/** The recorded voice (`clipVoice.ts`), the default. */
+function clipSpeech(): PageVoice {
+  const clips = pageClipVoice();
+  return {
+    speech: createSpeech<VoiceInfo, ClipUtterance>({ ...pageDeps, synth: clips.synth, utterance: clips.utterance }),
+    preload: (language) => void clips.preload(language),
+  };
+}
+
+const pageVoice: PageVoice =
   typeof window !== 'undefined' && parseRunParams(window.location.search).params.voice === 'tts'
-    ? browserSpeech()
+    ? { speech: browserSpeech(), preload: () => undefined }
     : clipSpeech();
+
+/** The page's voice: the recorded clips, or the browser's speech with `?voice=tts`. Tests make their own. */
+export const speech: Speech = pageVoice.speech;
+
+/**
+ * Loads the recorded clips ahead of time, `language`'s first (SPEC: Loading).
+ * `main.tsx` calls it once the fonts are in, so the clips don't slow the first
+ * screen. Nothing to load with `?voice=tts`.
+ */
+export const preloadVoice = (language: Language): void => pageVoice.preload(language);
