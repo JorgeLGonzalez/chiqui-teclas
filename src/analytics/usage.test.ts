@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEventBus, type SceneEvents } from '../game/bus';
-import type { AnalyticsRow, UsageConditions } from '../logic/analytics';
+import type { AnalyticsRow, Place, UsageConditions } from '../logic/analytics';
 import { connectBusToStore } from '../state/busAdapter';
 import { pointerChanged } from '../state/deviceSlice';
 import { backToTitle, paused, resumed, started } from '../state/sessionSlice';
@@ -13,7 +13,13 @@ const CHEER: SceneEvents['cheer']['phrase'] = 'great';
 
 type PageEvent = Parameters<UsagePage['listen']>[0];
 
-function setUp(conditions: Partial<Omit<UsageConditions, 'usageStats'>> = {}, { visible = true } = {}) {
+const PR: Place = { region: 'Puerto Rico', country: 'PR' };
+
+function setUp(
+  conditions: Partial<Omit<UsageConditions, 'usageStats'>> = {},
+  { visible = true, place = (): Place | Promise<Place> => PR } = {},
+) {
+  let lookups = 0;
   const store = createAppStore({ storage: null });
   const bus = createEventBus();
   connectBusToStore(bus, store.dispatch);
@@ -39,6 +45,12 @@ function setUp(conditions: Partial<Omit<UsageConditions, 'usageStats'>> = {}, { 
     bus,
     page,
     device: 'iPad',
+    profile: { browser: 'Safari', browserVersion: 18, os: 'iPadOS', formFactor: 'tablet' },
+    timeZone: 'America/Puerto_Rico',
+    place: () => {
+      lookups += 1;
+      return place();
+    },
     build: 'abc1234',
     conditions: {
       debug: false,
@@ -67,6 +79,7 @@ function setUp(conditions: Partial<Omit<UsageConditions, 'usageStats'>> = {}, { 
     logged,
     stop,
     visitorMade: () => visitorMade,
+    lookups: () => lookups,
     wait(ms: number) {
       now += ms;
     },
@@ -236,11 +249,48 @@ describe('usage analytics', () => {
     expect(t.sent[4]).toMatchObject({ end: 'quit', continued: true, seconds: 8, hits: 1, misses: 0, clouds: 1 });
   });
 
-  it('logs rows instead of sending them with ?debug=1', () => {
+  it('logs rows instead of sending them with ?debug=1, and looks up no region', () => {
     const t = setUp({ debug: true, dev: true });
     t.hide();
     expect(t.sent).toEqual([]);
     expect(t.logged.map((row) => row.event)).toEqual(['session_start', 'session_end']);
+    expect(t.lookups()).toBe(0);
+    expect(t.logged[0]).toMatchObject({ region: '', country: '', timeZone: 'America/Puerto_Rico' });
+  });
+
+  it('puts the browser, the time zone and the region on the session_start row', () => {
+    const t = setUp();
+    expect(t.sent[0]).toMatchObject({
+      event: 'session_start',
+      browser: 'Safari',
+      browserVersion: 18,
+      os: 'iPadOS',
+      formFactor: 'tablet',
+      timeZone: 'America/Puerto_Rico',
+      region: 'Puerto Rico',
+      country: 'PR',
+    });
+  });
+
+  it('waits for the region lookup, and dates the row from the session’s start', async () => {
+    let answer: (place: Place) => void = () => {};
+    const t = setUp({}, { place: () => new Promise<Place>((resolve) => (answer = resolve)) });
+    expect(t.sent).toEqual([]);
+    t.wait(1200);
+    t.bus.emit('hit', { letter: 'A', score: 1, towardLevel: 1 });
+    answer({ region: 'Massachusetts', country: 'US' });
+    await Promise.resolve();
+    expect(t.sent[0]).toMatchObject({ event: 'session_start', time: new Date(T0).toISOString(), region: 'Massachusetts', country: 'US' });
+  });
+
+  it('still sends the session_start row when the page is hidden before the lookup answers', async () => {
+    let answer: (place: Place) => void = () => {};
+    const t = setUp({}, { place: () => new Promise<Place>((resolve) => (answer = resolve)) });
+    t.hide();
+    answer({ region: '', country: '' });
+    await Promise.resolve();
+    expect(t.events()).toEqual(['session_end', 'session_start']);
+    expect(new Set(t.sent.map((row) => row.session)).size).toBe(1);
   });
 
   it.each([

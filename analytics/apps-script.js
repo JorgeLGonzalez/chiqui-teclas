@@ -47,6 +47,13 @@ var FIELDS = {
     tapMode: BOOL,
     language: { kind: 'enum', values: ['es', 'en'] },
     fullScreen: BOOL,
+    browser: { kind: 'enum', values: ['Safari', 'Chrome', 'Edge', 'Firefox', 'Samsung Internet', 'other'] },
+    browserVersion: { kind: 'int', min: 0, max: 999 },
+    os: { kind: 'enum', values: ['iPadOS', 'iOS', 'macOS', 'ChromeOS', 'Windows', 'Android', 'Linux', 'other'] },
+    formFactor: { kind: 'enum', values: ['phone', 'tablet', 'desktop'] },
+    timeZone: { kind: 'timeZone' },
+    region: { kind: 'region' },
+    country: { kind: 'country' },
   }),
   game_end: withCommon({
     mode: { kind: 'enum', values: ['relaxed', 'challenge'] },
@@ -102,11 +109,21 @@ var COLUMNS = [
   'clouds',
   'games',
   'idlePauses',
+  'browser',
+  'browserVersion',
+  'os',
+  'formFactor',
+  'timeZone',
+  'region',
+  'country',
 ];
 
 var ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 var TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
 var BUILD = /^[0-9a-z.-]{1,40}$/;
+var TIME_ZONE = /^$|^[A-Za-z]+(\/[A-Za-z0-9_+-]+){0,2}$/;
+var REGION = /^$|^[\p{L}][\p{L} .'-]{0,39}$/u;
+var COUNTRY = /^$|^[A-Z]{2}$/;
 
 /** The largest POST body read; a real row is well under 1 KB. */
 var MOST_BYTES = 2000;
@@ -125,6 +142,12 @@ function fits(rule, value) {
       return typeof value === 'string' && TIME.test(value) && !isNaN(Date.parse(value));
     case 'build':
       return typeof value === 'string' && BUILD.test(value);
+    case 'timeZone':
+      return typeof value === 'string' && value.length <= 40 && TIME_ZONE.test(value);
+    case 'region':
+      return typeof value === 'string' && REGION.test(value);
+    case 'country':
+      return typeof value === 'string' && COUNTRY.test(value);
     default:
       return false;
   }

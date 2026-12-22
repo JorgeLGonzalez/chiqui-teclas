@@ -101,6 +101,14 @@ URL is in `src/config.ts`, and never in dev, with `?debug=1` (the rows are
 logged to the console as `analytics` lines instead), under automation, when the
 browser sends Global Privacy Control, or when Setup turns usage stats off.
 
+**Privacy note:** to record roughly where a session is, the game asks
+[ipinfo.io](https://ipinfo.io)'s public API once per browser tab, which sends
+that service the device's IP address. Only the state or region and the
+country are kept (for example "Puerto Rico, PR"): never the IP address, the
+city or coordinates. The rows also have the browser, the operating system,
+the kind of device and the time zone, and a random visitor ID kept in the
+browser. When nothing is sent (above), the lookup isn't made either.
+
 ### Setting up the sheet (once)
 
 Everything below works on a phone in a web browser (Safari or Chrome), not the

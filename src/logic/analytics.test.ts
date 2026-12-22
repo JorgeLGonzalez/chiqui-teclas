@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ANALYTICS } from '../config';
 import {
+  browserProfile,
   checkRow,
   gameEndRow,
   guessDevice,
   isId,
+  NO_PLACE,
+  placeFromLookup,
   ROW_FIELDS,
   sessionEndRow,
   sessionStartRow,
@@ -19,6 +22,7 @@ import {
   tallyPause,
   tallyResume,
   tallyWrongKey,
+  timeZoneOrEmpty,
   usageOutput,
   uuidFromBytes,
   wholeSeconds,
@@ -33,11 +37,22 @@ const T0 = Date.UTC(2026, 11, 20, 15, 0, 0);
 
 const at = (now: number): RowContext => ({ visitor: VISITOR, session: SESSION, build: 'abc1234', now });
 
+/** What the browser and the lookup add to a session_start row. */
+const MORE = {
+  browser: 'Safari',
+  browserVersion: 18,
+  os: 'iPadOS',
+  formFactor: 'tablet',
+  timeZone: 'America/Puerto_Rico',
+  region: 'Puerto Rico',
+  country: 'PR',
+} as const;
+
 const START = { mode: 'relaxed', letterSet: 'all', letterCase: 'upper', tapMode: true, now: T0 } as const;
 
 describe('rows', () => {
   it('builds a session_start row with the spec fields', () => {
-    const row = sessionStartRow(at(T0), { device: 'iPad', tapMode: true, language: 'es', fullScreen: false });
+    const row = sessionStartRow(at(T0), { device: 'iPad', tapMode: true, language: 'es', fullScreen: false, ...MORE });
     expect(row).toEqual({
       event: 'session_start',
       time: '2026-12-20T15:00:00.000Z',
@@ -48,8 +63,10 @@ describe('rows', () => {
       tapMode: true,
       language: 'es',
       fullScreen: false,
+      ...MORE,
     });
     expect(checkRow(row)).toBe(true);
+    expect(checkRow({ ...row, timeZone: '', region: '', country: '' })).toBe(true);
   });
 
   it('builds a session_end row with its length and games', () => {
@@ -168,9 +185,90 @@ describe('checkRow', () => {
   });
 
   it('drops a session_start with an unknown device or a string for a boolean', () => {
-    const row = sessionStartRow(at(T0), { device: 'Mac', tapMode: false, language: 'en', fullScreen: true });
+    const row = sessionStartRow(at(T0), { device: 'Mac', tapMode: false, language: 'en', fullScreen: true, ...MORE });
     expect(checkRow({ ...row, device: 'iPhone' })).toBe(false);
     expect(checkRow({ ...row, tapMode: 'false' })).toBe(false);
+  });
+
+  it.each([
+    ['an unknown browser', { browser: 'Opera' }],
+    ['a version past the limit', { browserVersion: 1000 }],
+    ['a time zone that isn’t one', { timeZone: '=1+1' }],
+    ['a region with digits or a formula', { region: '=HYPERLINK("x")' }],
+    ['a region too long', { region: 'A'.repeat(41) }],
+    ['a country that isn’t two capitals', { country: 'usa' }],
+    ['an IP address left in', { ip: '203.0.113.7' }],
+  ])('drops a session_start row with %s', (_why, change) => {
+    const row = sessionStartRow(at(T0), { device: 'Mac', tapMode: false, language: 'en', fullScreen: true, ...MORE });
+    expect(checkRow({ ...row, ...change })).toBe(false);
+  });
+});
+
+describe('browserProfile', () => {
+  const UA = {
+    ipad: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15',
+    macSafari: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15',
+    macChrome: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    chromebook: 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+    windowsEdge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+    firefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+    iphoneChrome: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1',
+    iphoneSafari: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1',
+    androidPhone: 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36',
+    androidTablet: 'Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  };
+
+  it.each([
+    ['an iPad, which says Macintosh but has touch', UA.ipad, 5, { browser: 'Safari', browserVersion: 18, os: 'iPadOS', formFactor: 'tablet' }],
+    ['Safari on a Mac', UA.macSafari, 0, { browser: 'Safari', browserVersion: 18, os: 'macOS', formFactor: 'desktop' }],
+    ['Chrome on a Mac', UA.macChrome, 0, { browser: 'Chrome', browserVersion: 131, os: 'macOS', formFactor: 'desktop' }],
+    ['a Chromebook', UA.chromebook, 0, { browser: 'Chrome', browserVersion: 130, os: 'ChromeOS', formFactor: 'desktop' }],
+    ['Edge on Windows', UA.windowsEdge, 0, { browser: 'Edge', browserVersion: 131, os: 'Windows', formFactor: 'desktop' }],
+    ['Firefox', UA.firefox, 0, { browser: 'Firefox', browserVersion: 133, os: 'Windows', formFactor: 'desktop' }],
+    ['Chrome on an iPhone', UA.iphoneChrome, 5, { browser: 'Chrome', browserVersion: 131, os: 'iOS', formFactor: 'phone' }],
+    ['Safari on an iPhone', UA.iphoneSafari, 5, { browser: 'Safari', browserVersion: 18, os: 'iOS', formFactor: 'phone' }],
+    ['Samsung Internet on a phone', UA.androidPhone, 5, { browser: 'Samsung Internet', browserVersion: 26, os: 'Android', formFactor: 'phone' }],
+    ['an Android tablet', UA.androidTablet, 5, { browser: 'Chrome', browserVersion: 131, os: 'Android', formFactor: 'tablet' }],
+    ['something else', 'curl/8.0', 0, { browser: 'other', browserVersion: 0, os: 'other', formFactor: 'desktop' }],
+  ])('knows %s', (_what, userAgent, touch, expected) => {
+    expect(browserProfile(userAgent, touch)).toEqual(expected);
+  });
+});
+
+describe('timeZoneOrEmpty', () => {
+  it('keeps an IANA name and drops anything else', () => {
+    expect(timeZoneOrEmpty('America/Puerto_Rico')).toBe('America/Puerto_Rico');
+    expect(timeZoneOrEmpty('America/Argentina/Buenos_Aires')).toBe('America/Argentina/Buenos_Aires');
+    expect(timeZoneOrEmpty('UTC')).toBe('UTC');
+    expect(timeZoneOrEmpty('Etc/GMT+4')).toBe('Etc/GMT+4');
+    expect(timeZoneOrEmpty(undefined)).toBe('');
+    expect(timeZoneOrEmpty('=cmd|x')).toBe('');
+  });
+});
+
+describe('placeFromLookup', () => {
+  it('keeps the region and the country only: never the IP address, the city or the coordinates', () => {
+    const answer = {
+      ip: '203.0.113.7',
+      city: 'Cambridge',
+      region: 'Massachusetts',
+      country: 'US',
+      loc: '42.3,-71.1',
+      org: 'AS7922 Comcast',
+      postal: '02139',
+      timezone: 'America/New_York',
+    };
+    expect(placeFromLookup(answer)).toEqual({ region: 'Massachusetts', country: 'US' });
+    expect(placeFromLookup({ region: 'Puerto Rico', country: 'PR' })).toEqual({ region: 'Puerto Rico', country: 'PR' });
+    expect(placeFromLookup({ region: 'Río Grande', country: 'pr' })).toEqual({ region: 'Río Grande', country: 'PR' });
+  });
+
+  it('empties anything that isn’t a short name or a two-letter code', () => {
+    expect(placeFromLookup(null)).toEqual(NO_PLACE);
+    expect(placeFromLookup('Massachusetts')).toEqual(NO_PLACE);
+    expect(placeFromLookup({ region: 42, country: 'USA' })).toEqual(NO_PLACE);
+    expect(placeFromLookup({ region: '=IMPORTXML("x")', country: 'US' })).toEqual({ region: '', country: 'US' });
+    expect(placeFromLookup({ bogon: true, ip: '127.0.0.1' })).toEqual(NO_PLACE);
   });
 });
 
