@@ -6,7 +6,7 @@ import { normalizeKey } from '../../logic/input';
 import { pointsText } from '../../logic/scoring';
 import { playLayout, type PlayLayout } from '../../logic/layout';
 import type { Letter } from '../../logic/letters';
-import { balloon, butterflyLetter, fireworksLetter, fireworksSpark, jelly, spinBounce, type Box, type Pose } from '../../logic/fancyMotion';
+import { balloon, butterflyLetter, fireworksLetter, fireworksSpark, jelly, snackLetter, spinBounce, type Box, type Pose } from '../../logic/fancyMotion';
 import { createRandom } from '../../logic/random';
 import { rewardsRandom, type FancyEffect } from '../../logic/rewards';
 import { burstCenter, type KeepOut, type Point } from '../../logic/starBurst';
@@ -448,6 +448,12 @@ export class PlayScene extends Scene {
         this.#drive(text, (t) => butterflyLetter(t, from));
         this.#garden?.addButterfly(from, fontSize, letter.color);
         break;
+      case 'snack': {
+        const coqui = this.#garden?.coqui;
+        coqui?.snack(from);
+        this.#drive(text, (t) => snackLetter(t, from, coqui?.mouth() ?? from));
+        break;
+      }
       case 'jelly':
         this.#drive(text, (t) => jelly(t, from));
         break;

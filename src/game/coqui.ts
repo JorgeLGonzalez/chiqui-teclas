@@ -1,12 +1,17 @@
 import type { GameObjects, Scene, Time, Tweens } from 'phaser';
-import { CELEBRATION, GARDEN } from '../config';
-import { coquiHop, coquiLook, type CoquiLook } from '../logic/garden';
+import { CELEBRATION, GARDEN, LOOK, REWARDS } from '../config';
+import { snackTongue } from '../logic/fancyMotion';
+import { coquiHop, coquiLook, type CoquiLook, type CoquiSnack } from '../logic/garden';
+import type { Point } from '../logic/starBurst';
 import { reducedMotion } from './sky';
 
 /** In front of the garden's grass (-10), behind the fancy letters (-5) and the letters (0). */
 const DEPTH = -9;
 
-const LOOKS: readonly CoquiLook[] = ['coqui', 'coquiLooksUp', 'coquiLooksSide', 'coquiSings'];
+/** Its tongue: over the garden and the butterflies (-6), behind the letter it catches (-5) and the falling ones (0). */
+const TONGUE_DEPTH = -5.5;
+
+const LOOKS: readonly CoquiLook[] = ['coqui', 'coquiLooksUp', 'coquiLooksSide', 'coquiSings', 'coquiEats', 'coquiYum'];
 
 /** Where the coquí sits: the middle of its feet, and its height, in device pixels. */
 export interface Perch {
@@ -35,7 +40,8 @@ export type PerchAt = (at: number | null) => Perch;
  * bromeliad near its spot, on the grass elsewhere. It sings at each cheer
  * (its throat puffs out; the scene plays its song), looks up at the sky while
  * there are clouds, and at a level-up jumps for joy in place and sings all
- * through the celebration. The garden says where it sits (`perch`); with
+ * through the celebration. For some fancy hits it eats the letter (`snack()`),
+ * and stays put while its tongue is out. The garden says where it sits (`perch`); with
  * reduced motion it moves without hopping and doesn't puff.
  *
  * It all runs on real frames and changes nothing in the game.
@@ -60,11 +66,17 @@ export class Coqui {
   /** Which way it's looking after a hop across; null when it faces her. */
   #facing: 'left' | 'right' | null = null;
   #lookingAway: Time.TimerEvent | null = null;
+  readonly #tongue: GameObjects.Graphics;
+  #snack: CoquiSnack = null;
+  /** Its tongue going out and back, then the moment it looks pleased. */
+  #snacking: Tweens.Tween | null = null;
+  #pleased: Time.TimerEvent | null = null;
 
   constructor(scene: Scene, perch: PerchAt) {
     this.#scene = scene;
     this.#perch = perch;
     this.#image = scene.add.image(0, 0, 'coqui').setOrigin(0.5, 1).setDepth(DEPTH).setVisible(false);
+    this.#tongue = scene.add.graphics().setDepth(TONGUE_DEPTH);
   }
 
   /** How it looks now, or null while it's not on screen. */
@@ -91,6 +103,7 @@ export class Coqui {
     this.#singing = null;
     this.#lookingAway?.remove();
     this.#lookingAway = null;
+    this.#endSnack();
     this.#scene.tweens.killTweensOf(this.#puff);
     this.#scene.tweens.killTweensOf(this.#move);
     this.#from = null;
@@ -106,10 +119,11 @@ export class Coqui {
 
   /**
    * A hit: a little hop toward `toward`, where the letter was caught (a
-   * fraction of the width), unless it's in the middle of a level-up's jumps.
+   * fraction of the width), unless it's in the middle of a level-up's jumps or
+   * its tongue is out.
    */
   hop(toward: number) {
-    if (!this.#image.visible) return;
+    if (!this.#image.visible || this.#snack === 'eating') return;
     if (this.#hopHeight !== GARDEN.coqui.hopOfHeight && this.#hopTween !== null) return;
     const from = this.#spot();
     const to = coquiHop(from, toward, GARDEN.coqui.hopMostOfWidth);
@@ -126,6 +140,92 @@ export class Coqui {
     this.#move.t = 0;
     this.#scene.tweens.add({ targets: this.#move, t: 1, duration: GARDEN.coqui.hopMs, ease: 'Sine.easeInOut' });
     this.#jump(GARDEN.coqui.hopOfHeight, GARDEN.coqui.hopMs, 1);
+  }
+
+  /** Where its mouth is now, in device pixels. */
+  mouth(): Point {
+    return { x: this.#image.x, y: this.#image.y - this.#image.displayHeight * GARDEN.coqui.mouthOfHeight };
+  }
+
+  /**
+   * A snack: its tongue shoots out to the letter at `at` (device pixels) and
+   * pulls it in; then it gulps and looks pleased. The scene moves the letter,
+   * over the same `REWARDS.fancy.ms`.
+   */
+  snack(at: Point) {
+    if (!this.#image.visible) return;
+    this.#endSnack();
+    this.#snack = 'eating';
+    this.layout();
+    this.#snacking = this.#scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: REWARDS.fancy.ms,
+      onUpdate: (counter) => {
+        const t = counter.getValue() ?? 1;
+        this.#drawTongue(at, snackTongue(t));
+        if (t >= REWARDS.fancy.snack.eatenAt && this.#snack === 'eating') this.#swallow();
+      },
+      onComplete: () => {
+        this.#snacking = null;
+      },
+    });
+  }
+
+  #swallow() {
+    this.#snack = 'yum';
+    this.#pleased = this.#scene.time.delayedCall(GARDEN.coqui.yumMs, () => {
+      this.#pleased = null;
+      this.#snack = null;
+      this.layout();
+    });
+    // A cheer's song may be puffing its throat already.
+    if (this.#singing === null) {
+      this.#scene.tweens.killTweensOf(this.#puff);
+      this.#puff.scale = 1;
+      this.#scene.tweens.add({
+        targets: this.#puff,
+        scale: GARDEN.coqui.gulpScale,
+        duration: GARDEN.coqui.hopMs / 2,
+        ease: 'Sine.easeInOut',
+        yoyo: true,
+        onUpdate: () => this.layout(),
+      });
+    }
+    this.layout();
+  }
+
+  /** Its tongue, `out` of the way (0 to 1) from its mouth to `at`: pink, with the letters' outline and a round tip. */
+  #drawTongue(at: Point, out: number) {
+    this.#tongue.clear();
+    if (out <= 0) return;
+    const from = this.mouth();
+    const x = from.x + (at.x - from.x) * out;
+    const y = from.y + (at.y - from.y) * out;
+    const height = this.#image.displayHeight;
+    const width = height * GARDEN.coqui.tongueOfHeight;
+    const outline = Math.max(1, width * 0.3);
+    for (const [color, grow] of [
+      [LOOK.outline, outline],
+      [GARDEN.coqui.tongueColor, 0],
+    ] as const) {
+      const fill = Number.parseInt(color.slice(1), 16);
+      this.#tongue
+        .lineStyle(width + grow * 2, fill, 1)
+        .lineBetween(from.x, from.y, x, y)
+        .fillStyle(fill, 1)
+        .fillCircle(from.x, from.y, width / 2 + grow)
+        .fillCircle(x, y, height * GARDEN.coqui.tongueTipOfHeight + grow);
+    }
+  }
+
+  #endSnack() {
+    this.#snacking?.remove();
+    this.#snacking = null;
+    this.#pleased?.remove();
+    this.#pleased = null;
+    this.#snack = null;
+    this.#tongue.clear();
   }
 
   /** Looks the way it's going for the hop and a moment after, or at her for a hop in place. */
@@ -181,6 +281,8 @@ export class Coqui {
   /** Sings for `ms`, its throat puffing out `puffs` times. */
   #sing(ms: number, puffs: number) {
     if (!this.#image.visible) return;
+    // A song comes first: it swallows at once, and the letter still flies in.
+    this.#endSnack();
     this.#singing?.remove();
     this.#singing = this.#scene.time.delayedCall(ms, () => {
       this.#singing = null;
@@ -226,6 +328,6 @@ export class Coqui {
   }
 
   #lookNow(): CoquiLook {
-    return coquiLook(this.#singing !== null, this.#clouds, this.#facing !== null);
+    return coquiLook(this.#singing !== null, this.#clouds, this.#facing !== null, this.#snack);
   }
 }

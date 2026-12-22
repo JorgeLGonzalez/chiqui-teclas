@@ -29,8 +29,9 @@
  *   a cheer) or `celebrate` (at a level-up); null when they only shine.
  * - `coqui()`: how the garden's coquí looks: `coqui` (sitting), `coquiSings`
  *   (for a second after a cheer), `coquiLooksSide` (as it hops across, and a
- *   moment after) or `coquiLooksUp` (while there are clouds); null before a
- *   game starts.
+ *   moment after), `coquiEats` and then `coquiYum` (as it snacks on a caught
+ *   letter) or `coquiLooksUp` (while there are clouds); null before a game
+ *   starts.
  * - `coquiAt()`: where the coquí sits across the screen, as a fraction of the
  *   width (it hops toward each caught letter); null before a game starts.
  * - `tap(char)`: in tap mode, taps that letter's key on the keyboard hint as

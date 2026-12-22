@@ -7,6 +7,8 @@ import {
   fireworksLetter,
   fireworksSpark,
   butterflyLetter,
+  snackLetter,
+  snackTongue,
   jelly,
   spinBounce,
   type Box,
@@ -127,6 +129,19 @@ describe('fancy motion', () => {
     const from = { x: 400, y: 200 };
     expect(butterflyLetter(0, from)).toMatchObject({ ...from, scaleX: 1, alpha: 1 });
     expect(butterflyLetter(REWARDS.fancy.butterfly.letterUntil, from)).toMatchObject({ ...from, scaleX: 0, alpha: 0 });
+  });
+
+  it('snack: the tongue reaches the letter, holds it, and pulls it into the mouth', () => {
+    const { catchAt, pullFrom, eatenAt, shrinkTo } = REWARDS.fancy.snack;
+    const from = { x: 700, y: 100 };
+    const mouth = { x: 300, y: 550 };
+    expect([0, catchAt, pullFrom, eatenAt, 1].map(snackTongue)).toEqual([0, 1, 1, 0, 0]);
+    // The letter waits for the tongue, then moves with its tip.
+    expect(snackLetter(0, from, mouth)).toMatchObject({ ...from, scaleX: 1, alpha: 1 });
+    expect(snackLetter(pullFrom, from, mouth)).toMatchObject({ ...from, scaleX: 1, alpha: 1 });
+    const halfway = (pullFrom + eatenAt) / 2;
+    expect(snackLetter(halfway, from, mouth).x).toBeCloseTo(mouth.x + (from.x - mouth.x) * snackTongue(halfway));
+    expect(snackLetter(eatenAt, from, mouth)).toMatchObject({ ...mouth, scaleX: shrinkTo, alpha: 0 });
   });
 
   describe('jelly', () => {

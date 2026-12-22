@@ -54,17 +54,29 @@ export function droopAt(clouds: number): number {
 /**
  * How the coquí looks: sitting, looking up at the clouds, looking the way
  * it's hopping (drawn looking right; the scene mirrors it for left), or
- * singing (SPEC: Rewards, Coquí).
+ * singing (SPEC: Rewards, Coquí); or eating a letter, and pleased with it
+ * (Fancy hits).
  */
-export type CoquiLook = 'coqui' | 'coquiLooksUp' | 'coquiLooksSide' | 'coquiSings';
+export type CoquiLook = 'coqui' | 'coquiLooksUp' | 'coquiLooksSide' | 'coquiSings' | 'coquiEats' | 'coquiYum';
+
+/** Its snack: its tongue is out, or it has just swallowed; null when it isn't having one. */
+export type CoquiSnack = 'eating' | 'yum' | null;
 
 /**
- * The coquí sings while it's singing; otherwise it looks the way it's
+ * The coquí eats while its tongue is out, whatever else; it sings while it's
+ * singing; it looks pleased just after a snack; otherwise it looks the way it's
  * hopping, while it hops across; otherwise it looks up while there are
  * clouds, and sits and smiles when the sun is out.
  */
-export function coquiLook(singing: boolean, clouds: number, hoppingAcross = false): CoquiLook {
+export function coquiLook(
+  singing: boolean,
+  clouds: number,
+  hoppingAcross = false,
+  snack: CoquiSnack = null,
+): CoquiLook {
+  if (snack === 'eating') return 'coquiEats';
   if (singing) return 'coquiSings';
+  if (snack === 'yum') return 'coquiYum';
   if (hoppingAcross) return 'coquiLooksSide';
   return clouds > 0 ? 'coquiLooksUp' : 'coqui';
 }

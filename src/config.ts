@@ -548,6 +548,14 @@ export const GARDEN = {
     /** A cheer: it sings for this long, its throat puffing out to `puffScale` twice. */
     singMs: 1000,
     puffScale: 1.08,
+    /** Its snack (SPEC: Rewards, Fancy hits): its mouth's height, in its own; and its tongue's width and tip, in its heights. */
+    mouthOfHeight: 0.58,
+    tongueColor: '#ff7d92',
+    tongueOfHeight: 0.1,
+    tongueTipOfHeight: 0.11,
+    /** After it swallows, it looks pleased this long, and gulps, swelling to `gulpScale`. */
+    yumMs: 1100,
+    gulpScale: 1.15,
   },
 } as const;
 
@@ -645,6 +653,8 @@ export const REWARDS = {
      */
     /** Butterfly: the letter turns this much as it shrinks away into the butterfly, by `letterUntil` of the way through. */
     butterfly: { turnDegrees: 180, letterUntil: 0.22 },
+    /** Snack: the coquí's tongue reaches the letter by `catchAt`, holds it until `pullFrom`, and has it in its mouth by `eatenAt`, this small. */
+    snack: { catchAt: 0.16, pullFrom: 0.26, eatenAt: 0.58, shrinkTo: 0.2 },
     jelly: { swellTo: 1.35, swellUntil: 0.2, wobble: 0.18, wobbles: 4, shrinkFrom: 0.75 },
   },
 } as const;

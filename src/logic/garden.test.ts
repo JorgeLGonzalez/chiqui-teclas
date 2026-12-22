@@ -93,6 +93,12 @@ describe('coquiLook', () => {
     expect(coquiLook(true, 3)).toBe('coquiSings');
   });
 
+  it('eats whatever else it does, and is pleased after, unless it sings', () => {
+    expect(coquiLook(true, 3, true, 'eating')).toBe('coquiEats');
+    expect(coquiLook(false, 3, true, 'yum')).toBe('coquiYum');
+    expect(coquiLook(true, 0, false, 'yum')).toBe('coquiSings');
+  });
+
   it('looks up while there are clouds, and smiles in the sun', () => {
     expect(coquiLook(false, 0)).toBe('coqui');
     expect(coquiLook(false, 1)).toBe('coquiLooksUp');

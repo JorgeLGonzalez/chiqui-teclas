@@ -157,3 +157,29 @@ export function butterflyLetter(t: number, from: Point): Pose {
   const scale = 1 - smoothStep(at);
   return { x: from.x, y: from.y, angle: turnDegrees * at, scaleX: scale, scaleY: scale, alpha: 1 - at };
 }
+
+/**
+ * Snack, the coquí's tongue: how far it's out, from its mouth (0) to the
+ * letter (1). It shoots out, sticks for a moment, and pulls back in.
+ */
+export function snackTongue(t: number): number {
+  const { catchAt, pullFrom, eatenAt } = fancy.snack;
+  const at = clamp01(t);
+  if (at <= pullFrom) return easeOut(clamp01(at / catchAt));
+  return 1 - smoothStep(clamp01((at - pullFrom) / (eatenAt - pullFrom)));
+}
+
+/** Snack, the letter: in place until the tongue pulls it in to `mouth`, shrinking; then it's eaten. */
+export function snackLetter(t: number, from: Point, mouth: Point): Pose {
+  const { pullFrom, eatenAt, shrinkTo } = fancy.snack;
+  const out = t <= pullFrom ? 1 : snackTongue(t);
+  const scale = shrinkTo + (1 - shrinkTo) * out;
+  return {
+    x: mouth.x + (from.x - mouth.x) * out,
+    y: mouth.y + (from.y - mouth.y) * out,
+    angle: 0,
+    scaleX: scale,
+    scaleY: scale,
+    alpha: t >= eatenAt ? 0 : 1,
+  };
+}

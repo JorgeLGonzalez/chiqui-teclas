@@ -754,6 +754,27 @@ test('butterflies: a letter with the butterfly effect settles on a plant and sta
   expect(await page.evaluate(() => window.__chiqui?.butterflies())).toEqual([]);
 });
 
+test('the coquí’s snack: it eats the letter with the snack effect, and is itself again after', async ({ page }) => {
+  await startWithSettings(page, { mode: 'relaxed' });
+  const looks = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    for (let t = 0; t < 600_000; t += 100) {
+      c.step(100);
+      const [letter] = c.letters();
+      if (letter === undefined) continue;
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: letter.letter }));
+      const last = c.events(5).filter((e) => e.name === 'fancyHit').at(-1);
+      if (last?.name === 'fancyHit' && last.payload.effect === 'snack') return { eating: c.coqui(), at: c.coquiAt() };
+    }
+    return null;
+  });
+  expect(looks?.eating).toBe('coquiEats');
+  await expect.poll(() => page.evaluate(() => window.__chiqui?.coqui()), { timeout: 5000 }).toBe('coquiYum');
+  await expect.poll(() => page.evaluate(() => window.__chiqui?.coqui()), { timeout: 5000 }).toBe('coqui');
+  expect(await page.evaluate(() => window.__chiqui?.coquiAt())).toBe(looks?.at);
+});
+
 test('key mashing brings a calm down: keys do nothing during it, and work again after', async ({ page }) => {
   await startWithSettings(page, {});
 
