@@ -476,8 +476,9 @@ test('Relajado levels up every 50 hits, growing a plant, drops a level after 3 m
   });
 
   expect(played.levelsSeen).toEqual([1, 2, 3]);
-  expect(played.scoreAtLevelUp).toEqual([50, 100]);
-  expect(played.top).toMatchObject({ status: 'playing', level: 3, score: 105, misses: 0, lives: null });
+  // Each hit scores its level: 50 hits at level 1, then 50 at level 2 (+2 each), then 5 at level 3 (+3 each).
+  expect(played.scoreAtLevelUp).toEqual([50, 50 + 100]);
+  expect(played.top).toMatchObject({ status: 'playing', level: 3, score: 50 + 100 + 15, misses: 0, lives: null });
   // Two misses keep the level; the third in a row drops it to 2.
   expect(played.levelAfterMiss).toEqual([3, 3, 2]);
   // Three letters in a row untouched is also nobody playing: the game pauses itself, on the third.
@@ -658,15 +659,17 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
   const sixtieth = await page.evaluate(() => {
     const c = window.__chiqui;
     if (!c) throw new Error('No debug hook');
-    for (let t = 0; t < 120_000 && c.state().session.score < 60; t += 100) {
+    // Ten more hits, at level 2: the 60th hit of the game.
+    for (let t = 0; t < 120_000 && c.state().session.towardLevel < 10; t += 100) {
       c.step(100);
       const lowest = [...c.letters()].sort((a, b) => b.y - a.y)[0];
       if (lowest !== undefined) window.dispatchEvent(new KeyboardEvent('keydown', { key: lowest.letter }));
     }
     const cheer = c.events(50).filter((e) => e.name === 'cheer').at(-1);
-    return cheer?.name === 'cheer' ? cheer.payload : null;
+    return cheer?.name === 'cheer' ? { ...cheer.payload, score: c.state().session.score } : null;
   });
-  expect(sixtieth).toMatchObject({ hits: 60 });
+  // At level 2 each hit scores 2: 50 + 10 × 2.
+  expect(sixtieth).toMatchObject({ hits: 60, score: 70 });
   if (sixtieth === null) throw new Error('No cheer at 60');
   await expect(banner).toContainText(cheerText(sixtieth.phrase, 'es'));
   // It goes away after about 1.5 seconds.

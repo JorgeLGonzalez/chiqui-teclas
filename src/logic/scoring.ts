@@ -23,6 +23,18 @@ export interface Progress {
 export interface HitResult {
   readonly progress: Progress;
   readonly leveledUp: boolean;
+  /** What the hit scored: its level, before any level-up it brings. 0 once the game is over. */
+  readonly points: number;
+}
+
+/** What floats up from a caught letter: "+1", "+3". The same in both languages. */
+export function pointsText(points: number): string {
+  return `+${points}`;
+}
+
+/** What a hit at `level` scores: the level, so +1 at level 1, +3 at level 3 (SPEC: Mechanics, Hit). */
+export function pointsForHit(level: number): number {
+  return level;
 }
 
 export interface MissResult {
@@ -53,26 +65,28 @@ export function startProgress(mode: Mode, level = 1): Progress {
 }
 
 /**
- * A correct key: +1 point, and the miss streak starts over. Every
+ * A correct key: points for the level it's at (`pointsForHit`), and the miss streak starts over. Every
  * `LEVEL_UP.hitsPerLevel` hits since the level last changed, the level goes up.
  * There's no top level: past the end of a mode's level table the level keeps
  * counting, and the difficulty stays at the table's last row.
  */
 export function scoreHit(progress: Progress): HitResult {
   if (progress.over) {
-    return { progress, leveledUp: false };
+    return { progress, leveledUp: false, points: 0 };
   }
+  const points = pointsForHit(progress.level);
   const hitsTowardLevel = progress.hitsTowardLevel + 1;
   const leveledUp = hitsTowardLevel >= LEVEL_UP.hitsPerLevel;
   return {
     progress: {
       ...progress,
-      score: progress.score + 1,
+      score: progress.score + points,
       level: leveledUp ? progress.level + 1 : progress.level,
       hitsTowardLevel: leveledUp ? 0 : hitsTowardLevel,
       missStreak: 0,
     },
     leveledUp,
+    points,
   };
 }
 

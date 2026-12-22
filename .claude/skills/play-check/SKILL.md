@@ -84,7 +84,7 @@ for (const e of c.events(500)) counts[e.name] = (counts[e.name] ?? 0) + 1;
 
 ## 3. Check
 
-- `session.score` equals `counts.hit`, and `session.misses` equals `counts.miss`.
+- `session.score` is the sum of each `hit` event's points, its level (`counts.hit` while the game stays at level 1), and `session.misses` equals `counts.miss`.
 - `session.wrongKeys` is 1; a miss never counts as a wrong key.
 - Reto: `session.lives` is 5 minus the misses, and at 0 the status is `over`
   with a `gameOver` event. Relajado: `lives` is null and it never ends.

@@ -49,6 +49,8 @@ export type RoundEvent =
       readonly type: 'hit';
       readonly letter: FallingLetter;
       readonly score: number;
+      /** What this hit scored: its level (SPEC: Mechanics, Hit). The scene floats "+N". */
+      readonly points: number;
       /** Hits toward the next level after this one; 0 on the hit that levels up (SPEC: Rewards, Progress bar). */
       readonly towardLevel: number;
       /** Its fancy effect, about 1 hit in 8 (SPEC: Rewards, Fancy hits), otherwise null. */
@@ -186,6 +188,11 @@ export class Round {
     this.#progress = startProgress(mode, startLevel);
     this.#hintFades = hintFades;
     this.#whenSeen = { lives: this.#progress.lives, weather: this.#weather };
+  }
+
+  /** Letters caught this game. The score grows faster at higher levels (SPEC: Mechanics, Hit). */
+  get hits(): number {
+    return this.#rewards.hits;
   }
 
   /** The letters on screen, in spawn order. */
@@ -341,6 +348,7 @@ export class Round {
         type: 'hit',
         letter,
         score: this.#progress.score,
+        points: result.points,
         towardLevel: this.#progress.hitsTowardLevel,
         fancy: reward.fancy,
       },

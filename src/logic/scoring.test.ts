@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEVEL_UP } from '../config';
-import { scoreHit, scoreMiss, startProgress, type Progress } from './scoring';
+import { pointsForHit, pointsText, scoreHit, scoreMiss, startProgress, type Progress } from './scoring';
 
 function hits(progress: Progress, count: number): Progress {
   let current = progress;
@@ -61,7 +61,25 @@ describe('scoreHit', () => {
   it('keeps leveling up in relaxed mode too, past the end of its level table', () => {
     const progress = hits(startProgress('relaxed'), 10 * LEVEL_UP.hitsPerLevel);
     expect(progress.level).toBe(11);
-    expect(progress.score).toBe(10 * LEVEL_UP.hitsPerLevel);
+    // Each level's 50 hits score that level: 50 × (1 + 2 + … + 10).
+    expect(progress.score).toBe(LEVEL_UP.hitsPerLevel * 55);
+  });
+
+  it('scores each hit at its level: +1 at level 1, +2 at level 2', () => {
+    expect([1, 2, 7].map(pointsForHit)).toEqual([1, 2, 7]);
+    const first = scoreHit(startProgress('relaxed'));
+    expect(first).toMatchObject({ points: 1, progress: { score: 1 } });
+    const two = scoreHit(startProgress('challenge', 2));
+    expect(two).toMatchObject({ points: 2, progress: { score: 2 } });
+    expect(pointsText(1)).toBe('+1');
+    expect(pointsText(12)).toBe('+12');
+  });
+
+  it('scores the level-up hit at the level it leaves', () => {
+    const almost = hits(startProgress('relaxed'), LEVEL_UP.hitsPerLevel - 1);
+    const up = scoreHit(almost);
+    expect(up).toMatchObject({ leveledUp: true, points: 1, progress: { level: 2, score: LEVEL_UP.hitsPerLevel } });
+    expect(scoreHit(up.progress).points).toBe(2);
   });
 
   it('resets the miss streak', () => {
@@ -72,7 +90,7 @@ describe('scoreHit', () => {
 
   it('does nothing once the game is over', () => {
     const over = misses(startProgress('challenge'), 5);
-    expect(scoreHit(over)).toEqual({ progress: over, leveledUp: false });
+    expect(scoreHit(over)).toEqual({ progress: over, leveledUp: false, points: 0 });
   });
 });
 
