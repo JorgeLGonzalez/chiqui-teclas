@@ -15,6 +15,7 @@ function fakeScene(onAdvance: (seconds: number) => void = () => {}) {
     weather: () => ({ clouds: 2, raining: false }),
     garden: () => ['helecho', 'bromelia'],
     coqui: () => 'coquiSings',
+    coquiAt: () => 0.42,
     holdClock: (value) => held.push(value),
     advance: onAdvance,
     spawn: (letter: Letter, x = 0.3) => {
@@ -97,11 +98,13 @@ describe('debug hook', () => {
     expect(hook.garden()).toEqual(['helecho', 'bromelia']);
   });
 
-  it('gives no coquí before the scene starts, then how the scene’s looks', () => {
+  it('gives no coquí before the scene starts, then how the scene’s looks and where it sits', () => {
     const { hook, link } = setUp();
     expect(hook.coqui()).toBeNull();
+    expect(hook.coquiAt()).toBeNull();
     link.attach(fakeScene().scene);
     expect(hook.coqui()).toBe('coquiSings');
+    expect(hook.coquiAt()).toBe(0.42);
   });
 
   it('holds the clock, even for a scene that starts later', () => {

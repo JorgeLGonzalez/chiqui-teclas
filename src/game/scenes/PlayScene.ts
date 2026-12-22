@@ -235,6 +235,7 @@ export class PlayScene extends Scene {
       weather: () => this.#round?.weather ?? SUNNY,
       garden: () => this.#garden?.plants() ?? [],
       coqui: () => this.#garden?.coqui.look ?? null,
+      coquiAt: () => this.#garden?.coqui.at ?? null,
       holdClock: (held) => {
         this.#clockHeld = held;
       },
@@ -308,7 +309,7 @@ export class PlayScene extends Scene {
             this.#fancy(event.letter, fancy, event.points);
           }
           this.#play('pop');
-          this.#garden?.coqui.hop();
+          this.#garden?.coqui.hop(event.letter.x);
           this.#bus.emit('hit', { letter: event.letter.letter, score: event.score, towardLevel: event.towardLevel });
           if (fancy !== null) this.#bus.emit('fancyHit', { effect: fancy });
           break;

@@ -568,6 +568,48 @@ test('Reto’s weather: a cloud per miss, rain on the fifth, no hearts, and the 
   expect(await page.evaluate(() => window.__chiqui?.coqui())).toBe('coqui');
 });
 
+test('the coquí hops toward each caught letter, a little at a time, and goes home for a new game', async ({ page }) => {
+  await startWithSettings(page, { mode: 'relaxed' });
+  const played = await page.evaluate(() => {
+    const c = window.__chiqui;
+    if (!c) throw new Error('No debug hook');
+    const home = c.coquiAt();
+    const spots: (number | null)[] = [];
+    const looks: (string | null)[] = [];
+    // Five letters caught at the left edge: it hops their way, at most 0.15 of the width a hop.
+    for (let i = 0; i < 5; i += 1) {
+      c.step(0);
+      c.spawn('A', 0.05);
+      c.step(300);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'A' }));
+      spots.push(c.coquiAt());
+      looks.push(c.coqui());
+    }
+    return { home, spots, looks };
+  });
+  if (played.home === null) throw new Error('No coquí');
+  const home = played.home;
+  const spots = played.spots.map((spot) => spot ?? Number.NaN);
+  // Each hop goes left (or stays, once it's there), never more than its reach, and it ends where the letters were.
+  const froms = spots.map((_, i) => (i === 0 ? home : (spots[i - 1] ?? home)));
+  spots.forEach((spot, i) => {
+    const from = froms[i] ?? home;
+    expect(spot).toBeLessThanOrEqual(from);
+    expect(from - spot).toBeLessThanOrEqual(0.15 + 1e-9);
+  });
+  expect(spots.at(-1)).toBeCloseTo(0.05);
+  // It looks the way it hops, and at her for a hop in place (no cheer in the first five hits).
+  expect(played.looks).toEqual(spots.map((spot, i) => ((froms[i] ?? home) - spot > 1e-6 ? 'coquiLooksSide' : 'coqui')));
+  expect(played.looks[0]).toBe('coquiLooksSide');
+
+  // A new game puts it back home in the bromeliad.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: STRINGS.es.backToTitle }).click();
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await session(page))?.status).toBe('playing');
+  expect(await page.evaluate(() => window.__chiqui?.coquiAt())).toBeCloseTo(home);
+});
+
 test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50th the level-up’s celebration takes its place', async ({
   page,
 }) => {

@@ -443,6 +443,15 @@ export const GARDEN = {
     /** A hit: it hops this share of its height, up and down over `hopMs`. */
     hopOfHeight: 0.35,
     hopMs: 320,
+    /**
+     * Each hop goes toward the caught letter, at most this share of the
+     * width at a time (about a plant's spot), and it stays where it lands.
+     */
+    hopMostOfWidth: 0.15,
+    /** It looks the way it hopped for this long after it lands, then faces her again. */
+    lookAfterHopMs: 500,
+    /** Within this share of the band of its bromeliad's spot, it sits up in the bromeliad; farther, on the grass. */
+    bromeliaReachOfBand: 0.5,
     /** A cheer: it sings for this long, its throat puffing out to `puffScale` twice. */
     singMs: 1000,
     puffScale: 1.08,

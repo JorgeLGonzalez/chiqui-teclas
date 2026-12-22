@@ -51,13 +51,32 @@ export function droopAt(clouds: number): number {
   return Math.min(Math.max(clouds, 0) / WEATHER.darkestAtClouds, 1);
 }
 
-/** How the coquí looks: sitting, looking up at the clouds, or singing (SPEC: Rewards, Coquí). */
-export type CoquiLook = 'coqui' | 'coquiLooksUp' | 'coquiSings';
+/**
+ * How the coquí looks: sitting, looking up at the clouds, looking the way
+ * it's hopping (drawn looking right; the scene mirrors it for left), or
+ * singing (SPEC: Rewards, Coquí).
+ */
+export type CoquiLook = 'coqui' | 'coquiLooksUp' | 'coquiLooksSide' | 'coquiSings';
 
-/** The coquí sings while it's singing, looks up while there are clouds, and otherwise sits and smiles. */
-export function coquiLook(singing: boolean, clouds: number): CoquiLook {
+/**
+ * The coquí sings while it's singing; otherwise it looks the way it's
+ * hopping, while it hops across; otherwise it looks up while there are
+ * clouds, and sits and smiles when the sun is out.
+ */
+export function coquiLook(singing: boolean, clouds: number, hoppingAcross = false): CoquiLook {
   if (singing) return 'coquiSings';
+  if (hoppingAcross) return 'coquiLooksSide';
   return clouds > 0 ? 'coquiLooksUp' : 'coqui';
+}
+
+/**
+ * Where the coquí lands when it hops from `from` toward a caught letter at
+ * `toward`, both as fractions of the width: all the way if it's near, or
+ * `most` of the width at a time, and never off the screen.
+ */
+export function coquiHop(from: number, toward: number, most: number): number {
+  const step = Math.min(Math.max(toward - from, -most), most);
+  return Math.min(Math.max(from + step, 0), 1);
 }
 
 /**

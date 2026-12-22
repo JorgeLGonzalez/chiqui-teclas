@@ -19,7 +19,7 @@ describe('the garden’s plants', () => {
       const { width, height } = draw();
       return `${width} by ${height}`;
     });
-    expect(Object.keys(COQUI).sort()).toEqual(['coqui', 'coquiLooksUp', 'coquiSings']);
+    expect(Object.keys(COQUI).sort()).toEqual(['coqui', 'coquiLooksSide', 'coquiLooksUp', 'coquiSings']);
     expect(new Set(sizes).size).toBe(1);
   });
 
