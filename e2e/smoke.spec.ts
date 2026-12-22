@@ -866,8 +866,38 @@ test('nobody playing: 20 seconds with no key brings "¿Sigues ahí?", asked by t
   await expectNoRound(page);
 });
 
-test('the HUD draws over the letters, on a see-through backing', async ({ page }) => {
+test('with a keyboard, the HUD sits beside the keys: the score right of M, the level left of Z', async ({ page }) => {
   await startWithSettings(page, {});
+  await expect(page.locator('.hud')).toHaveAttribute('data-place', 'keyboard');
+  await expect(page.getByTestId('hud-score')).toHaveText('Puntos 0');
+  await expect(page.getByTestId('hud-level')).toHaveText('Nivel 1');
+  const box = async (selector: string) => {
+    const found = await page.locator(selector).boundingBox();
+    if (found === null) throw new Error(`No box for ${selector}`);
+    return found;
+  };
+  const score = await box('.hud-score-spot');
+  const level = await box('.hud-level-spot');
+  const m = await box('[data-key="M"]');
+  const z = await box('[data-key="Z"]');
+  const p = await box('[data-key="P"]');
+  const q = await box('[data-key="Q"]');
+  // In M's row, after it, up to where P ends; and before Z, from where Q begins.
+  expect(score.y).toBeCloseTo(m.y, 0);
+  expect(score.x).toBeGreaterThanOrEqual(m.x + m.width);
+  expect(score.x + score.width).toBeCloseTo(p.x + p.width, 0);
+  expect(level.y).toBeCloseTo(z.y, 0);
+  expect(level.x).toBeCloseTo(q.x, 0);
+  expect(level.x + level.width).toBeLessThanOrEqual(z.x);
+  // The progress bar is in the score's spot.
+  const bar = await box('.hud-score-spot .progress-bar');
+  expect(bar.x).toBeGreaterThanOrEqual(score.x);
+  expect(bar.x + bar.width).toBeLessThanOrEqual(score.x + score.width);
+});
+
+test('with no keyboard, the HUD draws over the letters, on a see-through backing', async ({ page }) => {
+  await startWithSettings(page, { keyboardHint: 'off' });
+  await expect(page.locator('.hud')).toHaveAttribute('data-place', 'corner');
   // A letter right in the HUD's corner, where the score is.
   await page.evaluate(() => {
     window.__chiqui?.spawn('C', 0);

@@ -176,8 +176,10 @@ that touches sound, the voice, iPad input, full screen or the screen's size.
       `g`), sharp at the edges, not blurry.
 - [ ] Play a Relajado game for a minute: hits pop with a +1, misses flash at the
       bottom, a wrong key makes a soft boop, and the game never ends.
-- [ ] The score in the top-left corner stays readable when a letter falls
-      behind it.
+- [ ] The score (with the progress bar) sits right of M and the level (a
+      sprout and its number) left of Z, readable and clear of the keys, in
+      landscape and portrait. With the keyboard hint off, the score in the
+      top-left corner stays readable when a letter falls behind it.
 - [ ] Misses bring clouds over the sun in the top-right corner and dim the sky;
       in Relajado 5 hits in a row blow one away, and in Reto it rains on the
       fifth, behind the game over screen.
