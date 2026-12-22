@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOOK, WEATHER } from './config';
+import { GARDEN, KEYBOARD_HINT_KEYS, LOOK, WEATHER } from './config';
 import { contrastRatio, mixColors } from './logic/color';
 import { skyColor } from './logic/weather';
 
@@ -30,5 +30,12 @@ describe('palette contrast', () => {
 
   it.each(LOOK.letterColors)('keeps the letter color %s clear inside its outline', (color) => {
     expect(contrastRatio(color, LOOK.outline)).toBeGreaterThanOrEqual(LEAST_CONTRAST);
+  });
+
+  it('keeps the keys clear on the soil, their labels clear on them, and the lit key’s ring clear on the soil', () => {
+    const { fill, label, ring } = KEYBOARD_HINT_KEYS;
+    expect(contrastRatio(fill, GARDEN.soilColor)).toBeGreaterThanOrEqual(LEAST_CONTRAST);
+    expect(contrastRatio(label, fill)).toBeGreaterThanOrEqual(LEAST_CONTRAST);
+    expect(contrastRatio(ring, GARDEN.soilColor)).toBeGreaterThanOrEqual(LEAST_CONTRAST);
   });
 });

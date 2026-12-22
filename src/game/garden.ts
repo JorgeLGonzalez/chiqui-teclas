@@ -38,7 +38,7 @@ export function loadGarden(scene: Scene) {
 
 /**
  * The garden along the bottom of the play area (SPEC: Rewards, Garden):
- * grass, and a plant for each level. `show()` is given the level; a new
+ * grass, the soil below it behind the keyboard, and a plant for each level. `show()` is given the level; a new
  * plant grows from the ground, and one lost to a level drop shrinks away
  * (with reduced motion they fade in and out). Under the clouds the plants
  * droop a little and darken with the sky. The coquí lives in it, in the
@@ -112,7 +112,7 @@ export class Garden {
     return this.#growing.filter((growing) => !growing.leaving).map((growing) => growing.plant.name);
   }
 
-  /** Redraws the grass and the plants for the screen's size now. */
+  /** Redraws the grass, the soil and the plants for the screen's size now. */
   layout() {
     this.#grass.clear();
     if (!this.#shown) return;
@@ -122,12 +122,17 @@ export class Garden {
     const top = playHeight - grass;
     const outline = Math.max(1, grass * GARDEN.grassOutlineOfGrass);
     const bump = grass * 0.55;
+    // The soil fills the rest of the screen, behind the keyboard; with no keyboard there's none.
+    if (height > playHeight) {
+      this.#grass.fillStyle(hex(GARDEN.soilColor), 1).fillRect(0, playHeight, width, height - playHeight);
+      this.#grass.fillStyle(hex(GARDEN.soilShadeColor), 1).fillRect(0, playHeight, width, grass * GARDEN.soilShadeOfGrass);
+    }
     // Gentle bumps along its top: the outline color first, a little bigger, then the grass on it.
     for (const [color, grow] of [
       [LOOK.outline, outline],
       [GARDEN.grassColor, 0],
     ] as const) {
-      this.#grass.fillStyle(Number.parseInt(color.slice(1), 16), 1);
+      this.#grass.fillStyle(hex(color), 1);
       this.#grass.fillRect(0, top + bump * 0.5 - grow, width, playHeight - top - bump * 0.5 + grow);
       for (let x = bump * 0.6; x < width + bump; x += bump * 1.4) {
         this.#grass.fillCircle(x, top + bump * 0.5, bump * 0.8 + grow);
@@ -229,6 +234,11 @@ export class Garden {
     const inBromelia = Math.abs(x - home.x) <= band * GARDEN.coqui.bromeliaReachOfBand;
     return { x, y: inBromelia ? home.y : ground, height: coquiHeight };
   }
+}
+
+/** A `#rrggbb` color as the number Phaser's shapes take. */
+function hex(color: string): number {
+  return Number.parseInt(color.slice(1), 16);
 }
 
 /** The texture key for a plant's picture. */
