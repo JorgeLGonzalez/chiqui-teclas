@@ -273,7 +273,7 @@ Small, frequent rewards for catching letters, and a gentle sign for missing them
 - **Relajado:** clouds stop at 3, a light overcast. A run of 5 hits in a row blows the newest cloud away, and the sky brightens again, so the sun coming back is a reward in itself. Only a miss breaks the run; a wrong key doesn't.
 - **Reto:** the clouds are the lives lost, so they replace the hearts: one cloud per miss. On the fifth a gentle rain starts, and the game over screen comes up over it.
 - **Healing in Reto** (#81): a run of **10 hits in a row** blows the newest cloud away and gives its life back, never more than the 5 she started with, so a game that's going badly can turn around. It's Relajado's rule with a longer run, since here a cloud is a life. Only a miss breaks the run; a wrong key doesn't. The round emits `healed` with the lives after it, right after the `weather`, and the adapter copies them into the `session` slice. The pause for nobody playing gives back lives too (see Mechanics).
-- The weather is pure logic (`src/logic/weather.ts`), kept by the round, drawn by the scene behind the letters, and the scene emits `weather` when it changes. No randomness: each cloud has its own spot, and the rain's drops are spread evenly.
+- The weather is pure logic (`src/logic/weather.ts`), kept by the round, drawn by the scene behind the letters, and the scene emits `weather` when it changes. No randomness: each cloud has its own spot, and the rain's drops are spread evenly (`src/logic/rain.ts`). Each drop leans down to the left and falls the way it leans, sliding along its own line, not straight down (#82).
 - With reduced motion the clouds fade in and out in place rather than drift, and the rain holds still.
 - A new game starts sunny.
 

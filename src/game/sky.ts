@@ -1,6 +1,7 @@
 import type { GameObjects, Scene, Tweens } from 'phaser';
 import { LOOK, WEATHER } from '../config';
 import { mixColors } from '../logic/color';
+import { rainDrops } from '../logic/rain';
 import type { KeepOut } from '../logic/starBurst';
 import { sunPlace, type WeatherView } from '../logic/weather';
 
@@ -111,20 +112,13 @@ export class Sky {
     if (!this.#raining && this.#rain.alpha === 0) return;
     const { rain } = WEATHER;
     const { width } = this.#scene.scale;
-    const playHeight = this.#playHeight();
     const shorter = Math.min(width, this.#scene.scale.height);
     const length = shorter * rain.lengthOfShorterSide;
-    const lean = length * rain.slant;
     // With reduced motion the drops hold still where they are.
     const fallen = reducedMotion() ? 0 : (timeMs / 1000) * rain.speed;
     this.#rain.clear().lineStyle(Math.max(1, shorter * rain.widthOfShorterSide), rain.color, rain.alpha);
-    for (let i = 0; i < rain.drops; i += 1) {
-      // Across, spread evenly by the golden ratio; down, scattered by a fixed
-      // hash of the drop's number, so the drops don't line up in stripes. No
-      // randomness, so nothing touches the game's seed.
-      const x = fraction(i * 0.618034 + 0.11) * (width + lean);
-      const y = fraction(fraction(Math.sin(i * 12.9898) * 43758.5453) + fallen) * (playHeight + length) - length;
-      this.#rain.lineBetween(x, y, x - lean, y + length);
+    for (const drop of rainDrops({ width, height: this.#playHeight(), length }, fallen)) {
+      this.#rain.lineBetween(drop.x1, drop.y1, drop.x2, drop.y2);
     }
   }
 
@@ -231,8 +225,4 @@ export class Sky {
 /** Whether the device asks for reduced motion (SPEC: Rewards). */
 export function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function fraction(value: number): number {
-  return value - Math.floor(value);
 }
