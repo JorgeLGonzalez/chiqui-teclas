@@ -17,7 +17,7 @@ function setup(options: { running?: boolean; failLoad?: boolean } = {}) {
       { name: 'Mónica', lang: 'es-ES', localService: true, default: false },
       { name: 'Samantha', lang: 'en-US', localService: true, default: false },
     ],
-    files: ['es/letter-a.mp3', 'es/letter-b.mp3'],
+    loadOrder: (language) => (language === 'es' ? [['es/tap.mp3', 'es/a.mp3'], ['en/a.mp3']] : [['en/a.mp3'], ['es/a.mp3']]),
     find: (lang, text) => (lang.startsWith('es') && text === 'a' ? 'es/letter-a.mp3' : null),
     load(file) {
       loads.push(file);
@@ -52,13 +52,24 @@ function setup(options: { running?: boolean; failLoad?: boolean } = {}) {
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe('createClipVoice', () => {
-  it('lists the voices that made the clips, and starts loading every clip then', () => {
+  it('lists the voices that made the clips, without loading any clip', () => {
     const { voice, loads } = setup();
-    expect(loads).toEqual([]);
     expect(voice.synth.getVoices().map((v) => v.name)).toEqual(['Mónica', 'Samantha']);
-    expect(loads).toEqual(['es/letter-a.mp3', 'es/letter-b.mp3']);
-    voice.synth.getVoices();
-    expect(loads).toHaveLength(2);
+    expect(loads).toEqual([]);
+  });
+
+  it('preloads a group at a time, each once the one before it is in', async () => {
+    const { voice, loads } = setup();
+    const done = voice.preload('es');
+    expect(loads).toEqual(['es/tap.mp3', 'es/a.mp3']);
+    await done;
+    expect(loads).toEqual(['es/tap.mp3', 'es/a.mp3', 'en/a.mp3']);
+  });
+
+  it('goes on preloading past clips that fail', async () => {
+    const { voice, loads } = setup({ failLoad: true });
+    await voice.preload('en');
+    expect(loads).toEqual(['en/a.mp3', 'es/a.mp3']);
   });
 
   it('plays the clip for the text, in the voice’s language, and reports start and end', async () => {

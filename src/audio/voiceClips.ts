@@ -71,6 +71,22 @@ export function clipFile(clip: Pick<VoiceClip, 'language' | 'key'>): string {
   return `${clip.language}/${clip.key}.mp3`;
 }
 
+/** What the Title says, which may be the first thing heard. */
+const TITLE_KEYS: ReadonlySet<string> = new Set(['press-space', 'tap-to-play']);
+
+/**
+ * Every clip once, in the order to load them (SPEC: Loading): the Title's
+ * prompts in `language`, the rest of `language`, then the other language.
+ */
+export function clipLoadOrder(language: Language): readonly (readonly VoiceClip[])[] {
+  const own = VOICE_CLIPS.filter((clip) => clip.language === language);
+  return [
+    own.filter((clip) => TITLE_KEYS.has(clip.key)),
+    own.filter((clip) => !TITLE_KEYS.has(clip.key)),
+    VOICE_CLIPS.filter((clip) => clip.language !== language),
+  ];
+}
+
 const byText = new Map(VOICE_CLIPS.map((clip) => [`${clip.language}|${clip.text}`, clip]));
 
 /** The clip that says `text` in `language`, or null if there is none. */
