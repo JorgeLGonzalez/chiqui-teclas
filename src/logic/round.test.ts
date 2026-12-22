@@ -166,16 +166,32 @@ describe('Round', () => {
       expect(target).toMatchObject({ letter: lowest?.letter ?? null, lit: lowest !== undefined, help: true });
       // Three hits in a row end the help.
       const after: RoundEvent[] = [];
-      for (let t = 0; t < 60 && r.progress.score < 3; t += CLOCK.stepSeconds) {
+      for (let t = 0; t < 60 && r.hits < 3; t += CLOCK.stepSeconds) {
         after.push(...r.step(CLOCK.stepSeconds, WIDTH), ...typeLowest(r));
       }
-      expect(r.progress.score).toBe(3);
+      expect(r.hits).toBe(3);
+      // At level 6, each scores 6.
+      expect(r.progress.score).toBe(18);
       const last = after.filter((e) => e.type === 'targetChanged').at(-1);
       expect(last).toMatchObject({ help: false });
     });
   });
 
   describe('typing', () => {
+    it('a hit scores its level: +3 at level 3, and the level-up hit scores the level it leaves', () => {
+      const r = round('relaxed', VOWELS, 1, rewardsRandom(1), 3);
+      const hits: RoundEvent[] = [];
+      while (r.hits < LEVEL_UP.hitsPerLevel + 1) {
+        run(r, CLOCK.stepSeconds);
+        hits.push(...typeLowest(r).filter((e) => e.type === 'hit'));
+      }
+      const points = hits.map((e) => (e.type === 'hit' ? e.points : null));
+      expect(points.slice(0, LEVEL_UP.hitsPerLevel)).toEqual(Array.from({ length: LEVEL_UP.hitsPerLevel }, () => 3));
+      expect(points.at(-1)).toBe(4);
+      expect(r.progress.score).toBe(3 * LEVEL_UP.hitsPerLevel + 4);
+      expect(hits.at(-1)).toMatchObject({ score: r.progress.score });
+    });
+
     it('a letter on screen is a hit: +1, gone, and a new target', () => {
       const r = round();
       run(r, CLOCK.stepSeconds);
@@ -185,7 +201,7 @@ describe('Round', () => {
       // Whether it's fancy is the rewards' own first draw for this seed.
       const { fancy } = rewardAfterHit(startRewards(), rewardsRandom(1), false);
       expect(events).toEqual([
-        { type: 'hit', letter, score: 1, towardLevel: 1, fancy },
+        { type: 'hit', letter, score: 1, points: 1, towardLevel: 1, fancy },
         { type: 'targetChanged', letter: null, color: null, lit: false, help: false },
       ]);
       expect(r.letters).toEqual([]);
@@ -203,7 +219,7 @@ describe('Round', () => {
     it('levels up every 50 hits, saying the mode', () => {
       const r = round('challenge');
       const events: RoundEvent[] = [];
-      while (r.progress.score < LEVEL_UP.hitsPerLevel) {
+      while (r.hits < LEVEL_UP.hitsPerLevel) {
         run(r, CLOCK.stepSeconds);
         events.push(...typeLowest(r));
       }
@@ -214,7 +230,7 @@ describe('Round', () => {
       const r = round('relaxed', VOWELS, 1, rewardsRandom(1), 4);
       expect(r.progress.level).toBe(4);
       const events: RoundEvent[] = [];
-      while (r.progress.score < LEVEL_UP.hitsPerLevel) {
+      while (r.hits < LEVEL_UP.hitsPerLevel) {
         run(r, CLOCK.stepSeconds);
         events.push(...typeLowest(r));
       }
@@ -226,7 +242,7 @@ describe('Round', () => {
     /** Catches the lowest letter as each comes until the level-up; returns the round, its letters then and the time. */
     function toLevelUp() {
       const r = round('challenge');
-      while (r.progress.score < LEVEL_UP.hitsPerLevel) {
+      while (r.hits < LEVEL_UP.hitsPerLevel) {
         run(r, CLOCK.stepSeconds);
         typeLowest(r);
       }
@@ -282,7 +298,7 @@ describe('Round', () => {
     /** Types the lowest letter as each comes, until `hits` hits; returns every event. */
     function catchUntil(r: Round, hits: number): RoundEvent[] {
       const events: RoundEvent[] = [];
-      while (r.progress.score < hits) {
+      while (r.hits < hits) {
         run(r, CLOCK.stepSeconds);
         events.push(...typeLowest(r));
       }
@@ -357,7 +373,7 @@ describe('Round', () => {
     /** Each hit's fancy effect (or null), in order, while catching the first `hits`. */
     function fancies(r: Round, hits: number): ({ fancy: string | null; cheer: boolean })[] {
       const out: { fancy: string | null; cheer: boolean }[] = [];
-      while (r.progress.score < hits) {
+      while (r.hits < hits) {
         run(r, CLOCK.stepSeconds);
         for (const event of typeLowest(r)) {
           if (event.type === 'hit') out.push({ fancy: event.fancy, cheer: false });
@@ -449,7 +465,7 @@ describe('Round', () => {
       expect(r.weather).toEqual({ clouds: 3, raining: false });
 
       const caught: RoundEvent[] = [];
-      while (r.progress.score < 5) {
+      while (r.hits < 5) {
         run(r, CLOCK.stepSeconds);
         caught.push(...typeLowest(r));
       }
@@ -466,8 +482,8 @@ describe('Round', () => {
       /** Catches `count` letters in a row, collecting every event. */
       const catchRun = (count: number) => {
         const events: RoundEvent[] = [];
-        const until = r.progress.score + count;
-        while (r.progress.score < until) {
+        const until = r.hits + count;
+        while (r.hits < until) {
           events.push(...r.step(CLOCK.stepSeconds, WIDTH), ...typeLowest(r));
         }
         expect(types(events)).not.toContain('miss');

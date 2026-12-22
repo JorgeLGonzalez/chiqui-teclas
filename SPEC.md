@@ -111,7 +111,7 @@ All on-screen text comes in Spanish and English and follows the language setting
   - **Tap mode** always shows every key, since she plays on them; only the lighting fades.
   - **The safety net:** 2 misses in a row bring the help back: every key shows and the key lights at once, until 3 hits in a row. A wrong key doesn't count either way.
   - **Setup** has three choices: Off; Fades, the default, as above; and Always lit, which lights the key at once and shows every key at every level, as before the levels.
-- **Hit:** a correct key clears the letter that matches it, with a pop (scale up and fade out), a pop sound, and +1 point. A "+1" appears where the letter was, floats up a little and fades out over about half a second.
+- **Hit:** a correct key clears the letter that matches it, with a pop (scale up and fade out), a pop sound, and points: **a hit scores its level** (#84), +1 at level 1, +3 at level 3, so the score climbs faster the higher she gets. The hit that levels up scores the level it leaves. Its points ("+1", "+3") appear where the letter was, float up a little and fade out over about half a second. Leveling up, the progress bar, cheers and stickers count hits, not points, so they don't change. Best scores set before #84 were at +1 a hit, so they're easy to beat; each new best in Reto earns its sticker as usual.
 - **Miss:** when a letter reaches the bottom, it flashes there, just above the keyboard hint, a soft "bonk" plays, and in Challenge mode the player loses a life. A cloud also comes in (see Rewards, Weather).
 - **Wrong key:** a gentle, neutral "boop" plays so the child knows the key press registered. There's no penalty for a single wrong key. Avoid harsh buzzer sounds.
 - **Key mashing:** smashing keys must not be a way to catch letters. The round (pure logic, on its own clock) calls it mashing when 4 wrong keys come within 1 second, or any 3 keys within 0.1 seconds (a palm or a fist; a child typing never goes that fast). Taps in tap mode count the same as keys.
@@ -270,7 +270,7 @@ Small, frequent rewards for catching letters, and a gentle sign for missing them
 
 - About 1 hit in 8, a caught letter does something fun in place of the normal pop. Never twice in a row, and never on a cheer's hit, which has its stars. Which effect is from the rewards' stream, any one but the last.
 - The effects, each about 1.5 seconds: **spin and bounce** (it spins and bounces off the play area's edges a few times, then fades); **balloon** (it floats up, swaying, and fades near the top); **fireworks** (it bursts into sparks in its own color, which keep on screen and clear of the sun and the pause button, as a cheer's stars do); **jelly** (it swells and wobbles, then shrinks away).
-- The +1 and the pop sound are the same as for any hit. A fancy letter draws behind the falling letters and is a little see-through, so it never hides one, and it's gone from the game's letters the moment it's caught: it can't be caught again or missed.
+- The points and the pop sound are the same as for any hit. A fancy letter draws behind the falling letters and is a little see-through, so it never hides one, and it's gone from the game's letters the moment it's caught: it can't be caught again or missed.
 - It all happens in the scene; nothing per frame goes into Redux. The round marks the hit as fancy, and the scene emits `fancyHit` with the effect's name.
 - With reduced motion the letter pops as usual, and no `fancyHit` comes.
 

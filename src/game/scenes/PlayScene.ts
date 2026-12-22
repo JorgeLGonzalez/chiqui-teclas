@@ -3,6 +3,7 @@ import { runningGate, type SoundGate } from '../../audio/soundGate';
 import { CLOCK, EFFECTS, LOOK, REWARDS, SOUND_EFFECTS, type SoundCue } from '../../config';
 import type { DebuggableScene, SceneLink } from '../../debug/sceneLink';
 import { normalizeKey } from '../../logic/input';
+import { pointsText } from '../../logic/scoring';
 import { playLayout, type PlayLayout } from '../../logic/layout';
 import type { Letter } from '../../logic/letters';
 import { balloon, fireworksLetter, fireworksSpark, jelly, spinBounce, type Box, type Pose } from '../../logic/fancyMotion';
@@ -28,7 +29,7 @@ import { reducedMotion, Sky } from '../sky';
  *
  * The look (SPEC: Mechanics, Look, Hit and Miss): each letter in Andika, in
  * its own bright color with a dark outline; a hit pops the letter and floats
- * a "+1", and a miss flashes it. The effects run on real frames and change
+ * its points ("+N", its level), and a miss flashes it. The effects run on real frames and change
  * nothing in the game, so they never affect a replay.
  *
  * The cheer (SPEC: Rewards, Cheer every 10 hits): on the round's every 10th
@@ -46,7 +47,7 @@ import { reducedMotion, Sky } from '../sky';
  * the hit with an effect, and the caught letter spins and bounces, floats off
  * like a balloon, bursts into fireworks or wobbles like jelly in place of the
  * pop, behind the falling letters and a little see-through; `fancyHit` goes
- * out on the bus. The +1 and the pop sound are the same as for any hit. With
+ * out on the bus. The points and the pop sound are the same as for any hit. With
  * reduced motion there are no fancy effects: the hit pops as usual.
  *
  * The weather (SPEC: Rewards, Weather): the round's clouds, dimming sky and
@@ -302,9 +303,9 @@ export class PlayScene extends Scene {
         case 'hit': {
           const fancy = event.fancy !== null && !reducedMotion() ? event.fancy : null;
           if (fancy === null) {
-            this.#pop(event.letter);
+            this.#pop(event.letter, event.points);
           } else {
-            this.#fancy(event.letter, fancy);
+            this.#fancy(event.letter, fancy, event.points);
           }
           this.#play('pop');
           this.#garden?.coqui.hop();
@@ -394,8 +395,8 @@ export class PlayScene extends Scene {
     this.#layout();
   }
 
-  /** Hit: the letter grows and fades, and a "+1" in its color floats up from where it was. */
-  #pop(letter: FallingLetter) {
+  /** Hit: the letter grows and fades, and its points ("+N") in its color float up from where it was. */
+  #pop(letter: FallingLetter, points: number) {
     const text = this.#takeText(letter.id);
     if (text === undefined) return;
     const { playHeight, fontSize } = this.#playLayout();
@@ -408,22 +409,22 @@ export class PlayScene extends Scene {
       ease: 'Quad.easeOut',
       onComplete: () => this.#endEffect(text),
     });
-    this.#plusOne(letter.color, text, fontSize);
+    this.#points(letter.color, text, fontSize, points);
   }
 
   /**
    * Fancy hit: the letter does `effect` in place of the pop, behind the
-   * falling letters and a little see-through, and the "+1" floats up as for
-   * any hit. Spin and bounce and the balloon stay in the play area.
+   * falling letters and a little see-through, and its points float up as
+   * for any hit. Spin and bounce and the balloon stay in the play area.
    */
-  #fancy(letter: FallingLetter, effect: FancyEffect) {
+  #fancy(letter: FallingLetter, effect: FancyEffect, points: number) {
     const text = this.#takeText(letter.id);
     if (text === undefined) return;
     const { width } = this.scale;
     const { playHeight, fontSize } = this.#playLayout();
     const from: Point = { x: letter.x * width, y: letter.y * playHeight };
     text.setPosition(from.x, from.y).setDepth(FANCY_DEPTH);
-    this.#plusOne(letter.color, from, fontSize);
+    this.#points(letter.color, from, fontSize, points);
     const half = fontSize / 2;
     const box: Box = { left: half, top: half, right: width - half, bottom: playHeight - half };
     switch (effect) {
@@ -495,10 +496,10 @@ export class PlayScene extends Scene {
     this.#drivers.set(effect, driver);
   }
 
-  /** A "+1" in the letter's color floats up from `at` and fades, as for every hit. */
-  #plusOne(color: string, at: Point, fontSize: number) {
+  /** The hit's points ("+N") in the letter's color float up from `at` and fade, as for every hit. */
+  #points(color: string, at: Point, fontSize: number, points: number) {
     const plusOne = this.add
-      .text(at.x, at.y, '+1', { fontFamily: LOOK.fontFamily, fontStyle: 'bold', color })
+      .text(at.x, at.y, pointsText(points), { fontFamily: LOOK.fontFamily, fontStyle: 'bold', color })
       .setOrigin(0.5);
     styleText(plusOne, fontSize * EFFECTS.plusOneSize);
     this.#effects.add(plusOne);
