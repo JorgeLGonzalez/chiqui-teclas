@@ -224,7 +224,7 @@ For an iPad with no keyboard. The keyboard hint becomes the keyboard: tapping a 
 
 ### Sound effects
 
-Pop on a hit, bonk on a miss, boop on a wrong key, a jingle on level-up, the coquí's "co-quí" on a cheer (only the jingle when they come together), a soft falling whoop when key mashing starts a calm down, and a short sound at game over. They are soft and rounded, with no harsh buzzer, and the wrong-key boop is the quietest. Use CC0 (public domain) sounds, such as Kenney's audio packs or sounds generated with jsfxr, and credit every file in `CREDITS.md`. The sounds are synthesized from sine tones by a script in the repo (`scripts/sounds.ts`, `npm run sounds`), and a unit test checks that the files in `public/sounds/` are what it makes. Phaser plays the sounds through Web Audio, in the page's one audio context (`src/audio/audioContext.ts`), which the recorded voice shares (see Spoken letters). The sound setting, read when a game starts, turns them all off.
+Pop on a hit, bonk on a miss, boop on a wrong key, a jingle on level-up, the coquí's "co-quí" on a cheer (only the jingle when they come together), a choir of "co-quí"s or a parranda's drums after the jingle when the level-up brings those shows, a soft falling whoop when key mashing starts a calm down, and a short sound at game over. They are soft and rounded, with no harsh buzzer, and the wrong-key boop is the quietest. Use CC0 (public domain) sounds, such as Kenney's audio packs or sounds generated with jsfxr, and credit every file in `CREDITS.md`. The sounds are synthesized from sine tones by a script in the repo (`scripts/sounds.ts`, `npm run sounds`), and a unit test checks that the files in `public/sounds/` are what it makes. Phaser plays the sounds through Web Audio, in the page's one audio context (`src/audio/audioContext.ts`), which the recorded voice shares (see Spoken letters). The sound setting, read when a game starts, turns them all off.
 
 The first key press, click or tap unlocks audio, as browsers require. On iPad Safari it isn't certain that a hardware-keyboard key press counts, for sound or for speech, so the unlock tries again on every key press, click and tap until the audio is running; then the Play button's tap unlocks it if a key press didn't. One shared unlock (`src/audio/unlock.ts`) serves the sound effects and the spoken letters. A sound cue that comes while the audio is still locked is skipped rather than held, so held sounds never all play at once on the first tap.
 
@@ -328,10 +328,18 @@ Small, frequent rewards for catching letters, and a gentle sign for missing them
 
 - A level-up comes every 50 hits, so it gets a celebration of its own, about 2.5 seconds long.
 - **The letters hold:** the round (pure logic, on its own clock) stops the letters where they are for 2.5 seconds of game time, spawns none, and ignores keys and taps: no hits, and no wrong key's boop. Then it emits `celebrationOver`, and the letters fall again. Like a pause, it doesn't count toward nobody playing, and it runs on game time, so it holds while the game is paused, a replay plays the same, and the debug hook's `step()` moves through it.
-- **What she sees:** flowers in the garden's colors rain down the play area, swaying and spinning, over the held letters. The sun's rays spin in rainbow colors (see Sun). The coquí jumps for joy three times and sings all through it, and the new plant grows in the garden. React's banner shows "¡Nivel 3!" / "Level 3!" in the letters' colors, for the whole celebration, in place of that hit's cheer phrase.
-- **What she hears:** a jingle, a little fanfare of bells, synthesized like the other sounds, in place of the cheer's song. The voice says "¡Nivel 3!" / "Level 3!" after the caught letter's name, in place of the cheer's phrase, from a recorded clip. There are clips up to level 20; past it the voice says "¡Subiste de nivel!" / "Level up!".
-- The scene draws the flowers once when it starts, so the first level-up has nothing to make in the frame (issue #52's freeze on the iPad came from work done in the frame). They use no randomness: they're spread evenly across the width.
-- With reduced motion no flowers fall and the coquí doesn't jump; the banner only fades in and out. The letters still hold.
+- **What she sees:** one of five shows, so the next one is a surprise: any but the last, from the rewards' own seeded stream (#112).
+  - **Flowers** in the garden's colors rain down the play area, swaying and spinning, over the held letters.
+  - **Fireworks:** the sky turns to dusk, once and softly with no flashing, and eight fireworks go up and burst.
+  - **A coquí choir:** little coquís pop up along the grass and sing in turn.
+  - **Chiringas** (kites) sail up across the sky on their strings.
+  - **A parranda:** five coquís in pavas (straw hats), with maracas, a güiro and a pandereta, march across the garden.
+
+  All but the flowers are behind the letters. The chiringas and the parranda finish a moment after the letters fall again. Which show and how each moves are pure logic (`src/logic/levelUpShows.ts`); the debug hook's `levelUpShow()` says which is on.
+- **Every time,** the sun's rays spin in rainbow colors (see Sun). The coquí jumps for joy three times and sings all through it, and the new plant grows in the garden. React's banner shows "¡Nivel 3!" / "Level 3!" in the letters' colors, for the whole celebration, in place of that hit's cheer phrase.
+- **What she hears:** a jingle, a little fanfare of bells, synthesized like the other sounds, in place of the cheer's song. As its last note holds, the choir adds its "co-quí"s and the parranda its hand drums and güiro. The voice says "¡Nivel 3!" / "Level 3!" after the caught letter's name, in place of the cheer's phrase, from a recorded clip. There are clips up to level 20; past it the voice says "¡Subiste de nivel!" / "Level up!".
+- The scene makes the shows once when it starts, so the first level-up has nothing to make in the frame (issue #52's freeze on the iPad came from work done in the frame). Nothing in how they move is random.
+- With reduced motion there's no show, nor its own sound, and the coquí doesn't jump; the banner only fades in and out. The letters still hold.
 - It follows the sound and voice settings, like everything else. A level drop in Relajado has no celebration.
 
 ### Gold keys

@@ -130,6 +130,60 @@ export const CELEBRATION = {
   coquiHops: 3,
   coquiHopOfHeight: 0.6,
   coquiHopMs: 480,
+  /**
+   * The shows that take turns with the flowers (`src/logic/levelUpShows.ts`).
+   * The kites and the parranda go on a little after the letters fall again,
+   * behind them.
+   */
+  shows: {
+    fireworks: {
+      ms: 2500,
+      duskColor: '#111c4a',
+      duskAlpha: 0.88,
+      count: 8,
+      colors: ['#ff5d73', '#ffd23f', '#5fe3a1', '#7cc4ff', '#ff9f1c', '#d9a1ff'],
+      /** Each one's time, as a share of the show's, and how much of that it spends going up. */
+      lifeOfShow: 0.42,
+      riseOfLife: 0.3,
+      sparks: 12,
+      burstOfShorterSide: 0.17,
+      sparkOfShorterSide: 0.009,
+    },
+    choir: {
+      ms: 2500,
+      count: 7,
+      /** They sing in this many parts, one after another, this many rounds. */
+      parts: 3,
+      rounds: 3,
+      puff: 0.12,
+      sizeOfCoqui: 0.8,
+    },
+    kites: {
+      ms: 3800,
+      count: 6,
+      /** Each starts this share of the show after the one before. */
+      stagger: 0.07,
+      sizeOfShorterSide: 0.2,
+      driftOfWidth: 0.16,
+      sways: 1.5,
+      swayOfWidth: 0.015,
+      tiltDegrees: 9,
+      /** How far to the left of it a kite's string meets the ground. */
+      stringOfWidth: 0.12,
+      textureScale: 2,
+    },
+    parranda: {
+      ms: 4400,
+      count: 5,
+      steps: 12,
+      /** Their size, as a multiple of the coquí's, so the instruments show. */
+      sizeOfCoqui: 1.25,
+      /** Between them, and each hop, in their own heights. */
+      spacingOfCoqui: 1.35,
+      hopOfCoqui: 0.22,
+      tiltDegrees: 5,
+    },
+  },
   /** The voice says "¡Nivel N!" up to this level, which has a recorded clip; "¡Subiste de nivel!" past it. */
   spokenLevels: 20,
 } as const;
@@ -750,6 +804,10 @@ export const SOUND_EFFECTS = {
   jingle: { file: 'sounds/jingle.wav', volume: 0.5 },
   /** A cheer: the coquí sings "co-quí". */
   coqui: { file: 'sounds/coqui.wav', volume: 0.4 },
+  /** The level-up's coquí choir, once the jingle's last note is held (`delay`, in seconds). */
+  choir: { file: 'sounds/choir.wav', volume: 0.3, delay: 0.75 },
+  /** The level-up's parranda: hand drums and a güiro, from the jingle's last note too. */
+  parranda: { file: 'sounds/parranda.wav', volume: 0.45, delay: 0.72 },
   /** Game over (Reto only). */
   gameOver: { file: 'sounds/gameOver.wav', volume: 0.55 },
   /** Key mashing starts a calm down: a soft falling "whoop". */

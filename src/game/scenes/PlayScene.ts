@@ -14,7 +14,7 @@ import { Round, type FallingLetter, type RoundEvent } from '../../logic/round';
 import { SUNNY } from '../../logic/weather';
 import type { EventBus, GameSetup } from '../bus';
 import { CheerShows, loadParrots } from '../cheerShows';
-import { FlowerShower } from '../flowerShower';
+import { LevelUpShows, loadLevelUpShows } from '../levelUpShows';
 import { Garden, loadGarden } from '../garden';
 import { reducedMotion, Sky } from '../sky';
 
@@ -40,7 +40,8 @@ import { reducedMotion, Sky } from '../sky';
  *
  * The level-up celebration (SPEC: Rewards, Level-up celebration): the round
  * holds the letters and ignores keys until `celebrationOver`; meanwhile the
- * jingle plays, flowers rain down (not with reduced motion), the coquí jumps
+ * jingle plays, the round's pick of the shows goes on (flowers, fireworks, a
+ * coquí choir, kites or a parranda; not with reduced motion), the coquí jumps
  * and sings, and the new plant grows. React shows "¡Nivel N!" and the voice
  * says it.
  *
@@ -103,8 +104,8 @@ export class PlayScene extends Scene {
   #sky: Sky | null = null;
   /** The garden along the bottom; null before `create()`. */
   #garden: Garden | null = null;
-  /** The level-up's flowers, made when the scene starts; null before `create()`. */
-  #flowers: FlowerShower | null = null;
+  /** The level-up's shows, made when the scene starts; null before `create()`. */
+  #levelUps: LevelUpShows | null = null;
   /** The cheers' rainbow and parrots; null before `create()`. */
   #shows: CheerShows | null = null;
 
@@ -161,6 +162,7 @@ export class PlayScene extends Scene {
     }
     loadGarden(this);
     loadParrots(this);
+    loadLevelUpShows(this);
   }
 
   create() {
@@ -173,7 +175,7 @@ export class PlayScene extends Scene {
     window.addEventListener('keydown', onKeyDown);
     this.#sky = new Sky(this, () => this.#playLayout().playHeight);
     this.#garden = new Garden(this, () => this.#playLayout().playHeight);
-    this.#flowers = new FlowerShower(this);
+    this.#levelUps = new LevelUpShows(this, () => this.#playLayout().playHeight);
     this.#shows = new CheerShows(this, () => this.#playLayout().playHeight);
     // A game started before the scene was created (the bus keeps a start sent early) gets its garden now.
     if (this.#round !== null) this.#garden.show(this.#round.progress.level, { grow: false });
@@ -241,6 +243,7 @@ export class PlayScene extends Scene {
       weather: () => this.#round?.weather ?? SUNNY,
       garden: () => this.#garden?.plants() ?? [],
       butterflies: () => this.#garden?.butterflies() ?? [],
+      levelUpShow: () => this.#levelUps?.showing ?? null,
       cheerShow: () => (this.#garden?.dancing === true ? 'dance' : (this.#shows?.showing ?? null)),
       sun: () => this.#sky?.sunMove ?? null,
       coqui: () => this.#garden?.coqui.look ?? null,
@@ -276,7 +279,7 @@ export class PlayScene extends Scene {
     });
     this.#garden?.reset();
     this.#garden?.show(setup.startLevel, { grow: false });
-    this.#flowers?.stop();
+    this.#levelUps?.reset();
     this.#shows?.reset();
     this.#paused = false;
     this.#accumulator = 0;
@@ -343,8 +346,9 @@ export class PlayScene extends Scene {
           this.#garden?.coqui.celebrate();
           this.#sky?.shine('celebrate');
           if (!reducedMotion()) {
-            const { width, height } = this.scale;
-            this.#flowers?.play(width, this.#playLayout().playHeight, Math.min(width, height));
+            this.#levelUps?.play(event.show);
+            // These two bring their own music, after the jingle.
+            if (event.show === 'choir' || event.show === 'parranda') this.#play(event.show);
           }
           this.#bus.emit('levelUp', { mode: event.mode, level: event.level });
           break;
@@ -655,9 +659,10 @@ export class PlayScene extends Scene {
     const gate =
       this.#gate ?? runningGate(() => (sound instanceof Sound.WebAudioSoundManager ? sound.context : null));
     if (!this.cache.audio.exists(cue) || !gate.canPlay()) return;
-    sound.play(cue, { volume: SOUND_EFFECTS[cue].volume });
+    const { volume, delay = 0 }: { readonly volume: number; readonly delay?: number } = SOUND_EFFECTS[cue];
+    sound.play(cue, { volume, delay });
     const clip: unknown = this.cache.audio.get(cue);
-    gate.played(clip instanceof AudioBuffer ? clip.duration * 1000 : 0);
+    gate.played(clip instanceof AudioBuffer ? (delay + clip.duration) * 1000 : 0);
   }
 
   /** Takes a letter's text out of the game's letters, to become an effect. */
@@ -681,7 +686,7 @@ export class PlayScene extends Scene {
     this.#clearTexts();
     this.#sky?.reset();
     this.#garden?.reset();
-    this.#flowers?.stop();
+    this.#levelUps?.reset();
     this.#shows?.reset();
     this.#round = null;
     this.#paused = false;

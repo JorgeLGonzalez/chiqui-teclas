@@ -63,7 +63,7 @@ function counting(seed: number): { random: Random; draws: () => number } {
 
 describe('rewards', () => {
   it('starts with no hits and no phrase', () => {
-    expect(startRewards()).toEqual({ hits: 0, lastPhrase: null, lastEffect: null, lastWasFancy: false });
+    expect(startRewards()).toEqual({ hits: 0, lastPhrase: null, lastEffect: null, lastShow: null, lastWasFancy: false });
   });
 
   it('cheers on hits 10, 20, 30… and on no other', () => {
