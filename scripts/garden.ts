@@ -561,13 +561,14 @@ export type PlantName = keyof typeof PLANTS;
 /** The coquí's colors: a warm brown frog with a cream belly and big golden eyes. */
 const COQUI_COLOR = { body: '#c4935f', legs: '#a8794a', belly: '#f2dfb8', eye: '#e8b13a', pupil: '#1f2a33', line: '#6d4426', cheek: '#f0a08a', sac: '#f7ead0' };
 
-export type CoquiFace = 'open' | 'up' | 'singing';
+export type CoquiFace = 'open' | 'up' | 'side' | 'singing';
 
 /**
  * The coquí, Puerto Rico's little tree frog, sitting and facing her: big
  * golden eyes, a cream belly and round toe pads. `face` is how it looks:
- * open (sitting, smiling), up (looking up at the clouds) or singing (eyes
- * shut, its throat puffed out in a bubble).
+ * open (sitting, smiling), up (looking up at the clouds), side (smiling, its
+ * eyes turned to its right, the way it's hopping; the game mirrors it for a
+ * hop to the left) or singing (eyes shut, its throat puffed out in a bubble).
  */
 export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}): Plant {
   const base: Point = [0, 0];
@@ -578,6 +579,8 @@ export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}
     [20, -80],
   ];
   const pupilY = face === 'up' ? -86 : -80;
+  /** How far the pupils turn across: to the coquí's right (our right) when it looks the way it hops. */
+  const pupilX = face === 'side' ? 5 : 0;
   const layers: Layer[] = [
     {
       fills: [
@@ -620,7 +623,7 @@ export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}
       lines: [
         { shape: line([[-25, -58], [-25, -58.1]]), stroke: c.cheek, width: 9 },
         { shape: line([[25, -58], [25, -58.1]]), stroke: c.cheek, width: 9 },
-        ...(face === 'open'
+        ...(face === 'open' || face === 'side'
           ? [{ shape: line([[-14, -55], [0, -49], [14, -55]]), stroke: c.line, width: 2.6 }]
           : face === 'up'
             ? [{ shape: line([[0, -53], [0, -53.1]]), stroke: c.line, width: 6 }]
@@ -640,10 +643,13 @@ export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}
       lines:
         face === 'singing'
           ? eyes.map(([x, y]) => ({ shape: line([[x - 7, y + 2], [x, y - 5], [x + 7, y + 2]]), stroke: c.line, width: 3 }))
-          : eyes.flatMap(([x]) => [
-              { shape: line([[x - 3.5, pupilY], [x + 3.5, pupilY]]), stroke: c.pupil, width: 7 },
-              { shape: line([[x + 3, pupilY - 3], [x + 3, pupilY - 3.1]]), stroke: '#ffffff', width: 3.5 },
-            ]),
+          : eyes.flatMap(([eyeX]) => {
+              const x = eyeX + pupilX;
+              return [
+                { shape: line([[x - 3.5, pupilY], [x + 3.5, pupilY]]), stroke: c.pupil, width: 7 },
+                { shape: line([[x + 3, pupilY - 3], [x + 3, pupilY - 3.1]]), stroke: '#ffffff', width: 3.5 },
+              ];
+            }),
     },
   ];
   return picture(base, layers, options);
@@ -653,6 +659,7 @@ export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}
 export const COQUI = {
   coqui: () => coquiPicture('open'),
   coquiLooksUp: () => coquiPicture('up'),
+  coquiLooksSide: () => coquiPicture('side'),
   coquiSings: () => coquiPicture('singing'),
 } as const;
 

@@ -24,8 +24,11 @@
  * - `garden()`: the garden's plants, in the order she grew them (one per
  *   level); none before a game starts.
  * - `coqui()`: how the garden's coquí looks: `coqui` (sitting), `coquiSings`
- *   (for a second after a cheer) or `coquiLooksUp` (while there are clouds);
- *   null before a game starts.
+ *   (for a second after a cheer), `coquiLooksSide` (as it hops across, and a
+ *   moment after) or `coquiLooksUp` (while there are clouds); null before a
+ *   game starts.
+ * - `coquiAt()`: where the coquí sits across the screen, as a fraction of the
+ *   width (it hops toward each caught letter); null before a game starts.
  * - `tap(char)`: in tap mode, taps that letter's key on the keyboard hint as
  *   a finger would (a touch `pointerdown`, then `pointerup`), and returns the
  *   bus events it caused. It throws when no tap keyboard is on screen.
@@ -68,6 +71,7 @@ export interface ChiquiDebug {
   weather(): WeatherView;
   garden(): string[];
   coqui(): string | null;
+  coquiAt(): number | null;
   tap(char: string): DebugEvent[];
   longFrames(): LongFrame[];
 }
@@ -146,6 +150,9 @@ export function createDebugHook({ bus, store, link, write, tapKey, frames }: Deb
     },
     coqui() {
       return link.current()?.coqui() ?? null;
+    },
+    coquiAt() {
+      return link.current()?.coquiAt() ?? null;
     },
     tap(char) {
       const letter = toLetter(char);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GARDEN, WEATHER } from '../config';
-import { coquiLook, coquiPerch, droopAt, gardenLayout, plantCenter, plantsAt } from './garden';
+import { coquiHop, coquiLook, coquiPerch, droopAt, gardenLayout, plantCenter, plantsAt } from './garden';
 
 describe('plantsAt', () => {
   it('has one plant more at each level, in order, and all of them past the last', () => {
@@ -81,6 +81,13 @@ describe('GARDEN', () => {
 });
 
 describe('coquiLook', () => {
+  it('looks the way it hops while it hops across, unless it sings', () => {
+    expect(coquiLook(false, 0, true)).toBe('coquiLooksSide');
+    expect(coquiLook(false, 3, true)).toBe('coquiLooksSide');
+    expect(coquiLook(true, 0, true)).toBe('coquiSings');
+    expect(coquiLook(false, 0, false)).toBe('coqui');
+  });
+
   it('sings while singing, whatever the weather', () => {
     expect(coquiLook(true, 0)).toBe('coquiSings');
     expect(coquiLook(true, 3)).toBe('coquiSings');
@@ -99,5 +106,29 @@ describe('coquiPerch', () => {
     expect(coquiPerch(500, 100, 0.5)).toBeCloseTo(500 - 50 * GARDEN.coqui.perchOfBromelia);
     // A grow tween that overshoots doesn't lift it past the bromeliad.
     expect(coquiPerch(500, 100, 1.1)).toBe(coquiPerch(500, 100, 1));
+  });
+});
+
+describe('coquiHop', () => {
+  it('hops all the way to a letter that is near', () => {
+    expect(coquiHop(0.5, 0.55, 0.15)).toBeCloseTo(0.55);
+    expect(coquiHop(0.5, 0.5, 0.15)).toBe(0.5);
+  });
+
+  it('hops at most its reach toward a letter that is far, left or right', () => {
+    expect(coquiHop(0.5, 0.9, 0.15)).toBeCloseTo(0.65);
+    expect(coquiHop(0.5, 0.1, 0.15)).toBeCloseTo(0.35);
+  });
+
+  it('gets there over a few hops, and never leaves the screen', () => {
+    let at = 0.1;
+    const path = [];
+    for (let i = 0; i < 8; i += 1) {
+      at = coquiHop(at, 0.95, 0.15);
+      path.push(at);
+    }
+    expect(path.at(-1)).toBeCloseTo(0.95);
+    expect(coquiHop(0.05, -0.5, 0.15)).toBe(0);
+    expect(coquiHop(0.95, 1.5, 0.15)).toBe(1);
   });
 });

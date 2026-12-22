@@ -63,7 +63,7 @@ export class Garden {
     this.#scene = scene;
     this.#playHeight = playHeight;
     this.#grass = scene.add.graphics().setDepth(DEPTH.grass);
-    this.coqui = new Coqui(scene, () => this.#coquiPerch());
+    this.coqui = new Coqui(scene, (at) => this.#coquiPerch(at));
   }
 
   /**
@@ -205,8 +205,13 @@ export class Garden {
     if (plant.name === 'bromelia') this.coqui.layout();
   }
 
-  /** Where the coquí sits: in the bromeliad, as far up as it has grown, or on the grass in its spot. */
-  #coquiPerch(): Perch {
+  /**
+   * Where the coquí sits: at home (`at` null) in the bromeliad, as far up as
+   * it has grown, or on the grass in its spot; at a spot across the screen
+   * (`at`, a fraction of the width), up in the bromeliad if that's near its
+   * home, on the grass if not.
+   */
+  #coquiPerch(at: number | null): Perch {
     const { width, height } = this.#scene.scale;
     const { band, ground } = gardenLayout(width, height, this.#playHeight());
     const bromelia = this.#growing.find((growing) => growing.plant.name === 'bromelia');
@@ -214,11 +219,15 @@ export class Garden {
     const bromeliaHeight = band * spot.heightOfBand;
     const coquiHeight = band * GARDEN.coqui.heightOfBand;
     const bromeliaCenter = plantCenter(spot, bromelia?.image.displayWidth ?? bromeliaHeight, width);
-    return {
+    const home = {
       x: plantCenter({ x: (bromeliaCenter + band * GARDEN.coqui.rightOfBromeliaOfBand) / width }, coquiHeight * 1.2, width),
       y: coquiPerch(ground, bromeliaHeight, bromelia?.grown.share ?? 0),
       height: coquiHeight,
     };
+    if (at === null) return home;
+    const x = plantCenter({ x: at }, coquiHeight * 1.2, width);
+    const inBromelia = Math.abs(x - home.x) <= band * GARDEN.coqui.bromeliaReachOfBand;
+    return { x, y: inBromelia ? home.y : ground, height: coquiHeight };
   }
 }
 
