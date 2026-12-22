@@ -28,7 +28,7 @@ describe('store', () => {
     before.dispatch(nameChosen('José'));
     before.dispatch(keyboardHintChanged('off'));
     before.dispatch(started('challenge'));
-    before.dispatch(hit({ letter: 'E', score: 8 }));
+    before.dispatch(hit({ letter: 'E', score: 8, towardLevel: 0 }));
     before.dispatch(leveledUp({ mode: 'challenge', level: 2 }));
     before.dispatch(gameOver({ mode: 'challenge', score: 8 }));
 
@@ -54,7 +54,7 @@ describe('store', () => {
     const store = createAppStore();
     store.dispatch(started('relaxed'));
     expect(localStorage.length).toBe(0);
-    store.dispatch(hit({ letter: 'A', score: 1 }));
+    store.dispatch(hit({ letter: 'A', score: 1, towardLevel: 0 }));
     expect(localStorage.length).toBe(1);
     expect(localStorage.getItem(STORAGE_KEYS.caught)).toBe('{"A":1}');
   });

@@ -10,9 +10,9 @@ describe('caught slice', () => {
   });
 
   it('counts each hit’s letter, in any game status', () => {
-    let state = reduce(undefined, hit({ letter: 'A', score: 1 }));
-    state = reduce(state, hit({ letter: 'A', score: 2 }));
-    state = reduce(state, hit({ letter: 'Ñ', score: 3 }));
+    let state = reduce(undefined, hit({ letter: 'A', score: 1, towardLevel: 0 }));
+    state = reduce(state, hit({ letter: 'A', score: 2, towardLevel: 0 }));
+    state = reduce(state, hit({ letter: 'Ñ', score: 3, towardLevel: 0 }));
     expect(state).toEqual({ A: 2, Ñ: 1 });
   });
 

@@ -41,7 +41,12 @@ export interface GameSetup {
 /** Events the scene emits. */
 export interface SceneEvents {
   /** A letter was caught. `score` is the score after the hit. */
-  hit: { readonly letter: Letter; readonly score: number };
+  hit: {
+    readonly letter: Letter;
+    readonly score: number;
+    /** Hits toward the next level after this one; 0 on the hit that levels up (SPEC: Rewards, Progress bar). */
+    readonly towardLevel: number;
+  };
   /** A letter reached the bottom. Lives (null without lives) and level after the miss. */
   miss: { readonly letter: Letter; readonly lives: number | null; readonly level: number };
   /** A letter key that matched nothing on screen. No penalty. */

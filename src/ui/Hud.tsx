@@ -1,9 +1,11 @@
 import { useAppSelector } from '../state/hooks';
+import { ProgressBar } from './ProgressBar';
 import { useText } from './useText';
 
 /**
  * The in-game corner: the score, and the level under it, small, for a
- * parent (SPEC: Screens, Play). Reto's lives show as
+ * parent (SPEC: Screens, Play), and the progress bar toward the next level
+ * under them, for her. Reto's lives show as
  * the scene's clouds rather than hearts (SPEC: Rewards, Weather), so here
  * they are only read out to screen readers. In tap mode it also has a pause
  * button, since there's no Esc to press.
@@ -24,6 +26,7 @@ export function Hud({ onPause }: { onPause: () => void }) {
         <div className="hud-level" aria-label={`${text.level}: ${level}`} data-testid="hud-level">
           {text.level} {level}
         </div>
+        <ProgressBar />
         {lives !== null && (
           <div className="hud-lives visually-hidden">
             {text.lives}: {lives}

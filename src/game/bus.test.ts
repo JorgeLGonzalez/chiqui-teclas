@@ -8,16 +8,16 @@ describe('event bus', () => {
     const b = vi.fn();
     bus.on('hit', a);
     bus.on('hit', b);
-    bus.emit('hit', { letter: 'A', score: 1 });
-    expect(a).toHaveBeenCalledWith({ letter: 'A', score: 1 });
-    expect(b).toHaveBeenCalledWith({ letter: 'A', score: 1 });
+    bus.emit('hit', { letter: 'A', score: 1, towardLevel: 0 });
+    expect(a).toHaveBeenCalledWith({ letter: 'A', score: 1, towardLevel: 0 });
+    expect(b).toHaveBeenCalledWith({ letter: 'A', score: 1, towardLevel: 0 });
   });
 
   it('delivers only the named event', () => {
     const bus = createEventBus();
     const onMiss = vi.fn();
     bus.on('miss', onMiss);
-    bus.emit('hit', { letter: 'A', score: 1 });
+    bus.emit('hit', { letter: 'A', score: 1, towardLevel: 0 });
     expect(onMiss).not.toHaveBeenCalled();
   });
 
@@ -34,7 +34,7 @@ describe('event bus', () => {
     const onHit = vi.fn();
     const stop = bus.on('hit', onHit);
     stop();
-    bus.emit('hit', { letter: 'A', score: 1 });
+    bus.emit('hit', { letter: 'A', score: 1, towardLevel: 0 });
     expect(onHit).not.toHaveBeenCalled();
   });
 
@@ -52,9 +52,9 @@ describe('event bus', () => {
     const order: string[] = [];
     bus.on('hit', () => order.push('hit listener'));
     bus.onAny((event) => order.push(`any ${event.name} ${JSON.stringify(event.payload)}`));
-    bus.emit('hit', { letter: 'A', score: 1 });
+    bus.emit('hit', { letter: 'A', score: 1, towardLevel: 0 });
     bus.emit('pause');
-    expect(order).toEqual(['hit listener', 'any hit {"letter":"A","score":1}', 'any pause undefined']);
+    expect(order).toEqual(['hit listener', 'any hit {"letter":"A","score":1,"towardLevel":0}', 'any pause undefined']);
   });
 
   it('stops telling an onAny listener once it stops', () => {

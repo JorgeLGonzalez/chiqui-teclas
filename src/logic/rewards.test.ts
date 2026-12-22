@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REWARDS } from '../config';
+import { LEVEL_UP, REWARDS } from '../config';
 import { createRandom, type Random } from './random';
 import {
   CHEER_PHRASES,
@@ -31,7 +31,9 @@ function play(count: number, seed = 7, random: Random = rewardsRandom(seed)): Pl
   const cheers: (CheerPhrase | null)[] = [];
   const fancies: (FancyEffect | null)[] = [];
   for (let i = 0; i < count; i += 1) {
-    const result = rewardAfterHit(rewards, random);
+    // From level 1 with no drop, the hits toward the level are the game's hits, 50 to a level.
+    const hits = i + 1;
+    const result = rewardAfterHit(rewards, random, isCheerHit(hits % LEVEL_UP.hitsPerLevel, hits % LEVEL_UP.hitsPerLevel === 0));
     rewards = result.rewards;
     cheers.push(result.cheer);
     fancies.push(result.fancy);
@@ -72,9 +74,11 @@ describe('rewards', () => {
     expect(rewards.hits).toBe(45);
   });
 
-  it('knows which hit counts are cheers', () => {
-    expect([0, 1, 9, 11, 19].map(isCheerHit)).toEqual([false, false, false, false, false]);
-    expect([10, 20, 100].map(isCheerHit)).toEqual([true, true, true]);
+  it('cheers when the hits toward the next level reach 10, 20, 30 or 40, and on the level-up', () => {
+    expect([0, 1, 9, 11, 19, 49].map((n) => isCheerHit(n, false))).toEqual([false, false, false, false, false, false]);
+    expect([10, 20, 30, 40].map((n) => isCheerHit(n, false))).toEqual([true, true, true, true]);
+    // The level-up hit brings the count back to 0; it's still a cheer.
+    expect(isCheerHit(0, true)).toBe(true);
   });
 
   it('never repeats the last phrase, and uses every phrase over time', () => {
@@ -107,7 +111,7 @@ describe('rewards', () => {
     let rewards = startRewards();
     for (let i = 0; i < 300; i += 1) {
       const before = draws();
-      const result = rewardAfterHit(rewards, random);
+      const result = rewardAfterHit(rewards, random, (i + 1) % REWARDS.hitsPerCheer === 0);
       const drew = draws() - before;
       if (rewards.lastWasFancy && result.cheer === null) {
         expect(drew).toBe(0);

@@ -56,10 +56,10 @@ describe('debug hook', () => {
 
   it('logs every bus event as one [chiqui] JSON line, numbered', () => {
     const { bus, lines } = setUp();
-    bus.emit('hit', { letter: 'A', score: 1 });
+    bus.emit('hit', { letter: 'A', score: 1, towardLevel: 0 });
     bus.emit('pause');
     expect(lines).toEqual([
-      '[chiqui] {"seq":1,"name":"hit","payload":{"letter":"A","score":1}}',
+      '[chiqui] {"seq":1,"name":"hit","payload":{"letter":"A","score":1,"towardLevel":0}}',
       '[chiqui] {"seq":2,"name":"pause"}',
     ]);
   });
@@ -67,7 +67,7 @@ describe('debug hook', () => {
   it('returns the last n events, oldest first, 20 by default', () => {
     const { bus, hook } = setUp();
     for (let score = 1; score <= 30; score += 1) {
-      bus.emit('hit', { letter: 'A', score });
+      bus.emit('hit', { letter: 'A', score, towardLevel: score });
     }
     expect(hook.events(2).map((e) => e.seq)).toEqual([29, 30]);
     expect(hook.events()).toHaveLength(20);

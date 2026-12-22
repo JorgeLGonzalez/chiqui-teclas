@@ -183,9 +183,9 @@ describe('Round', () => {
       if (letter === undefined) throw new Error('no letter');
       const events = r.type(letter.letter);
       // Whether it's fancy is the rewards' own first draw for this seed.
-      const { fancy } = rewardAfterHit(startRewards(), rewardsRandom(1));
+      const { fancy } = rewardAfterHit(startRewards(), rewardsRandom(1), false);
       expect(events).toEqual([
-        { type: 'hit', letter, score: 1, fancy },
+        { type: 'hit', letter, score: 1, towardLevel: 1, fancy },
         { type: 'targetChanged', letter: null, color: null, lit: false, help: false },
       ]);
       expect(r.letters).toEqual([]);
@@ -314,7 +314,7 @@ describe('Round', () => {
       expect(tail.slice(-3)).toEqual(['hit', 'levelUp', 'cheer']);
     });
 
-    it('counts the game’s hits, so a level that drops doesn’t delay it', () => {
+    it('counts the hits toward the next level, as the progress bar does: a level drop starts them over', () => {
       const r = round('relaxed');
       catchUntil(r, LEVEL_UP.hitsPerLevel + 3);
       expect(r.progress.level).toBe(2);
@@ -322,9 +322,19 @@ describe('Round', () => {
       const missed = run(r, 60);
       expect(missed.filter((e) => e.type === 'miss').length).toBeGreaterThanOrEqual(3);
       expect(r.progress.level).toBe(1);
-      const events = catchUntil(r, LEVEL_UP.hitsPerLevel + 10);
-      expect(events.flatMap((e) => (e.type === 'cheer' ? [e.hits] : []))).toEqual([LEVEL_UP.hitsPerLevel + 10]);
+      // So the next cheer is 10 hits after the drop (game hit 63), not at game hit 60.
+      const events = catchUntil(r, LEVEL_UP.hitsPerLevel + 13);
+      expect(events.flatMap((e) => (e.type === 'cheer' ? [e.hits] : []))).toEqual([LEVEL_UP.hitsPerLevel + 13]);
+      expect(events.flatMap((e) => (e.type === 'hit' ? [e.towardLevel] : []))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
       expect(events.filter((e) => e.type === 'levelUp')).toEqual([]);
+    });
+
+    it('cheers on the level-up hit, whose hits toward the level go back to 0', () => {
+      const r = round('relaxed');
+      const events = catchUntil(r, LEVEL_UP.hitsPerLevel);
+      const last = events.filter((e) => e.type === 'hit').at(-1);
+      expect(last).toMatchObject({ score: LEVEL_UP.hitsPerLevel, towardLevel: 0 });
+      expect(events.flatMap((e) => (e.type === 'cheer' ? [e.hits] : []))).toEqual([10, 20, 30, 40, 50]);
     });
 
     it('doesn’t change which letters fall: the rewards draw from their own stream', () => {

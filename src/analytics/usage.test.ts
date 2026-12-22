@@ -85,8 +85,8 @@ function setUp(conditions: Partial<Omit<UsageConditions, 'usageStats'>> = {}, { 
 
 /** The game's moves as the scene would send them over the bus. */
 function playSome(t: ReturnType<typeof setUp>) {
-  t.bus.emit('hit', { letter: 'A', score: 1 });
-  t.bus.emit('hit', { letter: 'B', score: 2 });
+  t.bus.emit('hit', { letter: 'A', score: 1, towardLevel: 0 });
+  t.bus.emit('hit', { letter: 'B', score: 2, towardLevel: 0 });
   t.bus.emit('wrongKey', { key: 'Q' });
   t.bus.emit('miss', { letter: 'C', lives: null, level: 1 });
   t.bus.emit('weather', { clouds: 1, raining: false });
@@ -179,7 +179,7 @@ describe('usage analytics', () => {
     const t = setUp();
     t.store.dispatch(nameChosen('Ana'));
     t.store.dispatch(started('relaxed'));
-    t.bus.emit('hit', { letter: 'A', score: 1 });
+    t.bus.emit('hit', { letter: 'A', score: 1, towardLevel: 0 });
     t.store.dispatch(paused());
     t.store.dispatch(backToTitle());
     t.hide();
@@ -226,7 +226,7 @@ describe('usage analytics', () => {
     t.wait(600_000);
     t.show();
     t.store.dispatch(resumed());
-    t.bus.emit('hit', { letter: 'D', score: 3 });
+    t.bus.emit('hit', { letter: 'D', score: 3, towardLevel: 0 });
     t.wait(8_000);
     t.store.dispatch(paused());
     t.store.dispatch(backToTitle());

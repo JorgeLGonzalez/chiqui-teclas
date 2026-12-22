@@ -8,7 +8,7 @@ function store() {
 }
 
 function hits(s: ReturnType<typeof store>, count: number, from = 0) {
-  for (let i = 1; i <= count; i += 1) s.dispatch(hit({ letter: 'A', score: from + i }));
+  for (let i = 1; i <= count; i += 1) s.dispatch(hit({ letter: 'A', score: from + i, towardLevel: 0 }));
 }
 
 describe('earning stickers', () => {

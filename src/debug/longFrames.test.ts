@@ -41,7 +41,7 @@ describe('createLongFrameLog', () => {
     frame(0);
     bus.emit('wrongKey', { key: 'A' });
     frame(16);
-    bus.emit('hit', { letter: 'B', score: 1 });
+    bus.emit('hit', { letter: 'B', score: 1, towardLevel: 0 });
     bus.emit('speak', { text: 'be', language: 'es', voice: 'Paulina', voiceLang: 'es-MX' });
     frame(656);
     frame(672);
