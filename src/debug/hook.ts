@@ -25,6 +25,8 @@
  *   level); none before a game starts.
  * - `butterflies()`: the plants with a butterfly on them, or on its way,
  *   oldest first (one plant can have a few).
+ * - `levelUpShow()`: the show a level-up brought, while it's on: `flowers`,
+ *   `fireworks`, `choir`, `kites` or `parranda`; else null.
  * - `cheerShow()`: the show a cheer brought, while it's on: `rainbow` (at 20
  *   hits toward the next level), `parrots` (30) or `dance` (40); else null.
  * - `sun()`: what the sun's rays are doing: `stretch` (at a hit), `spin` (at
@@ -78,6 +80,7 @@ export interface ChiquiDebug {
   weather(): WeatherView;
   garden(): string[];
   butterflies(): string[];
+  levelUpShow(): string | null;
   cheerShow(): string | null;
   sun(): string | null;
   coqui(): string | null;
@@ -160,6 +163,9 @@ export function createDebugHook({ bus, store, link, write, tapKey, frames }: Deb
     },
     butterflies() {
       return [...(link.current()?.butterflies() ?? [])];
+    },
+    levelUpShow() {
+      return link.current()?.levelUpShow() ?? null;
     },
     cheerShow() {
       return link.current()?.cheerShow() ?? null;

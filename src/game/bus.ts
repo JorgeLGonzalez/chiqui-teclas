@@ -106,7 +106,8 @@ export interface SceneEvents {
   healed: { readonly lives: number };
   /**
    * A sound effect was played, with sound on: one for each hit, miss, wrong
-   * key, level-up, cheer (none when it shares its hit's level-up jingle),
+   * key, level-up (and its choir's or parranda's own), cheer (none when it
+   * shares its hit's level-up jingle),
    * calm down and game over. Nothing listens but the debug event log, so agents can
    * check sounds without hearing them.
    */

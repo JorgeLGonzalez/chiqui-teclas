@@ -8,6 +8,7 @@
  * passed in, so the same seed and the same key presses at the same steps
  * replay the same game.
  */
+import type { LevelUpShow } from './levelUpShows';
 import { cheerShow, type CheerShow } from './cheerShows';
 import { IDLE, LEVEL_UP, LOOK, type Mode } from '../config';
 import { difficulty, letterFallSpeed } from './difficulty';
@@ -17,7 +18,15 @@ import { matchLetter } from './input';
 import type { Letter } from './letters';
 import { calming, keyPressed, NOT_MASHING, timePassed, type Mashing } from './mashing';
 import type { Random } from './random';
-import { isCheerHit, rewardAfterHit, startRewards, type CheerPhrase, type FancyEffect, type Rewards } from './rewards';
+import {
+  isCheerHit,
+  rewardAfterHit,
+  rewardAtLevelUp,
+  startRewards,
+  type CheerPhrase,
+  type FancyEffect,
+  type Rewards,
+} from './rewards';
 import { scoreHit, scoreMiss, startProgress, type Progress } from './scoring';
 import { nextLetter, pickColor, pickSpot } from './spawning';
 import { sameView, startWeather, weatherAfterHit, weatherAfterMiss, type Weather, type WeatherView } from './weather';
@@ -68,9 +77,10 @@ export type RoundEvent =
   | { readonly type: 'wrongKey'; readonly key: Letter }
   /**
    * The hit just before it went up a level. The celebration starts: the
-   * letters hold, and keys do nothing, until `celebrationOver`.
+   * letters hold, and keys do nothing, until `celebrationOver`. `show` is
+   * what she sees meanwhile.
    */
-  | { readonly type: 'levelUp'; readonly mode: Mode; readonly level: number }
+  | { readonly type: 'levelUp'; readonly mode: Mode; readonly level: number; readonly show: LevelUpShow }
   /** The level-up's celebration is over: the letters fall again, and keys work. */
   | { readonly type: 'celebrationOver' }
   /**
@@ -355,7 +365,9 @@ export class Round {
       },
     ];
     if (result.leveledUp) {
-      events.push({ type: 'levelUp', mode: this.mode, level: this.#progress.level });
+      const { rewards, show } = rewardAtLevelUp(this.#rewards, this.#rewardsRandom);
+      this.#rewards = rewards;
+      events.push({ type: 'levelUp', mode: this.mode, level: this.#progress.level, show });
       this.#celebrateUntil = this.#clock + LEVEL_UP.celebrationSeconds;
     }
     if (reward.cheer !== null) {

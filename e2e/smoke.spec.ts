@@ -646,7 +646,7 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
         collect();
       }
     }
-    return { events, session: c.state().session, coquiAtCheers, sunAtCheers, showAtCheers, towardAtScore };
+    return { events, session: c.state().session, coquiAtCheers, sunAtCheers, showAtCheers, towardAtScore, levelUpShow: c.levelUpShow() };
   });
 
   expect(played.session).toMatchObject({ status: 'playing', score: 50, level: 2, towardLevel: 0 });
@@ -681,7 +681,10 @@ test('a cheer every 10th hit, with its banner and the coquí’s song; on the 50
   // The 10th hit's pop, then the coquí's song for the cheer; no level-up.
   expect(aroundHit(10)).toEqual(['sound:pop', 'hit', 'sound:coqui', 'cheer']);
   // The 50th: the level-up's jingle, then the cheer, with no song on top of it.
-  expect(aroundHit(50)).toEqual(['sound:pop', 'hit', 'sound:jingle', 'levelUp', 'cheer']);
+  // The choir and the parranda, when it's their turn, have a sound of their own.
+  expect(['flowers', 'fireworks', 'choir', 'kites', 'parranda']).toContain(played.levelUpShow);
+  const own = ['choir', 'parranda'].includes(played.levelUpShow ?? '') ? [`sound:${played.levelUpShow}`] : [];
+  expect(aroundHit(50)).toEqual(['sound:pop', 'hit', 'sound:jingle', ...own, 'levelUp', 'cheer']);
 
   // The banner shows "¡Nivel 2!" in place of the 50th hit's phrase, and takes no taps.
   const banner = page.locator('.cheer-banner');

@@ -223,7 +223,7 @@ describe('Round', () => {
         run(r, CLOCK.stepSeconds);
         events.push(...typeLowest(r));
       }
-      expect(events.filter((e) => e.type === 'levelUp')).toEqual([{ type: 'levelUp', mode: 'challenge', level: 2 }]);
+      expect(events.filter((e) => e.type === 'levelUp')).toMatchObject([{ type: 'levelUp', mode: 'challenge', level: 2 }]);
     });
 
     it('can start at a higher level, and levels up from there', () => {
@@ -234,7 +234,7 @@ describe('Round', () => {
         run(r, CLOCK.stepSeconds);
         events.push(...typeLowest(r));
       }
-      expect(events.filter((e) => e.type === 'levelUp')).toEqual([{ type: 'levelUp', mode: 'relaxed', level: 5 }]);
+      expect(events.filter((e) => e.type === 'levelUp')).toMatchObject([{ type: 'levelUp', mode: 'relaxed', level: 5 }]);
     });
   });
 

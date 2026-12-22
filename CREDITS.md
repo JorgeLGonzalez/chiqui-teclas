@@ -32,7 +32,7 @@ under its license (`LICENSE.md`).
 
 ## Sound effects
 
-The seven sound effects in `public/sounds/` were synthesized for this game
+The nine sound effects in `public/sounds/` were synthesized for this game
 from sine tones by `scripts/sounds.ts` (`npm run sounds` writes them). No
 recordings or sound packs went into them. They are dedicated to the public
 domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
@@ -44,6 +44,8 @@ domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 | `boop.wav` | a wrong key | a short, gentle sine, softer than the others |
 | `jingle.wav` | a level-up | a little fanfare of bells: up a C major chord to the high C, then G and C again, held |
 | `coqui.wav` | a cheer | the coquí's song: a short steady note, then a higher one sliding up |
+| `choir.wav` | a level-up's coquí choir | six of the coquí's songs in turn, each at its own pitch |
+| `parranda.wav` | a level-up's parranda | hand drums (low sines that drop) and a güiro (tiny high clicks) |
 | `whoop.wav` | key mashing (a calm down) | a soft sine that slides down slowly, like a slide whistle |
 | `gameOver.wav` | game over | three mellow notes down a C major chord |
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GARDEN, KEYBOARD_HINT_KEYS, LOOK, REWARDS, WEATHER } from './config';
+import { CELEBRATION, GARDEN, KEYBOARD_HINT_KEYS, LOOK, REWARDS, WEATHER } from './config';
 import { contrastRatio, mixColors } from './logic/color';
 import { skyColor } from './logic/weather';
 
@@ -30,6 +30,15 @@ describe('palette contrast', () => {
 
   it.each(LOOK.letterColors)('keeps the letter color %s clear inside its outline', (color) => {
     expect(contrastRatio(color, LOOK.outline)).toBeGreaterThanOrEqual(LEAST_CONTRAST);
+  });
+
+  it('keeps the held letters clear at the fireworks’ dusk, by their own colors', () => {
+    const { duskColor, duskAlpha } = CELEBRATION.shows.fireworks;
+    for (const sky of [LOOK.sky, WEATHER.darkestSky]) {
+      for (const color of LOOK.letterColors) {
+        expect(contrastRatio(color, mixColors(sky, duskColor, duskAlpha)), color).toBeGreaterThanOrEqual(LEAST_CONTRAST);
+      }
+    }
   });
 
   it.each(REWARDS.shows.rainbow.colors)('keeps the letters’ outline clear on the rainbow’s %s', (color) => {

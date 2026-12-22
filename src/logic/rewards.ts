@@ -11,6 +11,7 @@
  * - About 1 other hit in 8 is fancy (SPEC: Rewards, Fancy hits): never two
  *   in a row, and never a cheer's hit, which has its stars. Its effect is any
  *   of `FANCY_EFFECTS` but the last one.
+ * - A level-up's show is any of `LEVEL_UP_SHOWS` but the last one.
  *
  * Choices that look random (which phrase, whether a hit is fancy and which
  * effect) come from a seeded stream of their own, made from the game's seed
@@ -18,6 +19,7 @@
  * a given seed drops the same letters with or without rewards.
  */
 import { REWARDS } from '../config';
+import { nextLevelUpShow, type LevelUpShow } from './levelUpShows';
 import { createRandom, type Random } from './random';
 
 /** The cheer phrases, by key; the string table has each one's words in both languages. */
@@ -35,6 +37,8 @@ export interface Rewards {
   readonly lastPhrase: CheerPhrase | null;
   /** The last fancy hit's effect, or null before the first. */
   readonly lastEffect: FancyEffect | null;
+  /** The last level-up's show, or null before the first. */
+  readonly lastShow: LevelUpShow | null;
   /** Whether the last hit was fancy, so this one can't be. */
   readonly lastWasFancy: boolean;
 }
@@ -49,7 +53,7 @@ export interface HitReward {
 
 /** The rewards at the start of a game: no hits, no cheer or fancy hit yet. */
 export function startRewards(): Rewards {
-  return { hits: 0, lastPhrase: null, lastEffect: null, lastWasFancy: false };
+  return { hits: 0, lastPhrase: null, lastEffect: null, lastShow: null, lastWasFancy: false };
 }
 
 /**
@@ -88,6 +92,12 @@ export function nextPhrase(random: Random, last: CheerPhrase | null): CheerPhras
 /** The next fancy hit's effect: any one but `last`, each equally likely. */
 export function nextEffect(random: Random, last: FancyEffect | null): FancyEffect {
   return random.pick(FANCY_EFFECTS.filter((effect) => effect !== last));
+}
+
+/** A level-up: its show. Draws once from `random`. */
+export function rewardAtLevelUp(rewards: Rewards, random: Random): { readonly rewards: Rewards; readonly show: LevelUpShow } {
+  const show = nextLevelUpShow(random, rewards.lastShow);
+  return { rewards: { ...rewards, lastShow: show }, show };
 }
 
 /**

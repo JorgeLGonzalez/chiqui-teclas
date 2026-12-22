@@ -107,6 +107,32 @@ function note(at: number, from: number, duration: number, decay: number): Tone {
   };
 }
 
+/** "Co-quí", with the "quí" at `pitch` times the coquí's own. */
+function coQui(at: number, pitch: number, level: number): Tone[] {
+  return [
+    { at, duration: 0.12, from: 1150 * pitch, attack: 0.01, decay: 0.05, level },
+    { at: at + 0.15, duration: 0.24, from: 1850 * pitch, to: 2350 * pitch, glide: 0.13, attack: 0.012, decay: 0.08, level },
+  ];
+}
+
+/** A hand drum (a pandereta): a low tone that drops as it's struck. */
+function drum(at: number, from: number, level: number): Tone {
+  return { at, duration: 0.2, from, to: from * 0.7, glide: 0.08, attack: 0.003, decay: 0.06, overtones: [[1.6, 0.3, 2.5]], level };
+}
+
+/** A scrape of the güiro: a few tiny, high clicks close together. */
+function scrape(at: number, clicks: number): Tone[] {
+  return Array.from({ length: clicks }, (_, i) => ({
+    at: at + i * 0.018,
+    duration: 0.03,
+    from: 2500 + i * 90,
+    attack: 0.002,
+    decay: 0.006,
+    overtones: [[1.47, 0.6, 1]] as const,
+    level: 0.28,
+  }));
+}
+
 /** Note frequencies in Hz. */
 const C4 = 261.63;
 const E4 = 329.63;
@@ -180,6 +206,24 @@ export const SOUNDS = {
       overtones: [[2, 0.06, 1.5]],
       level: 0.8,
     },
+  ]),
+  /** The level-up's coquí choir: "co-quí" from little ones, in turn, each at its own pitch. */
+  choir: render([
+    ...coQui(0, 1, 0.8),
+    ...coQui(0.22, 1.19, 0.6),
+    ...coQui(0.44, 0.89, 0.7),
+    ...coQui(0.66, 1.12, 0.6),
+    ...coQui(0.88, 1, 0.8),
+    ...coQui(0.94, 1.26, 0.5),
+  ]),
+  /** The level-up's parranda: panderetas, "tum, ta-ta, tum, ta", with a güiro scraping between. */
+  parranda: render([
+    ...[0, 0.36, 0.72, 1.08].map((at) => drum(at, 165, 1)),
+    ...[0.18, 0.27, 0.54, 0.9, 0.99].map((at) => drum(at, 260, 0.6)),
+    ...scrape(0.09, 5),
+    ...scrape(0.45, 5),
+    ...scrape(0.81, 5),
+    ...scrape(1.2, 9),
   ]),
   /** Game over: three mellow notes down a C major chord, the last one held. */
   gameOver: render([note(0, G4, 0.4, 0.25), note(0.2, E4, 0.4, 0.25), note(0.4, C4, 0.7, 0.35)]),

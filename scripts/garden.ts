@@ -573,7 +573,10 @@ export type CoquiFace = 'open' | 'up' | 'side' | 'singing' | 'eating' | 'yum';
  * a big smile, licking its lips).
  */
 export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}): Plant {
-  const base: Point = [0, 0];
+  return picture([0, 0], coquiLayers(face), options);
+}
+
+function coquiLayers(face: CoquiFace): readonly Layer[] {
   const c = COQUI_COLOR;
   const toes = (points: readonly Point[]) => points.map((point) => ({ shape: circle(point, 4.2), fill: c.legs }));
   const eyes: readonly Point[] = [
@@ -584,7 +587,7 @@ export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}
   const pupilY = face === 'up' || face === 'eating' ? -86 : -80;
   /** How far the pupils turn across: to the coquí's right (our right) when it looks the way it hops. */
   const pupilX = face === 'side' ? 5 : 0;
-  const layers: Layer[] = [
+  return [
     {
       fills: [
         { shape: ellipse([-30, -15], 20, 14), fill: c.legs },
@@ -666,7 +669,6 @@ export function coquiPicture(face: CoquiFace, options: { backing?: number } = {}
             }),
     },
   ];
-  return picture(base, layers, options);
 }
 
 /** The coquí, who lives in the bromeliad (SPEC: Rewards, Coquí), in each of its looks. */
@@ -744,5 +746,62 @@ function cotorra(up: boolean): Plant {
   ]);
 }
 
+/**
+ * A coquí in the level-up's parranda, singing under a pava (the jíbaro's
+ * straw hat), with its instrument: maracas, a güiro and its scraper, or a
+ * pandereta, the plena's hand drum.
+ */
+function parrandero(instrument: 'maracas' | 'guiro' | 'pandereta'): Plant {
+  const c = COQUI_COLOR;
+  const wood = '#8a5a32';
+  const hand = (at: Point) => ({ shape: circle(at, 6), fill: c.legs });
+  const held: Record<typeof instrument, readonly Layer[]> = {
+    maracas: [
+      {
+        fills: [-1, 1].flatMap((side) => [
+          { shape: strap([side * 22, -30], side * 62, 30, 10), fill: c.body },
+          { shape: strap([side * 46, -38], side * 12, 34, 7), fill: wood },
+          { shape: ellipse([side * 52, -74], 12, 15), fill: side < 0 ? '#ef3b36' : '#ffd23f' },
+          hand([side * 46, -42]),
+        ]),
+        lines: [-1, 1].map((side) => ({
+          shape: line([[side * 52 - 9, -74], [side * 52 + 9, -74]]),
+          stroke: side < 0 ? '#ffd23f' : '#ef3b36',
+          width: 4,
+        })),
+      },
+    ],
+    guiro: [
+      {
+        fills: [{ shape: ellipse([-4, -24], 36, 12), fill: '#c98a45' }],
+        lines: [-26, -18, -10, -2, 6, 14].map((x) => ({ shape: line([[x, -31], [x, -17]]), stroke: wood, width: 2.6 })),
+      },
+      { fills: [{ shape: strap([26, -52], 212, 34, 6), fill: '#f2dfb8' }, hand([26, -50]), hand([-36, -22])] },
+    ],
+    pandereta: [
+      {
+        fills: [
+          { shape: circle([30, -34], 23), fill: '#ef3b36' },
+          { shape: circle([30, -34], 16), fill: '#fff6e0' },
+          hand([12, -18]),
+          hand([24, -36]),
+        ],
+        lines: [-60, 0, 60, 120, 180, 240].map((degrees) => {
+          const at = add([30, -34], turn([0, -19.5], degrees));
+          return { shape: line([at, add(at, [0, -0.1])]), stroke: '#ffd23f', width: 5 };
+        }),
+      },
+    ],
+  };
+  const pava: Layer = {
+    fills: [
+      { shape: ellipse([0, -106], 21, 15), fill: '#f0cf7a' },
+      { shape: ellipse([0, -95], 44, 8), fill: '#f7dd94' },
+    ],
+    lines: [{ shape: line([[-19, -103], [0, -99], [19, -103]]), stroke: '#ef3b36', width: 5 }],
+  };
+  return picture([0, 0], [...coquiLayers('singing'), ...held[instrument], pava]);
+}
+
 /** Every picture `npm run garden` writes, by file name. */
-export const PICTURES = { ...PLANTS, ...COQUI, mariposa, cotorraUp: () => cotorra(true), cotorraDown: () => cotorra(false) } as const;
+export const PICTURES = { ...PLANTS, ...COQUI, mariposa, cotorraUp: () => cotorra(true), cotorraDown: () => cotorra(false), parrandaMaracas: () => parrandero('maracas'), parrandaGuiro: () => parrandero('guiro'), parrandaPandereta: () => parrandero('pandereta') } as const;

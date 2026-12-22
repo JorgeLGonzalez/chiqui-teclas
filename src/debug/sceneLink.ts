@@ -21,6 +21,8 @@ export interface DebuggableScene {
   garden(): readonly string[];
   /** The plants with a butterfly on them, or on its way, oldest first. */
   butterflies(): readonly string[];
+  /** The level-up's show on now (`flowers`, `fireworks`, `choir`, `kites` or `parranda`), or null. */
+  levelUpShow(): string | null;
   /** The cheer's show on now (`rainbow`, `parrots` or `dance`), or null. */
   cheerShow(): string | null;
   /** What the sun's rays are doing (`stretch`, `spin` or `celebrate`); null when they only shine. */
