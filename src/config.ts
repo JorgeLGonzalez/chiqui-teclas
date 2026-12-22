@@ -368,6 +368,44 @@ export const WEATHER = {
      * from the right edge, with or without the button, and keeps one place.
      */
     clearOfRightCss: 96,
+    /** The rays (SPEC: Rewards, Sun). Lengths and widths are in sun radii. */
+    rays: {
+      /** Long and short in turn, so an even number. */
+      count: 12,
+      color: '#ffd93b',
+      /** Where they start, from the sun's center; just off its edge. */
+      from: 1.14,
+      longLength: 0.46,
+      shortLength: 0.3,
+      /** Half a ray's width where it starts, and its round tip's radius. */
+      halfWidth: 0.18,
+      tipRadius: 0.1,
+      /** They lengthen and shorten by this share, once every `pulseMs`. */
+      pulse: 0.12,
+      pulseMs: 3600,
+      /** Each hit stretches them by up to this share, out and back over `stretchMs`. */
+      stretch: 0.45,
+      stretchMs: 380,
+      /** Each cheer spins them this many turns. */
+      spinTurns: 1,
+      spinMs: 1600,
+      /** A level-up spins them this many turns over the celebration, longer by up to this share, in these colors. */
+      celebrateTurns: 1.5,
+      celebrateGrow: 0.8,
+      rainbow: ['#ff4a4a', '#ff9f1c', '#ffe03a', '#2bd97c', '#b77bff', '#ff6fcf'],
+      /** Under the darkest sky they're shorter by this share. */
+      shortenUnderClouds: 0.6,
+    },
+    /** Specks of light that drift out from the sun, each over `driftMs`, fading in and out. */
+    specks: {
+      count: 7,
+      color: 0xfff6c9,
+      alpha: 0.9,
+      from: 1.3,
+      to: 2.5,
+      radius: 0.055,
+      driftMs: 6000,
+    },
   },
   /**
    * Each cloud's spot, in sun radii from the sun's center, and its size, in

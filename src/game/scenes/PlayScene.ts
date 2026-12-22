@@ -194,7 +194,7 @@ export class PlayScene extends Scene {
   }
 
   update(time: number, deltaMs: number) {
-    // The rain keeps falling behind the game over screen.
+    // The sun shines and the rain keeps falling behind the pause and game over screens.
     this.#sky?.update(time);
     const round = this.#round;
     if (round === null || round.over || this.#paused || this.#clockHeld || this.#retired) {
@@ -234,6 +234,7 @@ export class PlayScene extends Scene {
       letters: () => this.#round?.letters ?? [],
       weather: () => this.#round?.weather ?? SUNNY,
       garden: () => this.#garden?.plants() ?? [],
+      sun: () => this.#sky?.sunMove ?? null,
       coqui: () => this.#garden?.coqui.look ?? null,
       coquiAt: () => this.#garden?.coqui.at ?? null,
       holdClock: (held) => {
@@ -310,6 +311,7 @@ export class PlayScene extends Scene {
           }
           this.#play('pop');
           this.#garden?.coqui.hop(event.letter.x);
+          this.#sky?.shine('stretch');
           this.#bus.emit('hit', { letter: event.letter.letter, score: event.score, towardLevel: event.towardLevel });
           if (fancy !== null) this.#bus.emit('fancyHit', { effect: fancy });
           break;
@@ -330,6 +332,7 @@ export class PlayScene extends Scene {
           celebrated = true;
           this.#garden?.show(event.level);
           this.#garden?.coqui.celebrate();
+          this.#sky?.shine('celebrate');
           if (!reducedMotion()) {
             const { width, height } = this.scale;
             this.#flowers?.play(width, this.#playLayout().playHeight, Math.min(width, height));
@@ -341,6 +344,7 @@ export class PlayScene extends Scene {
           // The coquí sings; on a level-up's hit, it's already singing, and the jingle played for both.
           if (!celebrated) {
             this.#garden?.coqui.sing();
+            this.#sky?.shine('spin');
             this.#play('coqui');
           }
           celebrated = true;

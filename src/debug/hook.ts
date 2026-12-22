@@ -23,6 +23,8 @@
  *   game starts.
  * - `garden()`: the garden's plants, in the order she grew them (one per
  *   level); none before a game starts.
+ * - `sun()`: what the sun's rays are doing: `stretch` (at a hit), `spin` (at
+ *   a cheer) or `celebrate` (at a level-up); null when they only shine.
  * - `coqui()`: how the garden's coquí looks: `coqui` (sitting), `coquiSings`
  *   (for a second after a cheer), `coquiLooksSide` (as it hops across, and a
  *   moment after) or `coquiLooksUp` (while there are clouds); null before a
@@ -70,6 +72,7 @@ export interface ChiquiDebug {
   spawn(char: string, x?: number): DebugLetter;
   weather(): WeatherView;
   garden(): string[];
+  sun(): string | null;
   coqui(): string | null;
   coquiAt(): number | null;
   tap(char: string): DebugEvent[];
@@ -147,6 +150,9 @@ export function createDebugHook({ bus, store, link, write, tapKey, frames }: Deb
     },
     garden() {
       return [...(link.current()?.garden() ?? [])];
+    },
+    sun() {
+      return link.current()?.sun() ?? null;
     },
     coqui() {
       return link.current()?.coqui() ?? null;
