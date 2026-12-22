@@ -248,6 +248,13 @@ export const KEYBOARD_HINT_KEYS = {
   gapShare: 0.12,
   /** A key's label, as a share of the key's size. */
   labelShare: 0.6,
+  /** A key that isn't lit or gold: cream, with a navy label, to stand out on the garden's soil (`GARDEN.soilColor`). */
+  fill: '#f3e3c3',
+  label: '#1f3a5f',
+  border: '#5b3a26',
+  /** The lit key's ring and glow: light, since a red or orange letter's own glow is lost on the soil. */
+  ring: '#fffdf5',
+  glow: '#fff3c4',
 } as const;
 
 /**
@@ -437,6 +444,11 @@ export const GARDEN = {
   grassOfBand: 0.2,
   plantedInGrass: 0.45,
   grassColor: '#5fae4a',
+  /** The soil below the grass, behind the keyboard, and the grass's shade along its top. */
+  soilColor: '#8a5a3b',
+  soilShadeColor: '#744a30',
+  /** How deep that shade is, as a share of the grass's height. */
+  soilShadeOfGrass: 0.3,
   /** The grass's outline, the letters' outline color, as a share of the grass's height. */
   grassOutlineOfGrass: 0.12,
   /** Each picture is drawn at this many pixels per unit of its SVG, so it stays sharp when scaled down. */

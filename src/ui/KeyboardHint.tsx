@@ -202,7 +202,7 @@ export function KeyboardHint({ bus }: { bus: EventBus }) {
                       ...(lit && target.color !== null
                         ? {
                             backgroundColor: target.color,
-                            boxShadow: `0 0 ${keySize * 0.35}px ${keySize * 0.12}px ${target.color}, 0 ${keySize * 0.06}px 0 rgb(31 58 95 / 35%)`,
+                            boxShadow: `0 0 0 ${keySize * 0.07}px ${KEYBOARD_HINT_KEYS.ring}, 0 0 ${keySize * 0.35}px ${keySize * 0.17}px ${KEYBOARD_HINT_KEYS.glow}`,
                           }
                         : golden
                           ? {
@@ -210,7 +210,13 @@ export function KeyboardHint({ bus }: { bus: EventBus }) {
                               borderColor: GOLD.border,
                               color: GOLD.label,
                             }
-                          : {}),
+                          : !lit
+                            ? {
+                                backgroundColor: KEYBOARD_HINT_KEYS.fill,
+                                borderColor: KEYBOARD_HINT_KEYS.border,
+                                color: KEYBOARD_HINT_KEYS.label,
+                              }
+                            : {}),
                     }}
                   >
                     {label(letter)}

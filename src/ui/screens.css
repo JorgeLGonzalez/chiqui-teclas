@@ -686,9 +686,10 @@
 /*
  * Keyboard hint: the letter keys along the bottom, in the space playLayout()
  * keeps for them. Sizes come from KeyboardHint.tsx; borders are in em, so
- * they follow the key size. Unlit keys are quiet, a little lighter than the
- * sky; the lit key takes the falling letter's color, the letters' navy
- * outline and a gentle glow.
+ * they follow the key size, and the colors of the keys that aren't lit from
+ * src/config.ts. The keys sit on the garden's soil, which the scene draws.
+ * The lit key takes the falling letter's color, the letters' navy outline,
+ * and a light ring and glow.
  */
 
 .keyboard-hint-layer {
@@ -731,10 +732,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 0.06em solid rgb(31 58 95 / 30%);
+  border: 0.06em solid;
   border-radius: 0.35em;
-  background: rgb(255 255 255 / 35%);
-  color: rgb(31 58 95 / 60%);
   font-weight: 700;
   line-height: 1;
   transition:
@@ -788,12 +787,6 @@
 
 .keyboard-hint.tap .key {
   cursor: pointer;
-  background: rgb(255 255 255 / 50%);
-  color: rgb(31 58 95 / 75%);
-}
-
-.keyboard-hint.tap .key.lit {
-  color: #1f3a5f;
 }
 
 /*
