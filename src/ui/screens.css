@@ -1106,17 +1106,25 @@
   color: #1f3a5f;
 }
 
+.playground-tabs .playground-language {
+  margin-left: auto;
+  border-style: dashed;
+}
+
 .playground-tabs a {
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
-  margin-left: auto;
   background: #ffffff;
   text-decoration: none;
 }
 
 .playground .playground-all {
   background: #ffffff;
+}
+
+.playground-items button[data-item^='name-'] {
+  min-width: 44px;
 }
 
 .playground-items button[data-playing] {

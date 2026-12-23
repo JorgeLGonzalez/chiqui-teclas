@@ -901,8 +901,9 @@ export const PLAYGROUND = {
   /** Where the letter is, as fractions of the play area, taking turns across. */
   letterAcross: [0.3, 0.62, 0.45],
   letterDown: 0.42,
-  /** When a group plays in turn: how long a short one takes, a cheer, and the rest after a long one. */
+  /** When a group plays in turn: how long a short one takes, a letter's name, a cheer, and the rest after a long one. */
   shortMs: 1600,
+  nameMs: 1000,
   cheerMs: 4600,
   gapMs: 600,
   /** Game over shows this many stickers, and this score. */
