@@ -16,6 +16,7 @@
     "garden": "node scripts/make-garden.ts",
     "stickers": "node scripts/make-stickers.ts",
     "voice": "node scripts/make-voice.ts",
+    "voice:import": "node scripts/import-voice.ts",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
