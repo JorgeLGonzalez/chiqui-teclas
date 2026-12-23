@@ -59,12 +59,14 @@ describe('letter names', () => {
     expect(letterName('H', 'en')).toBe('aitch');
     expect(letterName('J', 'en')).toBe('jay');
     expect(letterName('B', 'en')).toBe('bee');
+    // "ay" is said as "eye", the name of I (#118).
+    expect(letterName('A', 'en')).toBe('eigh');
   });
 });
 
 describe('voiceSample', () => {
   it('says a few letter names, B and V among them', () => {
     expect(voiceSample('es')).toBe('a, bé, ce, cu, ve');
-    expect(voiceSample('en')).toBe('ay, bee, see, cue, vee');
+    expect(voiceSample('en')).toBe('eigh, bee, see, cue, vee');
   });
 });
