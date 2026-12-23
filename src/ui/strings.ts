@@ -6,6 +6,7 @@
  */
 import { CELEBRATION } from '../config.ts';
 import type { Language } from '../logic/letterNames';
+import { ALL_LETTERS, type Letter } from '../logic/letters.ts';
 import type { PlaybackGroup, PlaybackId } from '../logic/playback';
 import type { CheerPhrase } from '../logic/rewards';
 import type { StickerName } from '../logic/stickers';
@@ -290,6 +291,12 @@ export interface PlaygroundStrings {
   readonly items: Readonly<Record<PlaybackId, string>>;
 }
 
+/** The keys that say the letters' names, the same in both languages: each shows its letter. */
+const LETTER_KEYS = Object.fromEntries(ALL_LETTERS.map((letter) => [`name-${letter}`, letter])) as Record<
+  `name-${Letter}`,
+  string
+>;
+
 export const PLAYGROUND_STRINGS: Readonly<Record<Language, PlaygroundStrings>> = {
   es: {
     title: 'Ver los premios',
@@ -300,6 +307,7 @@ export const PLAYGROUND_STRINGS: Readonly<Record<Language, PlaygroundStrings>> =
     reducedMotion: 'Este aparato pide menos movimiento, así que faltan casi todas las animaciones.',
     groups: {
       letters: 'Letras',
+      names: 'Abecedario',
       cheers: 'Cada 10',
       levels: 'Niveles',
       garden: 'Jardín y cielo',
@@ -307,6 +315,7 @@ export const PLAYGROUND_STRINGS: Readonly<Record<Language, PlaygroundStrings>> =
       sounds: 'Sonidos',
     },
     items: {
+      ...LETTER_KEYS,
       hit: 'Acierto',
       'fancy-spinBounce': 'Gira y rebota',
       'fancy-balloon': 'Globo',
@@ -355,6 +364,7 @@ export const PLAYGROUND_STRINGS: Readonly<Record<Language, PlaygroundStrings>> =
     reducedMotion: 'This device asks for less motion, so most of the animations are left out.',
     groups: {
       letters: 'Letters',
+      names: 'Alphabet',
       cheers: 'Every 10',
       levels: 'Levels',
       garden: 'Garden and sky',
@@ -362,6 +372,7 @@ export const PLAYGROUND_STRINGS: Readonly<Record<Language, PlaygroundStrings>> =
       sounds: 'Sounds',
     },
     items: {
+      ...LETTER_KEYS,
       hit: 'Hit',
       'fancy-spinBounce': 'Spin and bounce',
       'fancy-balloon': 'Balloon',
