@@ -4,6 +4,9 @@ coverage
 playwright-report
 test-results
 *.local
+
+# Voice clips waiting to be listened to (npm run voice:import)
+voice-drafts
 .DS_Store
 
 # Claude Code: personal settings and worktrees stay out of the repo

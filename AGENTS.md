@@ -43,7 +43,10 @@ at most.
   garden and the stickers into `public/garden/` and `public/stickers/` (`npm
   run garden`, `npm run stickers`); `make-voice.ts` makes the voice clips in
   `public/voice/` with the Mac's voices (`npm run voice`, macOS only; `npm run
-  voice -- level-` makes only the clips whose names start with `level-`).
+  voice -- level-` makes only the clips whose names start with `level-`);
+  `import-voice.ts` splits one long recording of a person into clips (`npm run
+  voice:import -- es letters recording.m4a`), with the splitting in `takes.ts`.
+  Never commit a person's recording without the owner's OK: the repo is public.
 - `src/analytics/`: usage analytics in the browser: the listener that turns
   session actions and page visibility into rows, and the beacon. The rows
   themselves are built and checked in `src/logic/analytics.ts`.

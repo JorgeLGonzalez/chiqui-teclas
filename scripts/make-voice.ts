@@ -4,14 +4,16 @@
  * it runs `say` for the speech and `ffmpeg` (Homebrew) to trim the silence
  * around it and write a small mono MP3, which every browser plays.
  *
- * The clips are a stopgap until people record them; a recording saved under
- * the same file name replaces a clip. `src/audio/voiceClips.ts` lists them.
+ * The clips are a stopgap until people record them, which
+ * `scripts/import-voice.ts` helps with. The clips people recorded are listed in
+ * `scripts/recorded-voice.json`, and this leaves them alone.
+ * `src/audio/voiceClips.ts` lists every clip.
  *
  * With arguments, it makes only the clips whose key starts with one of them,
  * so new clips don't remake the rest: `npm run voice -- level-`.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { CLIP_VOICES, VOICE_CLIPS, clipFile } from '../src/audio/voiceClips.ts';
@@ -37,7 +39,11 @@ const TRIM = [
 const out = join(import.meta.dirname, '..', 'public', 'voice');
 const work = mkdtempSync(join(tmpdir(), 'chiqui-voice-'));
 const prefixes = process.argv.slice(2);
-const clips = VOICE_CLIPS.filter((clip) => prefixes.length === 0 || prefixes.some((prefix) => clip.key.startsWith(prefix)));
+const recorded = new Set(JSON.parse(readFileSync(join(import.meta.dirname, 'recorded-voice.json'), 'utf8')) as string[]);
+const clips = VOICE_CLIPS.filter(
+  (clip) => !recorded.has(clipFile(clip)) && (prefixes.length === 0 || prefixes.some((prefix) => clip.key.startsWith(prefix))),
+);
+if (recorded.size > 0) console.log(`Leaving the ${recorded.size} clips people recorded alone.`);
 try {
   for (const clip of clips) {
     const aiff = join(work, `${clip.language}-${clip.key}.aiff`);

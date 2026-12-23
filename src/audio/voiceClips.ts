@@ -6,9 +6,9 @@
  * it and dropped words (issue #52).
  *
  * The clips are made on a Mac by `scripts/make-voice.ts` (`npm run voice`),
- * with the system voices named here, until people record them: a recording
- * dropped in under the same file name takes a clip's place, with no code
- * change. A test checks that every clip listed here has its file.
+ * with the system voices named here, until people record them:
+ * `scripts/import-voice.ts` (`npm run voice:import`) splits a recording into
+ * clips that take their place under the same file names, with no code change. A test checks that every clip listed here has its file.
  */
 import { LETTER_NAMES, voiceSample, type Language } from '../logic/letterNames.ts';
 import type { Letter } from '../logic/letters.ts';
