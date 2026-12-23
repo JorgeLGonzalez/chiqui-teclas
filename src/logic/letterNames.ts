@@ -44,7 +44,9 @@ export const LETTER_NAMES: Readonly<Record<Language, Readonly<Record<Letter, str
     Z: 'zeta',
   },
   en: {
-    A: 'ay',
+    // Not "ay", which the Mac's Samantha reads as "aye", the same as I; nor a
+    // bare "A", which she reads as "capital A" (#118).
+    A: 'eigh',
     B: 'bee',
     C: 'see',
     D: 'dee',

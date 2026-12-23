@@ -238,7 +238,7 @@ The first key press, click or tap unlocks audio, as browsers require. On iPad Sa
 - Language is Español (the default) or English, and it controls both the voice and the on-screen text.
 - **Don't have the voice read the bare letter.** TTS can read "A" as the English word "a". Speak the letter's name from a table instead: Spanish `bé`, `hache`, `jota`, `eñe`…; English `bee`, `aitch`, `jay`…
 - **Spanish letter names follow Puerto Rican usage**, which is Latin American: W is `doble u`, Y is `i griega`, V is `ve`. B is spelled `bé`: the accent makes voices read it as the Spanish name, where some read a bare `be` almost as the English "bee". Keep the table in one file (`src/logic/letterNames.ts`) so the family can correct it.
-- English names are spelled the way they sound, for the voice to read (`ay` for A, `ee` for E, `why` for Y), not the way a dictionary spells them. Ñ in English is `enye`.
+- English names are spelled the way they sound, for the voice to read (`eigh` for A, `ee` for E, `why` for Y), not the way a dictionary spells them. A is not `ay`, which the Mac's Samantha reads as "aye", the same as I (#118). Ñ in English is `enye`.
 - **Spanish voice:** prefer a Latin American voice, trying `es-US` first, then `es-MX` or any other `es-419` voice, then any Spanish voice. Use a Spain (`es-ES`) voice only as a last resort.
 - **English voice:** prefer `en-US`, then any English voice.
 - Within a language's best region, a natural-sounding voice beats an older robotic one, then a voice on the device beats one from a server (it answers sooner), then the system's default voice. Joke voices (macOS's "Bubbles", "Zarvox"…) are used only when there is no other voice for the language. The ranking is pure logic (`src/logic/voices.ts`).
