@@ -58,3 +58,7 @@ with macOS's built-in system voices: **Mónica** (Spanish) and **Samantha**
 personal, non-commercial projects; this is a free family game, and the clips
 are a stopgap until the family records its own voices under the same file
 names.
+
+The clips listed in `scripts/recorded-voice.json`, now the Spanish letter
+names, are a person's own voice, recorded for this game and shared here with
+the owner's OK.
