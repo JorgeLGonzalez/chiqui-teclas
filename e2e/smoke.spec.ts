@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type {} from '../src/debug/hook';
+import { letterName } from '../src/logic/letterNames';
 import { PLAYBACK, type PlaybackGroup } from '../src/logic/playback';
 import { cheerText, LANGUAGE_NAMES, PLAYGROUND_STRINGS, STRINGS } from '../src/ui/strings';
 
@@ -926,6 +927,20 @@ test('the playground plays back everything on its menu, and saves nothing', asyn
   await expect
     .poll(() => page.evaluate(() => window.__chiqui?.events(200).flatMap((e) => (e.name === 'sound' ? [e.payload.cue] : []))))
     .toEqual(expect.arrayContaining(cues));
+
+  // A letter's key says its name, in the language showing, and so does typing it, whichever group shows.
+  const said = () =>
+    page.evaluate(() => window.__chiqui?.events(50).flatMap((e) => (e.name === 'speak' ? [`${e.payload.language} ${e.payload.text}`] : [])).at(-1));
+  await tab('names');
+  await tap('name-Ñ');
+  await expect.poll(said).toBe(`es ${letterName('Ñ', 'es')}`);
+  await page.getByRole('button', { name: LANGUAGE_NAMES.en }).click();
+  await tap('name-B');
+  await expect.poll(said).toBe(`en ${letterName('B', 'en')}`);
+  await page.getByRole('button', { name: LANGUAGE_NAMES.es }).click();
+  await tab('sounds');
+  await page.keyboard.press('j');
+  await expect.poll(said).toBe(`es ${letterName('J', 'es')}`);
 
   // The screens come up over the menu, and go back to it.
   await tab('screens');

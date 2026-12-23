@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { speech } from '../audio/speech';
 import { PLAYGROUND } from '../config';
 import type { EventBus } from '../game/bus';
 import { playLayout } from '../logic/layout';
-import { ALL_LETTERS } from '../logic/letters';
+import { letterName, type Language } from '../logic/letterNames';
+import { ALL_LETTERS, toLetter } from '../logic/letters';
 import { isScreenPlayback, PLAYBACK, PLAYBACK_GROUPS, type PlaybackGroup, type PlaybackItem } from '../logic/playback';
 import type { RunParams } from '../logic/runParams';
 import { nextSticker } from '../logic/stickers';
 import { useAppSelector, useAppStore } from '../state/hooks';
 import { started } from '../state/sessionSlice';
+import { languageChanged } from '../state/settingsSlice';
 import { stickerEarned } from '../state/stickersSlice';
 import { CheerBanner } from './CheerBanner';
 import { createGameControl } from './gameControl';
@@ -15,7 +18,7 @@ import { GameOver } from './GameOver';
 import { IdlePause } from './IdlePause';
 import { Pause } from './Pause';
 import { StickerToast } from './StickerToast';
-import { PLAYGROUND_STRINGS } from './strings';
+import { LANGUAGE_NAMES, PLAYGROUND_STRINGS } from './strings';
 import { useSize } from './useSize';
 import './screens.css';
 
@@ -24,7 +27,8 @@ import './screens.css';
  * `?playground=1`: a menu that plays back any reward, celebration, weather,
  * screen or sound, one at a time or a whole group in turn. It runs the real
  * play scene, started with no letters falling, and sits where the keyboard
- * goes, so it covers nothing it plays. `main.tsx` gives it a store that
+ * goes, so it covers nothing it plays. A letter typed on a physical keyboard
+ * says its name, whichever group shows. `main.tsx` gives it a store that
  * saves nothing.
  */
 export function Playground({ bus, run }: { bus: EventBus; run: RunParams }) {
@@ -33,6 +37,7 @@ export function Playground({ bus, run }: { bus: EventBus; run: RunParams }) {
   const status = useAppSelector((state) => state.session.status);
   const pauseReason = useAppSelector((state) => state.session.pauseReason);
   const strings = PLAYGROUND_STRINGS[language];
+  const otherLanguage: Language = language === 'es' ? 'en' : 'es';
   const [group, setGroup] = useState<PlaybackGroup>('letters');
   /** The one playing now, and whether the rest of its group comes after it. */
   const [playing, setPlaying] = useState<{ readonly item: PlaybackItem; readonly all: boolean; readonly turn: number } | null>(null);
@@ -79,6 +84,9 @@ export function Playground({ bus, run }: { bus: EventBus; run: RunParams }) {
       }
     } else if (item.play.kind === 'sticker') {
       earn();
+    } else if (item.play.kind === 'letterName') {
+      // As Setup's "Probar" does: at once, inside the tap or key press, and even after the voice gave up.
+      speech.test(letterName(item.play.letter, language), language, () => undefined);
     } else {
       control.pause();
     }
@@ -100,6 +108,22 @@ export function Playground({ bus, run }: { bus: EventBus; run: RunParams }) {
     const timer = window.setTimeout(() => playNext.current(), playing.item.ms);
     return () => window.clearTimeout(timer);
   }, [playing]);
+
+  // A letter typed on a physical keyboard says its name, unless a screen is up over the menu.
+  const typed = useRef<(event: KeyboardEvent) => void>(() => undefined);
+  useEffect(() => {
+    typed.current = (event) => {
+      if (status !== 'playing' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      const letter = [...event.key].length === 1 ? toLetter(event.key) : null;
+      const item = PLAYBACK.names.find(({ id }) => id === `name-${letter}`);
+      if (item !== undefined) play(item);
+    };
+  });
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => typed.current(event);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const items = PLAYBACK[group];
   const [first] = items;
@@ -126,6 +150,14 @@ export function Playground({ bus, run }: { bus: EventBus; run: RunParams }) {
                 {strings.groups[name]}
               </button>
             ))}
+            <button
+              type="button"
+              className="playground-language"
+              lang={otherLanguage}
+              onClick={() => store.dispatch(languageChanged(otherLanguage))}
+            >
+              {LANGUAGE_NAMES[otherLanguage]}
+            </button>
             <a href={import.meta.env.BASE_URL}>{strings.leave}</a>
           </div>
           {still && <p>{strings.reducedMotion}</p>}

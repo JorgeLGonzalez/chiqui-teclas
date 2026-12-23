@@ -6,6 +6,7 @@
  * and the string table won't compile until it has a name. Pure.
  */
 import { CELEBRATION, PLAYGROUND, REWARDS, SOUND_EFFECTS, type SoundCue } from '../config';
+import { ALL_LETTERS, type Letter } from './letters';
 import { LEVEL_UP_SHOWS, type LevelUpShow } from './levelUpShows';
 import { FANCY_EFFECTS, type FancyEffect } from './rewards';
 
@@ -20,12 +21,15 @@ export type ScenePlayback =
   | { readonly kind: 'sound'; readonly cue: SoundCue }
   | { readonly kind: 'miss' | 'wrongKey' | 'calmDown' | 'grow' | 'wilt' | 'cloud' | 'rain' | 'sunny' | 'gameOver' | 'idle' };
 
-/** What React plays: a sticker popping in, and the pause screen. */
-export type ScreenPlayback = { readonly kind: 'sticker' | 'pause' };
+/** What React plays: a sticker popping in, the pause screen, and the voice saying a letter's name. */
+export type ScreenPlayback =
+  | { readonly kind: 'sticker' | 'pause' }
+  | { readonly kind: 'letterName'; readonly letter: Letter };
 export type Playback = ScenePlayback | ScreenPlayback;
 
 export type PlaybackId =
-  | Exclude<Playback['kind'], 'cheer' | 'levelUp' | 'sound'>
+  | Exclude<Playback['kind'], 'cheer' | 'levelUp' | 'sound' | 'letterName'>
+  | `name-${Letter}`
   | `fancy-${FancyEffect}`
   | `cheer-${CheerAt}`
   | `levelUp-${LevelUpShow}`
@@ -38,13 +42,18 @@ export interface PlaybackItem {
   readonly ms: number;
 }
 
-export const PLAYBACK_GROUPS = ['letters', 'cheers', 'levels', 'garden', 'screens', 'sounds'] as const;
+export const PLAYBACK_GROUPS = ['letters', 'names', 'cheers', 'levels', 'garden', 'screens', 'sounds'] as const;
 export type PlaybackGroup = (typeof PLAYBACK_GROUPS)[number];
 
 const { shortMs, gapMs } = PLAYGROUND;
 
 function levelUpMs(show: LevelUpShow): number {
   return Math.max(CELEBRATION.ms, show === 'flowers' ? 0 : CELEBRATION.shows[show].ms) + gapMs;
+}
+
+/** The key that says `letter`'s name. */
+function letterNameItem(letter: Letter): PlaybackItem {
+  return { id: `name-${letter}`, play: { kind: 'letterName', letter }, ms: PLAYGROUND.nameMs };
 }
 
 const SOUND_CUES = Object.keys(SOUND_EFFECTS) as SoundCue[];
@@ -61,6 +70,7 @@ export const PLAYBACK: Readonly<Record<PlaybackGroup, readonly PlaybackItem[]>> 
     { id: 'wrongKey', play: { kind: 'wrongKey' }, ms: shortMs },
     { id: 'calmDown', play: { kind: 'calmDown' }, ms: shortMs },
   ],
+  names: ALL_LETTERS.map(letterNameItem),
   cheers: CHEERS.map((at): PlaybackItem => ({ id: `cheer-${at}`, play: { kind: 'cheer', at }, ms: PLAYGROUND.cheerMs })),
   levels: LEVEL_UP_SHOWS.map((show): PlaybackItem => ({
     id: `levelUp-${show}`,
@@ -85,5 +95,5 @@ export const PLAYBACK: Readonly<Record<PlaybackGroup, readonly PlaybackItem[]>> 
 
 /** Whether React plays it, rather than the scene. */
 export function isScreenPlayback(play: Playback): play is ScreenPlayback {
-  return play.kind === 'sticker' || play.kind === 'pause';
+  return play.kind === 'sticker' || play.kind === 'pause' || play.kind === 'letterName';
 }
