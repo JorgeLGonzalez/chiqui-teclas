@@ -51,14 +51,13 @@ domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 
 ## Voice
 
-The spoken clips in `public/voice/` (letter names, cheers, levels, sticker names and prompts, in
-Spanish and English) were made by `scripts/make-voice.ts` (`npm run voice`)
-with macOS's built-in system voices: **Mónica** (Spanish) and **Samantha**
-(English), by Apple. Apple's macOS license allows the system voices for
-personal, non-commercial projects; this is a free family game, and the clips
-are a stopgap until the family records its own voices under the same file
-names.
+The spoken clips in `public/voice/` are letter names, cheers, levels, sticker
+names and prompts, in Spanish and English.
 
-The clips listed in `scripts/recorded-voice.json`, now the Spanish letter
-names, are a person's own voice, recorded for this game and shared here with
-the owner's OK.
+- **Spanish:** a person's own voice, recorded for this game and shared here with
+  the owner's OK. `scripts/recorded-voice.json` lists the recorded clips.
+- **English:** made by `scripts/make-voice.ts` (`npm run voice`) with
+  **Samantha**, one of macOS's built-in system voices, by Apple. Apple's macOS
+  license allows the system voices for personal, non-commercial projects; this
+  is a free family game, and these clips are a stopgap until they are recorded
+  too.

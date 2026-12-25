@@ -10,15 +10,17 @@ import type { Language } from '../src/logic/letterNames.ts';
 export const SLICE_MS = 10;
 
 /** The parts of the reading list, each its own recording so a slip in one can't shift the rest. */
-export const SECTIONS = ['letters', 'prompts', 'cheers', 'levels', 'stickers'] as const;
+export const SECTIONS = ['letters', 'prompts', 'cheers', 'levels', 'stickers', 'sample'] as const;
 export type Section = (typeof SECTIONS)[number];
 
 const SECTION_PREFIXES: readonly (readonly [string, Section])[] = [
   ['letter-', 'letters'],
   ['cheer-', 'cheers'],
-  // "¡Subiste de nivel!" (level-up) is read with the levels.
+  // "¡Subiste de nivel!" (level-up) is read after the numbered levels.
   ['level-', 'levels'],
   ['sticker-', 'stickers'],
+  // Probar's "a, bé, ce, cu, ve", whose pauses would look like takes.
+  ['sample', 'sample'],
 ];
 
 export function sectionOf(clip: Pick<VoiceClip, 'key'>): Section {
@@ -27,7 +29,9 @@ export function sectionOf(clip: Pick<VoiceClip, 'key'>): Section {
 
 /** The clips to read for a section, in reading order. */
 export function readingList(language: Language, section: Section): VoiceClip[] {
-  return VOICE_CLIPS.filter((clip) => clip.language === language && sectionOf(clip) === section);
+  const clips = VOICE_CLIPS.filter((clip) => clip.language === language && sectionOf(clip) === section);
+  const isLast = (clip: VoiceClip) => clip.key === 'level-up';
+  return [...clips.filter((clip) => !isLast(clip)), ...clips.filter(isLast)];
 }
 
 /** A stretch of the recording, in slices; `end` is just past the last one. */
@@ -92,7 +96,8 @@ function findRuns(levels: readonly number[]): Run[] {
  * The takes in a recording that should hold `count`. A silence of `pauseMs`
  * always parts two takes. If that finds too few, the reader hurried, so the
  * longest of the shorter silences part them too. Too many are returned as they
- * are: only a person can tell a retake from a phrase.
+ * are: only a person can tell a retake from a phrase. A recording of one
+ * phrase is one take, whatever its pauses.
  */
 export function findTakes(
   levels: readonly number[],
@@ -102,7 +107,7 @@ export function findTakes(
   const groups: Run[][] = [];
   for (const run of findRuns(levels)) {
     const previous = groups.at(-1)?.at(-1);
-    if (previous && (run.start - previous.end) * SLICE_MS < pauseMs) groups.at(-1)?.push(run);
+    if (previous && (count === 1 || (run.start - previous.end) * SLICE_MS < pauseMs)) groups.at(-1)?.push(run);
     else groups.push([run]);
   }
   const kept = groups.map((runs, i) => ({ runs, number: i + 1 })).filter(({ number }) => !drop.includes(number));

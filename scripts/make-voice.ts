@@ -16,7 +16,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { CLIP_VOICES, VOICE_CLIPS, clipFile } from '../src/audio/voiceClips.ts';
+import { VOICE_CLIPS, clipFile } from '../src/audio/voiceClips.ts';
+import type { Language } from '../src/logic/letterNames.ts';
+
+/** The Mac's voice for each language. */
+const MAC_VOICES: Readonly<Record<Language, string>> = { es: 'Mónica', en: 'Samantha' };
 
 /** Words a minute; about 0.9 of the voices' normal pace, a little slower for a young child. */
 const RATE = 158;
@@ -48,7 +52,7 @@ try {
   for (const clip of clips) {
     const aiff = join(work, `${clip.language}-${clip.key}.aiff`);
     const spoken = SPOKEN[`${clip.language}|${clip.text}`] ?? clip.text;
-    execFileSync('say', ['-v', CLIP_VOICES[clip.language].name, '-r', String(RATE), '-o', aiff, spoken]);
+    execFileSync('say', ['-v', MAC_VOICES[clip.language], '-r', String(RATE), '-o', aiff, spoken]);
     const file = join(out, clipFile(clip));
     mkdirSync(dirname(file), { recursive: true });
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', aiff, '-af', TRIM, '-ac', '1', '-ar', '22050', '-b:a', '48k', file]);
