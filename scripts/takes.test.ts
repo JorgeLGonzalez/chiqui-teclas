@@ -25,6 +25,13 @@ describe('the reading list', () => {
   });
 });
 
+describe('the levels', () => {
+  it('are read from 2 up, with the one for higher levels last', () => {
+    const keys = readingList('es', 'levels').map((clip) => clip.key);
+    expect([keys[0], keys.at(-2), keys.at(-1)]).toEqual(['level-2', 'level-20', 'level-up']);
+  });
+});
+
 describe('finding takes', () => {
   it('parts them at the pauses', () => {
     const takes = findTakes(recording(WORD, pause(600), WORD, pause(900), WORD), 3, { pauseMs: 400 });
@@ -43,6 +50,10 @@ describe('finding takes', () => {
     const levels = recording(WORD, pause(140), WORD, pause(600), WORD, pause(110), WORD);
     expect(labels(levels, 3)).toEqual(['1a', '1b', '2']);
     expect(labels(levels, 2)).toEqual(['1', '2']);
+  });
+
+  it('keeps a recording of one phrase whole, whatever its pauses', () => {
+    expect(findTakes(recording(WORD, pause(900), WORD), 1, { pauseMs: 400 })).toEqual([{ start: 50, end: 220, label: '1' }]);
   });
 
   it('ignores the taps that start and stop the recording, and faint rustles', () => {

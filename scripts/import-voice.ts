@@ -105,7 +105,7 @@ function split(file: string) {
   const page = join(drafts, 'review.html');
   writeFileSync(page, reviewPage(rows, matched));
 
-  console.log(`Found ${takes.length} takes for ${clips.length} ${section}.`);
+  console.log(`Found ${takes.length} of ${clips.length} takes for ${language} ${section}.`);
   const hurried = rows.filter((row) => row.label && /[a-z]$/.test(row.label));
   if (hurried.length > 0) {
     console.log(`Split at a short pause, so listen to these first: ${hurried.map((row) => `${row.label} (${row.text})`).join(', ')}`);

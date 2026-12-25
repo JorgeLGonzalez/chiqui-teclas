@@ -5,8 +5,8 @@
  * browser's speech keeps the iPad from switching between the two, which froze
  * it and dropped words (issue #52).
  *
- * The clips are made on a Mac by `scripts/make-voice.ts` (`npm run voice`),
- * with the system voices named here, until people record them:
+ * The Spanish clips are a person's voice. The English ones are made on a Mac by
+ * `scripts/make-voice.ts` (`npm run voice`), until people record them:
  * `scripts/import-voice.ts` (`npm run voice:import`) splits a recording into
  * clips that take their place under the same file names, with no code change. A test checks that every clip listed here has its file.
  */
@@ -15,9 +15,9 @@ import type { Letter } from '../logic/letters.ts';
 import { CELEBRATION } from '../config.ts';
 import { CHEER_KEYS, levelUpText, STICKER_KEYS, STRINGS, type StringKey } from '../ui/strings.ts';
 
-/** The voice that made a language's clips, as Setup lists it. */
+/** The voice that made a language's clips, as Setup lists it: a person's for Spanish, the Mac's for English. */
 export const CLIP_VOICES: Readonly<Record<Language, { readonly name: string; readonly lang: string }>> = {
-  es: { name: 'Mónica', lang: 'es-ES' },
+  es: { name: 'Voz grabada', lang: 'es' },
   en: { name: 'Samantha', lang: 'en-US' },
 };
 
